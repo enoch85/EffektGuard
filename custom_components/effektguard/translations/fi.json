@@ -29,7 +29,7 @@
       },
       "model": {
         "title": "Lämpöpumpun malli",
-        "description": "Valitse lämpöpumppusi malli. Malli määrittää turvalliset asteminuuttirajat, COP-käyrät ja menoveden rajat.",
+        "description": "Valitse lämpöpumppusi malli tai sitä lähinnä oleva. Malli määrittää, missä pumpun lisälämmön oletetaan käynnistyvän, kunnes EffektGuard on nähnyt sen, ja tarjotaanko tehostettua ilmanvaihtoa.",
         "data": {
           "heat_pump_model": "Lämpöpumpun malli"
         }

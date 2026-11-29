@@ -29,7 +29,7 @@
       },
       "model": {
         "title": "Värmepumpsmodell",
-        "description": "Välj din värmepumpsmodell. Modellen styr säkra gradminutströsklar, COP-kurvor och framledningsgränser.",
+        "description": "Välj din värmepumpsmodell, eller den som ligger närmast. Modellen avgör var pumpens tillsatsvärme antas starta tills EffektGuard har sett det, och om ökad ventilation erbjuds.",
         "data": {
           "heat_pump_model": "Värmepumpsmodell"
         }

@@ -29,7 +29,7 @@
       },
       "model": {
         "title": "Varmepumpemodel",
-        "description": "Vælg din varmepumpemodel. Modellen styrer sikre gradminut-grænser, COP-kurver og fremløbsgrænser.",
+        "description": "Vælg din varmepumpemodel, eller den der ligger tættest på. Modellen afgør, hvor pumpens tilskudsvarme antages at starte, indtil EffektGuard har set det, og om forøget ventilation tilbydes.",
         "data": {
           "heat_pump_model": "Varmepumpemodel"
         }

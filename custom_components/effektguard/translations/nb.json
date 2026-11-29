@@ -29,7 +29,7 @@
       },
       "model": {
         "title": "Varmepumpemodell",
-        "description": "Velg varmepumpemodellen din. Modellen styrer trygge gradminutt-terskler, COP-kurver og turtemperaturgrenser.",
+        "description": "Velg varmepumpemodellen din, eller den som ligger nærmest. Modellen avgjør hvor pumpens tilleggsvarme antas å starte til EffektGuard har sett det, og om økt ventilasjon tilbys.",
         "data": {
           "heat_pump_model": "Varmepumpemodell"
         }

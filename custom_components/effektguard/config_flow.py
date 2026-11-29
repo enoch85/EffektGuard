@@ -47,10 +47,10 @@ MANUAL_SENSOR_OVERRIDE_FIELDS: tuple[str, ...] = tuple(NIBE_MANUAL_OVERRIDE_KEYS
 
 # Heat pump model choices (setup step "model" and reconfigure)
 HEAT_PUMP_MODEL_OPTIONS: dict[str, str] = {
-    "nibe_f730": "NIBE F730 (6kW ASHP)",
-    "nibe_f750": "NIBE F750 (8kW ASHP - Most Common)",
+    "nibe_f730": "NIBE F730 (6kW exhaust air)",
+    "nibe_f750": "NIBE F750 (8kW exhaust air - Most Common)",
     "nibe_f1155": "NIBE F1155 (GSHP)",
-    "nibe_f2040": "NIBE F2040 (12-16kW ASHP)",
+    "nibe_f2040": "NIBE F2040 (air/water)",
     "nibe_s1155": "NIBE S1155 (GSHP)",
     "nibe_s735": "NIBE S735 (exhaust air)",
 }

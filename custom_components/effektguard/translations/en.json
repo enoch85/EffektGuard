@@ -21,7 +21,7 @@
       },
       "model": {
         "title": "Heat Pump Model",
-        "description": "Select your heat pump model. The model sets safe degree-minute thresholds, COP curves, and flow temperature limits.",
+        "description": "Select your heat pump model, or the closest one. It sets where the pump's immersion heater is taken to start until EffektGuard has seen it, and whether increased ventilation is offered.",
         "data": {
           "heat_pump_model": "Heat pump model"
         }
