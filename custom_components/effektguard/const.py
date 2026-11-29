@@ -823,22 +823,17 @@ PRICE_SOURCE_ISSUE_ID: Final = "no_price_source"
 # EffektGuard drives hot water by toggling NIBE's temporary lux. MyUplink offers it as a switch
 # (parameter 50004, F-series), as can a generic Modbus switch on register 48132; nibe_heatpump
 # exposes 48132 as a select with five states (F-series, SMO, VVM), which needs an input_boolean
-# helper bridge, and gives an S-series "More hot water" as a number (below). With no entity
-# configured the DHW half of EffektGuard does nothing whatsoever. It said so in a
+# helper bridge, and gives an S-series the number below. With no entity configured the DHW half
+# of EffektGuard does nothing whatsoever. It said so in a
 # _LOGGER.debug, while the UI carried on showing a hot-water status, a recommendation and a
 # scheduled start time that could never fire. Same rule as the price source: a debug line is not
 # telling anyone.
 DHW_CONTROL_ISSUE_ID: Final = "no_dhw_control_entity"
 
-# An S-series pump's hot-water boost: "More hot water" (menu 2.1), holding register 697 in the
-# pump's own register export and 40698 in nibe's numbering, where all eleven S-series lists of
-# nibe 2.25.0 have it and no F-series list does. nibe_heatpump shows it as a number, and NIBE's
-# Modbus document for the S-series (M12676) does not list it. On a VVM S325, writing 1 started
-# More hot water with a 60-minute limit on the pump's display, and writing 0 stopped it the same
-# second (the owner's forum thread, 2026-11-28 and 29). Other S-series owners read 2 after
-# starting it on the pump and 127 from a slider (Home Assistant community, 2022-2023), so every
-# value above the off value is read as a boost that runs.
-NIBE_MORE_HOT_WATER_REGISTER: Final = "40698"
+# An S-series' hot-water boost is "More hot water" (menu 2.1), a number on nibe_heatpump: register
+# 40698, holding 697 in a VVM S320's own register export. No NIBE manual gives its values. Written
+# by hand on one VVM S325, 1 started it and 0 stopped it at once (the owner's forum thread,
+# 2026-11-28 and 29). No other value is known, and none is read as on or off.
 NIBE_MORE_HOT_WATER_ON: Final = 1
 NIBE_MORE_HOT_WATER_OFF: Final = 0
 

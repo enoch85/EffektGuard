@@ -29,7 +29,7 @@
       },
       "model": {
         "title": "Värmepumpsmodell",
-        "description": "Välj din värmepumpsmodell, eller den som ligger närmast. Modellen avgör var pumpens tillsatsvärme antas starta tills EffektGuard har sett det, och om ökad ventilation erbjuds.",
+        "description": "Välj din värmepumpsmodell. Modellen styr säkra gradminutströsklar, COP-kurvor och framledningsgränser.",
         "data": {
           "heat_pump_model": "Värmepumpsmodell"
         }
@@ -53,7 +53,7 @@
         "data_description": {
           "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Uppskattas från termisk modell om den inte anges.",
           "power_sensor_entity": "Ger exakt toppeffektmätning (uppskattas från värmepumpsdata om den inte anges)",
-          "nibe_temp_lux_entity": "Möjliggör intelligent varmvattenschemaläggning och skydd mot termisk skuld. På en S-serie med nibe_heatpump väljer du More hot water (en number-entitet, register 40698).",
+          "nibe_temp_lux_entity": "Möjliggör intelligent varmvattenschemaläggning och skydd mot termisk skuld",
           "additional_indoor_sensors": "Extra rumssensorer för medelvärde i hela huset. Median rekommenderas (robust mot avvikare)."
         }
       },
@@ -300,7 +300,7 @@
     },
     "no_dhw_control_entity": {
       "title": "Ingen entitet för varmvattenstyrning",
-      "description": "EffektGuard styr varmvatten genom att slå på och av NIBEs tillfälliga lyx, och ingen entitet för det är konfigurerad - varmvattenoptimeringen är INTE igång, och en schemalagd körning som sensorerna visar kommer inte att ske. MyUplink har en brytare för tillfällig lyx på F-seriens pumpar (parameter 50004). På pumpar i F-serien, SMO och VVM exponerar den lokala integrationen nibe_heatpump i stället Temporary Lux (register 48132) som en select-entitet, som EffektGuard inte kan styra direkt: skapa en input_boolean-hjälpare och en automatisering som sätter select-entiteten till \"ONE TIME INCREASE\" när hjälparen slås på och till \"OFF\" när den slås av. På S-seriens pumpar har nibe_heatpump More hot water (register 40698) som en number-entitet, som EffektGuard styr: slå på den entiteten i nibe_heatpump. Välj brytaren, hjälparen eller number-entiteten under Omkonfigurera. Värmeoptimeringen påverkas inte."
+      "description": "EffektGuard styr varmvatten genom att slå på och av NIBEs tillfälliga lyx, och ingen entitet för det är konfigurerad - varmvattenoptimeringen är INTE igång, och en schemalagd körning som sensorerna visar kommer inte att ske. MyUplink har en brytare för tillfällig lyx på F-seriens pumpar (parameter 50004). På pumpar i F-serien, SMO och VVM exponerar den lokala integrationen nibe_heatpump i stället Temporary Lux (register 48132) som en select-entitet, som EffektGuard inte kan styra direkt: skapa en input_boolean-hjälpare och en automatisering som sätter select-entiteten till \"ONE TIME INCREASE\" när hjälparen slås på och till \"OFF\" när den slås av. På S-seriens pumpar slår du på More hot water (40698) i nibe_heatpump, en number-entitet. Välj brytaren, hjälparen eller number-entiteten under Omkonfigurera. Värmeoptimeringen påverkas inte."
     }
   },
   "selector": {

@@ -14,7 +14,7 @@ The details behind the [README](../README.md).
 | A whole-house power meter (optional) | Peak protection uses the pump's current readings, if it has them |
 
 Turn off the pump's own price control, or the two fight. On a NIBE it is Smart Control in myUplink
-(`switch.<pump>_smart_control`), and on an S-series also Smart Price Adaption (menu 4.2.5).
+(`switch.<pump>_smart_control`).
 
 ## Install
 
@@ -34,8 +34,8 @@ The setup asks five things and finds the rest itself:
 3. Pump model: F750 by default.
 4. Weather entity (optional), and whether peak protection is on.
 5. More sensors: degree minutes, the power meter, the hot-water boost switch (on nibe_heatpump an
-   `input_boolean` helper for its select, or More hot water on an S-series), extra room sensors and
-   how to combine them, and manual picks if it found the wrong ones.
+   `input_boolean` helper for its select), extra room sensors and how to combine them, and manual
+   picks if it found the wrong ones.
 
 To change something later, go to Settings → Devices & services → EffektGuard:
 
@@ -106,8 +106,7 @@ Every 5 minutes it sets the heat, in whole degrees, from:
   starting its immersion heater, which gives one kWh of heat for each kWh of electricity where the
   compressor gives more. Below that level the immersion heater may help. It learns where your pump
   starts it by watching its power (on nibe_heatpump, turn on "Int. el.add. Power", on an S-series
-  "Power internal additional heat", then reload EffektGuard); until it has seen that, it uses your
-  model's factory setting.
+  "Power internal additional heat"); until it has seen that, it uses your model's factory setting.
 - Comfort: it pulls the room back to your target.
 
 Safety, the most expensive times, a new monthly peak and a room far too warm always win. One
@@ -181,7 +180,7 @@ The README's chart on your own dashboard, plus the hot-water chart:
 |---|---|
 | Heating changes you didn't expect | Turn off the pump's own price control (see [What you need](#what-you-need-and-why)) |
 | Repair: "No electricity price source" | Install GE-Spot, then pick its sensor: ⋮ → Reconfigure |
-| Repair: "No hot-water control entity" | Pick the boost switch: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper on an F-series; on an S-series pick `number.more_hot_water_40698` |
+| Repair: "No hot-water control entity" | Pick the boost switch: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper, or on an S-series `number.more_hot_water_40698` |
 | EffektGuard entities unavailable | It can't read the pump (with MyUplink, the cloud may be slow or down). It changes nothing until it can |
 | The heat setting doesn't move | Check that the thermostat is on Heat, and read the reasoning sensor. Changes under a whole degree are not sent |
 | Peaks look wrong | Your power meter must go unavailable when it stops updating (MQTT `expire_after`, a template's `availability`) |

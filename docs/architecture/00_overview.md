@@ -2,8 +2,8 @@
 
 EffektGuard reads entities that other integrations publish (a NIBE heat pump, GE-Spot prices, a
 weather forecast) and writes one thing: the heating-curve offset. It calls no external API. The
-hot-water optimizer adds one switch (NIBE temporary lux, or the number More hot water on an
-S-series), the airflow optimizer another (increased ventilation, F750/F730 only).
+hot-water optimizer adds one switch (NIBE temporary lux), the airflow optimizer another (increased
+ventilation, F750/F730 only).
 
 ## Data flow
 

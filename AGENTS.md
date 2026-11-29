@@ -5,8 +5,8 @@ the effect tariff (*effektavgift*). **Production code running in real homes**: s
 health first, then savings, down to the room temperature the chosen mode keeps.
 
 It controls exactly **one** actuator - the heating-curve offset register (47011) - plus two
-optional switches (DHW temporary lux, which on an S-series is the number More hot water, and
-increased ventilation). It calls no external API; it reads entities other integrations publish.
+optional switches (DHW temporary lux, increased ventilation). It calls no external API; it reads
+entities other integrations publish.
 
 ---
 
