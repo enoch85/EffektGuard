@@ -53,7 +53,7 @@
         "data_description": {
           "degree_minutes_entity": "Number entity on nibe_heatpump/MyUplink (register 43005/40940), sensor on generic Modbus. Estimated from the thermal model if not set.",
           "power_sensor_entity": "Enables accurate peak tracking (estimated from heat pump data if not provided)",
-          "nibe_temp_lux_entity": "Enables intelligent DHW scheduling and thermal debt protection",
+          "nibe_temp_lux_entity": "Enables intelligent DHW scheduling and thermal debt protection. On an S-series with nibe_heatpump, pick More hot water (a number, register 40698).",
           "additional_indoor_sensors": "Extra room sensors for whole-house averaging. Median is recommended (robust to outliers)."
         }
       },
@@ -300,7 +300,7 @@
     },
     "no_dhw_control_entity": {
       "title": "No hot-water control entity",
-      "description": "EffektGuard drives hot water by switching NIBE's temporary lux on and off, and no entity for it is configured - hot-water optimisation is NOT running, and any scheduled boost shown by its sensors will not happen. MyUplink provides a temporary-lux switch on F-series pumps (parameter 50004). On F-series, SMO and VVM pumps the local nibe_heatpump integration exposes Temporary Lux (register 48132) as a select instead, which EffektGuard cannot drive directly: create an input_boolean helper and an automation that sets the select to \"ONE TIME INCREASE\" when the helper turns on and \"OFF\" when it turns off. S-series pumps have no temporary-lux register in nibe_heatpump. Choose the switch or the helper under Reconfigure. Space-heating optimisation is unaffected."
+      "description": "EffektGuard drives hot water by switching NIBE's temporary lux on and off, and no entity for it is configured - hot-water optimisation is NOT running, and any scheduled boost shown by its sensors will not happen. MyUplink provides a temporary-lux switch on F-series pumps (parameter 50004). On F-series, SMO and VVM pumps the local nibe_heatpump integration exposes Temporary Lux (register 48132) as a select instead, which EffektGuard cannot drive directly: create an input_boolean helper and an automation that sets the select to \"ONE TIME INCREASE\" when the helper turns on and \"OFF\" when it turns off. On S-series pumps nibe_heatpump has More hot water (register 40698) as a number, which EffektGuard drives: turn that entity on in nibe_heatpump. Choose the switch, the helper or the number under Reconfigure. Space-heating optimisation is unaffected."
     }
   },
   "selector": {

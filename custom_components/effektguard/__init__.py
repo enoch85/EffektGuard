@@ -477,7 +477,8 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         """Handle boost_dhw service call.
 
         Manual DHW heating boost via the configured temporary-lux entity: the MyUplink switch
-        (parameter 50004) or an input_boolean helper bridged to nibe_heatpump's select.
+        (parameter 50004), an input_boolean helper bridged to nibe_heatpump's select, or an
+        S-series' More hot water number (40698).
 
         Rate limited to prevent excessive calls.
         """
@@ -505,11 +506,12 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         if not temp_lux_entity:
             _LOGGER.warning(
                 "No temporary-lux entity configured. DHW boost needs the MyUplink temporary-lux "
-                "switch or an input_boolean helper bridged to nibe_heatpump's select."
+                "switch, an input_boolean helper bridged to nibe_heatpump's select, or an "
+                "S-series' More hot water number (40698)."
             )
             raise ServiceValidationError(
-                "DHW boost requires a temporary-lux entity (the MyUplink switch or an input_boolean "
-                "helper), chosen under Reconfigure"
+                "DHW boost requires a temporary-lux entity (the MyUplink switch, an input_boolean "
+                "helper, or More hot water on an S-series), chosen under Reconfigure"
             )
 
         # Go through the coordinator, not straight at the switch: that records the boost as OURS

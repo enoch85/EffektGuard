@@ -28,10 +28,22 @@ import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.components.number import (
+    ATTR_VALUE,
+    DOMAIN as NUMBER_DOMAIN,
+    SERVICE_SET_VALUE,
+)
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    SERVICE_TURN_OFF,
+    SERVICE_TURN_ON,
+    STATE_OFF,
+    STATE_ON,
+    UnitOfTemperature,
+)
+from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN, HomeAssistant, State, split_entity_id
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -69,6 +81,9 @@ from ..const import (
     NIBE_HEATPUMP_EXCLUDE,
     NIBE_HEATPUMP_PLATFORM,
     NIBE_MANUAL_OVERRIDE_KEYS,
+    NIBE_MORE_HOT_WATER_OFF,
+    NIBE_MORE_HOT_WATER_ON,
+    NIBE_MORE_HOT_WATER_REGISTER,
     NIBE_OFFSET_CIRCUIT_PATTERN,
     NIBE_OFFSET_RESYNC_MINUTES,
     NIBE_POWER_FACTOR,
@@ -117,6 +132,50 @@ def _circuit_of(name: str) -> int | None:
     """The climate system an offset's name gives ("heat_offset_s2" is 2)."""
     match = re.search(NIBE_OFFSET_CIRCUIT_PATTERN, name)
     return int(match.group(1)) if match else None
+
+
+def is_more_hot_water(entity_id: str) -> bool:
+    """Whether the entity is an S-series' "More hot water": a number that carries its register.
+
+    No other number is a hot-water boost. One picked by mistake - "More hot water (Number of
+    minutes)" stands next to it - is never written to.
+    """
+    domain, object_id = split_entity_id(entity_id)
+    return domain == NUMBER_DOMAIN and NIBE_MORE_HOT_WATER_REGISTER in object_id
+
+
+def hot_water_boost_is_on(entity_id: str, state: State | None) -> bool | None:
+    """Whether the hot-water boost reads on or off. None: its state says neither.
+
+    A temporary-lux switch or a helper reads on or off. An S-series' "More hot water" is a number:
+    off at NIBE_MORE_HOT_WATER_OFF, running above it, whichever value started it.
+    """
+    if state is None:
+        return None
+    if is_more_hot_water(entity_id):
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError):
+            return None
+        return value > NIBE_MORE_HOT_WATER_OFF if math.isfinite(value) else None
+    if state.state == STATE_ON:
+        return True
+    if state.state == STATE_OFF:
+        return False
+    return None
+
+
+def hot_water_boost_command(entity_id: str, on: bool) -> tuple[str, str, dict[str, Any]]:
+    """The service call that starts or stops the hot-water boost: domain, service and its data.
+
+    The generic turn_on and turn_off, not switch.*: a helper stands in for the lux switch where
+    there is none (issue #18). "More hot water" is a number, which answers neither.
+    """
+    if is_more_hot_water(entity_id):
+        value = NIBE_MORE_HOT_WATER_ON if on else NIBE_MORE_HOT_WATER_OFF
+        return NUMBER_DOMAIN, SERVICE_SET_VALUE, {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: value}
+    service = SERVICE_TURN_ON if on else SERVICE_TURN_OFF
+    return HOMEASSISTANT_DOMAIN, service, {ATTR_ENTITY_ID: entity_id}
 
 
 @dataclass

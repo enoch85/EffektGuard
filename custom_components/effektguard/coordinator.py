@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
@@ -28,6 +28,7 @@ from homeassistant.helpers.issue_registry import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .adapters.nibe_adapter import hot_water_boost_command, hot_water_boost_is_on
 from .const import (
     DHW_CONTROL_ISSUE_ID,
     PRICE_SOURCE_ISSUE_ID,
@@ -761,14 +762,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return False
 
         try:
-            # The generic service, not switch.*: a nibe_heatpump/Modbus user has no lux
-            # switch - their bridge is an input_boolean helper - and homeassistant.turn_on
-            # drives both domains through this same one door (issue #18).
+            # The adapter knows the call the entity answers: a switch, a helper, or the number an
+            # S-series has. All of them go through this same one door.
             await self.hass.services.async_call(
-                "homeassistant",
-                "turn_on" if on else "turn_off",
-                {"entity_id": self.temp_lux_entity},
-                blocking=True,
+                *hot_water_boost_command(self.temp_lux_entity, on), blocking=True
             )
         except (HomeAssistantError, AttributeError, OSError, ValueError) as err:
             _LOGGER.error("Failed to set temporary lux to %s: %s", on, err)
@@ -815,8 +812,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         @callback
         def _lux_changed(event) -> None:
-            new_state = event.data["new_state"]
-            if new_state is not None and new_state.state == STATE_OFF:
+            if hot_water_boost_is_on(self.temp_lux_entity, event.data["new_state"]) is False:
                 self._lux_turned_off()
 
         self._lux_listener = async_track_state_change_event(
@@ -834,7 +830,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         state = self.hass.states.get(self.temp_lux_entity)
-        if state is None or state.state != STATE_ON:
+        if hot_water_boost_is_on(self.temp_lux_entity, state) is not True:
             self._lux_boost_is_ours = False
             return
 
@@ -863,11 +859,12 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         state = self.hass.states.get(self.temp_lux_entity) if self.temp_lux_entity else None
-        if state is not None and state.state == STATE_OFF:
+        running = hot_water_boost_is_on(self.temp_lux_entity, state)
+        if running is False:
             # NIBE's own lux timeout, or the household, ended it first.
             self._lux_turned_off()
             return
-        if state is None or state.state != STATE_ON:
+        if running is None:
             # Missing, unavailable or unknown is not an end: the boost may well be running.
             return
 
@@ -902,11 +899,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             self._lux_boost_is_ours and self.temp_lux_entity
         ):
             return
-        state = self.hass.states.get(self.temp_lux_entity)
-        if state is not None and state.state == STATE_OFF:
+        running = hot_water_boost_is_on(
+            self.temp_lux_entity, self.hass.states.get(self.temp_lux_entity)
+        )
+        if running is False:
             self._lux_turned_off()
             return
-        if state is None or state.state != STATE_ON:
+        if running is None:
             # Unavailable or unknown says nothing about the boost: the next reading decides.
             return
         _LOGGER.warning("Stopping the hot-water boost EffektGuard started: %s", why)
@@ -1081,8 +1080,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             "No temporary-lux entity configured - hot-water optimization is NOT running. MyUplink "
             "provides a temporary-lux switch on F-series pumps (parameter 50004), and a generic Modbus "
             "switch on register 48132 works too; nibe_heatpump exposes 48132 as a select on F-series, "
-            "SMO and VVM pumps, which needs an input_boolean helper bridge, and has no such register "
-            "for the S-series. Choose the switch or the helper under Reconfigure."
+            "SMO and VVM pumps, which needs an input_boolean helper bridge, and gives an S-series "
+            "More hot water (40698) as a number. Choose the switch, the helper or the number under "
+            "Reconfigure."
         )
         async_create_issue(
             self.hass,
@@ -1405,7 +1405,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 temp_lux_active = False
                 if self.temp_lux_entity:
                     lux_state = self.hass.states.get(self.temp_lux_entity)
-                    temp_lux_active = lux_state is not None and lux_state.state == STATE_ON
+                    temp_lux_active = hot_water_boost_is_on(self.temp_lux_entity, lux_state) is True
 
                 # Unified DHW active state: either source means DHW is heating
                 dhw_is_active = is_hot_water or temp_lux_active
@@ -2145,9 +2145,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # A _LOGGER.debug is not telling anyone, and this is a whole feature silently doing
             # nothing. MyUplink offers temporary lux as a switch (parameter 50004, F-series), as can
             # a generic Modbus switch on 48132; nibe_heatpump exposes 48132 as a select (F-series,
-            # SMO, VVM) that needs a helper bridge, and has none for the S-series - while the UI goes
-            # on showing a hot-water status, a recommendation and a SCHEDULED START TIME that can
-            # never fire. Exactly the case the price-source repair issue was created for.
+            # SMO, VVM) that needs a helper bridge, and More hot water as a number on the S-series -
+            # while the UI goes on showing a hot-water status, a recommendation and a SCHEDULED
+            # START TIME that can never fire. Exactly the case the price-source repair issue was
+            # created for.
             self._raise_dhw_control_issue()
             return
 
@@ -2168,15 +2169,14 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         if not temp_lux_state:
             _LOGGER.warning("Temporary lux entity %s not found", self.temp_lux_entity)
             return
-        if temp_lux_state.state not in (STATE_ON, STATE_OFF):
+        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, temp_lux_state)
+        if is_lux_on is None:
             # Unavailable or unknown says nothing about the boost: it keeps its owner, and nothing
             # is started or stopped on it. The next reading decides.
             _LOGGER.debug(
                 "Temporary lux is %s - no hot-water control this cycle", temp_lux_state.state
             )
             return
-
-        is_lux_on = temp_lux_state.state == STATE_ON
 
         # The optimiser stops only a boost EffektGuard started, as the unload cleanup does. A lux the
         # household switched on - on the pump's panel, in MyUplink, by its own automation - used to

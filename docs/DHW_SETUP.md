@@ -16,7 +16,7 @@ EffektGuard heats hot water by switching NIBE's **temporary lux** on and off fro
 |---|---|
 | myuplink, F-series | `switch.<device>_temporary_lux` (parameter 50004), for example `switch.f750_cu_3x400v_temporary_lux`. Auto-detected. |
 | nibe_heatpump (Modbus), F-series, SMO, VVM | Register 48132 is a **select** (off, 3 h, 6 h, 12 h, one-time increase), which EffektGuard cannot drive. Create an `input_boolean` helper, and an automation that sets the select to its one-time increase when the helper turns on and to off when it turns off; choose the helper as the lux entity. EffektGuard switches it with `homeassistant.turn_on` and `turn_off`. |
-| nibe_heatpump, S-series | No temporary-lux register. Hot-water control is not available. |
+| nibe_heatpump, S-series | `number.more_hot_water_40698`, the pump's "More hot water" (menu 2.1). Turn the entity on in nibe_heatpump. Auto-detected. EffektGuard writes 1 to start it and 0 to stop it, as tested by hand on a VVM S325. Not `switch.hot_water_comfort_40695`: that is an accessory's setting, not a boost. |
 
 ## Read it
 
@@ -49,7 +49,8 @@ The last two are myuplink entity ids for an F750; use your pump's.
 
 `effektguard.boost_dhw` turns temporary lux on at once, with `duration` 30-180 min (default 90).
 The pump heats to its own luxury stop temperature; EffektGuard keeps the switch on for the duration
-and then turns it off, with or without hot-water optimisation. Price does not cancel it; the safety
+and then turns it off, with or without hot-water optimisation. An S-series has its own time limit
+for More hot water, 60 minutes on the display of a VVM S325. Price does not cancel it; the safety
 gate does (DM at −1500 or the house below 18 °C), and refuses to start it.
 Calls are 60 min apart at least, and refused while optimisation is off.
 

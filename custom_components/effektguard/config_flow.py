@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er, selector
 
+from .adapters.nibe_adapter import is_more_hot_water
 from .options import EffektGuardOptionsFlow
 from .const import (
     CONF_ADDITIONAL_INDOOR_SENSORS,
@@ -350,12 +351,15 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             auto_detected_power,
         )
 
-        # Temporary lux switch (DHW control, optional)
+        # Temporary lux switch, or an S-series' More hot water number (DHW control, optional)
         _optional_entity_field(
             schema_dict,
             CONF_NIBE_TEMP_LUX_ENTITY,
             selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=["switch", "input_boolean"])
+                selector.EntitySelectorConfig(
+                    domain=["switch", "input_boolean", "number"],
+                    exclude_entities=self._numbers_that_are_no_boost(),
+                )
             ),
             auto_detected_temp_lux,
         )
@@ -569,6 +573,14 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         entities = house_power + heatpump_power + generic_power
         return entities
 
+    def _numbers_that_are_no_boost(self) -> list[str]:
+        """Every number but an S-series' More hot water: the boost field takes none of them."""
+        return [
+            state.entity_id
+            for state in self.hass.states.async_all("number")
+            if not is_more_hot_water(state.entity_id)
+        ]
+
     def _discover_temp_lux_entities(self) -> list[str]:
         """Discover NIBE temporary lux switch for DHW control.
 
@@ -577,18 +589,24 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         - switch.*temp*lux*
         - switch.*50004* (NIBE parameter ID)
         - Related to NIBE/MyUplink integration
+
+        After them, an S-series' More hot water: number.*40698*.
         """
         entities = []
+        more_hot_water = []
         ent_reg = er.async_get(self.hass)
 
         for state in self.hass.states.async_all():
             entity_id = state.entity_id
+            entity_lower = entity_id.lower()
+
+            if is_more_hot_water(entity_lower):
+                more_hot_water.append(entity_id)
+                continue
 
             # Must be a switch entity
             if not entity_id.startswith("switch."):
                 continue
-
-            entity_lower = entity_id.lower()
 
             # Check for temporary lux patterns
             is_temp_lux = (
@@ -623,7 +641,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 # Entity ID contains NIBE model numbers, register, or source name
                 entities.append(entity_id)
 
-        return entities
+        return entities + more_hot_water
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -725,7 +743,10 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             schema_dict,
             CONF_NIBE_TEMP_LUX_ENTITY,
             selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=["switch", "input_boolean"])
+                selector.EntitySelectorConfig(
+                    domain=["switch", "input_boolean", "number"],
+                    exclude_entities=self._numbers_that_are_no_boost(),
+                )
             ),
             entry.data.get(CONF_NIBE_TEMP_LUX_ENTITY),
         )

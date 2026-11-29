@@ -50,7 +50,7 @@ def test_the_config_flow_accepts_a_helper_for_temporary_lux():
 
     source = Path("custom_components/effektguard/config_flow.py").read_text(encoding="utf-8")
     lux_selectors = re.findall(
-        r"CONF_NIBE_TEMP_LUX_ENTITY[^)]*?EntitySelectorConfig\(domain=(\[[^\]]*\]|\"[a-z_]+\")",
+        r"CONF_NIBE_TEMP_LUX_ENTITY[^)]*?EntitySelectorConfig\(\s*domain=(\[[^\]]*\]|\"[a-z_]+\")",
         source,
         flags=re.DOTALL,
     )
