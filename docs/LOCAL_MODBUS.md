@@ -53,7 +53,7 @@ and plus 30001 for an input register.
 | | Pump's number | In nibe_heatpump |
 |---|---|---|
 | Offset | holding 30 | 40031 |
-| Degree minutes | holding 18 | 40019 |
+| Degree minutes | holding 11, 32-bit with the low word first | 40012 |
 | Outdoor BT1 | input 1 | 30002 |
 | Supply BT2 | input 5 | 30006 |
 | The immersion heater's power | input 1027 | 31028 |
