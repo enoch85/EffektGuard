@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import STATE_UNKNOWN
@@ -48,7 +48,9 @@ def _reads(value: int) -> str:
     return str(float(value))
 
 
-async def test_a_boost_writes_one_and_its_end_writes_zero(hass, freezer):
+@pytest.fixture
+async def more_hot_water(hass, freezer):
+    """EffektGuard on a pump whose boost is More hot water, and every value written to it."""
     freezer.move_to(NOW)
     written: list[int] = []
 
@@ -65,10 +67,16 @@ async def test_a_boost_writes_one_and_its_end_writes_zero(hass, freezer):
     entry.add_to_hass(hass)
     coordinator = await _create_coordinator(hass, entry)
     coordinator.nibe.get_current_state = AsyncMock(return_value=A_HOUSE_THAT_MAY_HAVE_A_BOOST)
+    coordinator.setup_lux_listener()
     hass.data[DOMAIN] = {entry.entry_id: coordinator}
     await _async_register_services(hass)
     _service_last_called.clear()
+    yield coordinator, written
+    await coordinator.async_shutdown()
+    _service_last_called.clear()
 
+
+async def _boost_dhw(hass, coordinator) -> None:
     with patch.object(coordinator, "async_request_refresh", AsyncMock()):
         await hass.services.async_call(
             DOMAIN,
@@ -76,16 +84,73 @@ async def test_a_boost_writes_one_and_its_end_writes_zero(hass, freezer):
             {ATTR_DURATION: DHW_BOOST_MIN_DURATION_MINUTES},
             blocking=True,
         )
+
+
+async def test_a_boost_writes_one_and_its_end_writes_zero(hass, more_hot_water):
+    coordinator, written = more_hot_water
+    await _boost_dhw(hass, coordinator)
     started = list(written)
     its_time_is_up = NOW + timedelta(minutes=DHW_BOOST_MIN_DURATION_MINUTES)
+
     await coordinator._end_user_dhw_boost_when_due(A_HOUSE_THAT_MAY_HAVE_A_BOOST, its_time_is_up)
-    await coordinator.async_shutdown()
-    _service_last_called.clear()
 
     assert (started, written) == (
         [NIBE_MORE_HOT_WATER_ON],
         [NIBE_MORE_HOT_WATER_ON, NIBE_MORE_HOT_WATER_OFF],
     ), f"More hot water was written {started} by the boost and {written} once its time was up"
+
+
+@pytest.mark.parametrize(
+    "ends_it",
+    [
+        lambda coordinator: coordinator.async_shutdown(),
+        lambda coordinator: coordinator._hot_water_without_a_reading(),
+        lambda coordinator: coordinator._apply_dhw_control(None, None, NOW),
+    ],
+    ids=["the entry unloads", "the pump cannot be read", "the optimiser has no decision"],
+)
+async def test_a_boost_effektguard_started_is_stopped_with_zero(more_hot_water, ends_it):
+    coordinator, written = more_hot_water
+    await coordinator._set_temporary_lux(True)
+
+    await ends_it(coordinator)
+
+    assert written == [NIBE_MORE_HOT_WATER_ON, NIBE_MORE_HOT_WATER_OFF]
+
+
+async def test_a_boost_the_household_starts_after_a_zero_is_left_running(hass, more_hot_water):
+    coordinator, written = more_hot_water
+    await _boost_dhw(hass, coordinator)
+    for the_household_writes in (NIBE_MORE_HOT_WATER_OFF, NIBE_MORE_HOT_WATER_ON):
+        hass.states.async_set(MORE_HOT_WATER, _reads(the_household_writes))
+        await hass.async_block_till_done()
+
+    await coordinator.async_shutdown()
+
+    assert written == [NIBE_MORE_HOT_WATER_ON], f"the household's boost was written {written[1:]}"
+
+
+@pytest.mark.parametrize("a_boost_dhw", [True, False], ids=["boost_dhw past its time", "our own"])
+async def test_a_boost_that_cannot_be_read_is_left_until_it_can(
+    hass, freezer, more_hot_water, a_boost_dhw
+):
+    coordinator, written = more_hot_water
+    if a_boost_dhw:
+        await _boost_dhw(hass, coordinator)
+        freezer.move_to(NOW + timedelta(minutes=DHW_BOOST_MIN_DURATION_MINUTES))
+    else:
+        await coordinator._set_temporary_lux(True)
+
+    hass.states.async_set(MORE_HOT_WATER, STATE_UNKNOWN)
+    await coordinator._hot_water_without_a_reading()
+    while_unread = list(written)
+    hass.states.async_set(MORE_HOT_WATER, _reads(NIBE_MORE_HOT_WATER_ON))
+    await coordinator._hot_water_without_a_reading()
+
+    assert (while_unread, written) == (
+        [NIBE_MORE_HOT_WATER_ON],
+        [NIBE_MORE_HOT_WATER_ON, NIBE_MORE_HOT_WATER_OFF],
+    ), f"written {while_unread} while it could not be read, {written} once it read on again"
 
 
 @pytest.mark.parametrize(
@@ -96,18 +161,22 @@ async def test_a_boost_writes_one_and_its_end_writes_zero(hass, freezer):
         (_reads(NIBE_MORE_HOT_WATER_ON + 1), None),
         (STATE_UNKNOWN, None),
     ],
-    ids=["started", "stopped", "a value nobody has tried", "no reading"],
+    ids=["started", "stopped", "an unsupported value", "no reading"],
 )
-def test_only_the_two_tried_values_say_whether_it_runs(reading, is_on):
-    """Any other value starts nothing and stops nothing: what it means on the pump is not known."""
+def test_only_one_and_zero_read_as_on_and_off(reading, is_on):
+    """Any other value says neither: what it means on the pump is not known."""
     assert hot_water_boost_is_on(MORE_HOT_WATER, SimpleNamespace(state=reading)) is is_on
 
 
-async def test_setup_takes_more_hot_water_as_the_boost_entity(hass):
+@pytest.mark.parametrize(
+    "step", ["async_step_optional_sensors", "async_step_reconfigure"], ids=["setup", "Reconfigure"]
+)
+async def test_setup_takes_more_hot_water_as_the_boost_entity(hass, step):
     hass.states.async_set(MORE_HOT_WATER, _reads(NIBE_MORE_HOT_WATER_OFF))
     flow = EffektGuardConfigFlow()
     flow.hass = hass
+    flow._get_reconfigure_entry = MagicMock(return_value=MockConfigEntry(domain=DOMAIN, data={}))
 
-    form = await flow.async_step_optional_sensors()
+    form = await getattr(flow, step)()
 
     form["data_schema"]({CONF_NIBE_TEMP_LUX_ENTITY: MORE_HOT_WATER})

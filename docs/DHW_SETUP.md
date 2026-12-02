@@ -16,7 +16,7 @@ EffektGuard heats hot water by switching NIBE's **temporary lux** on and off fro
 |---|---|
 | myuplink, F-series | `switch.<device>_temporary_lux` (parameter 50004), for example `switch.f750_cu_3x400v_temporary_lux`. Auto-detected. |
 | nibe_heatpump (Modbus), F-series, SMO, VVM | Register 48132 is a **select** (off, 3 h, 6 h, 12 h, one-time increase), which EffektGuard cannot drive. Create an `input_boolean` helper, and an automation that sets the select to its one-time increase when the helper turns on and to off when it turns off; choose the helper as the lux entity. EffektGuard switches it with `homeassistant.turn_on` and `turn_off`. |
-| nibe_heatpump, S-series | `number.more_hot_water_40698`, the pump's More hot water (menu 2.1). Turn the entity on in nibe_heatpump and choose it. EffektGuard writes 1 to start it and 0 to stop it, as tried by hand on one VVM S325. |
+| nibe_heatpump, S-series | `number.more_hot_water_40698`, the pump's More hot water (menu 2.1). Enable the entity in nibe_heatpump and choose it. EffektGuard writes 1 to start it and 0 to stop it, as tried by hand on one VVM S325. |
 
 ## Read it
 

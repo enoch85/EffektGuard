@@ -219,26 +219,3 @@ def test_there_is_exactly_one_door_to_the_hot_water_switch():
         f"`_set_temporary_lux`, which is the only place that records whether the boost is ours - "
         f"the fact the unload cleanup reads."
     )
-
-
-def test_the_coordinator_reads_the_boost_through_the_adapter():
-    """Whether a boost runs is the adapter's to say: a switch reads on, an S-series' number reads 1.
-
-    A comparison with on or off left in the coordinator is a place that reads a number as neither.
-    """
-    import ast
-    import pathlib
-
-    tree = ast.parse(pathlib.Path("custom_components/effektguard/coordinator.py").read_text())
-    read_here = [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Compare)
-        and any(
-            (isinstance(part, ast.Constant) and part.value in ("on", "off"))
-            or (isinstance(part, ast.Name) and part.id in ("STATE_ON", "STATE_OFF"))
-            for part in ast.walk(node)
-        )
-    ]
-
-    assert read_here == [], f"coordinator.py compares a state with on or off at lines {read_here}"

@@ -831,9 +831,10 @@ PRICE_SOURCE_ISSUE_ID: Final = "no_price_source"
 DHW_CONTROL_ISSUE_ID: Final = "no_dhw_control_entity"
 
 # An S-series' hot-water boost is "More hot water" (menu 2.1), a number on nibe_heatpump: register
-# 40698, holding 697 in a VVM S320's own register export. No NIBE manual gives its values. Written
-# by hand on one VVM S325, 1 started it and 0 stopped it at once (the owner's forum thread,
-# 2026-11-28 and 29). No other value is known, and none is read as on or off.
+# 40698, holding 697 in a VVM S320's own register export. NIBE's Modbus document for the S-series
+# (M12676) does not list it. Written by hand on one VVM S325, 1 started it and 0 stopped it at once
+# (the owner's forum thread, 2026-11-28 and 29). What the register reads while the boost runs and
+# after the pump ends it has not been read. Any other value is read as neither on nor off.
 NIBE_MORE_HOT_WATER_ON: Final = 1
 NIBE_MORE_HOT_WATER_OFF: Final = 0
 

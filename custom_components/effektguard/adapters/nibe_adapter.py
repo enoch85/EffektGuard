@@ -122,10 +122,10 @@ def _circuit_of(name: str) -> int | None:
 
 
 def hot_water_boost_is_on(entity_id: str, state: State | None) -> bool | None:
-    """Whether the hot-water boost runs. None when its state says neither.
+    """What the boost entity reads: on, off, or None when its state says neither.
 
-    A lux switch or a helper reads on or off. An S-series' More hot water is a number, and only
-    the two values in const.py are known.
+    A lux switch or a helper reads on or off. An S-series' More hot water is a number, read as on
+    at the value that started it and off at the value that stopped it (const.py, with the source).
     """
     if state is None:
         return None

@@ -180,7 +180,7 @@ The README's chart on your own dashboard, plus the hot-water chart:
 |---|---|
 | Heating changes you didn't expect | Turn off the pump's own price control (see [What you need](#what-you-need-and-why)) |
 | Repair: "No electricity price source" | Install GE-Spot, then pick its sensor: ⋮ → Reconfigure |
-| Repair: "No hot-water control entity" | Pick the boost switch: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper, or on an S-series `number.more_hot_water_40698` |
+| Repair: "No hot-water control entity" | Pick the boost entity: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper, or on an S-series `number.more_hot_water_40698` |
 | EffektGuard entities unavailable | It can't read the pump (with MyUplink, the cloud may be slow or down). It changes nothing until it can |
 | The heat setting doesn't move | Check that the thermostat is on Heat, and read the reasoning sensor. Changes under a whole degree are not sent |
 | Peaks look wrong | Your power meter must go unavailable when it stops updating (MQTT `expire_after`, a template's `availability`) |
