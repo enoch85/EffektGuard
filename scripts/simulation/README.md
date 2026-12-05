@@ -46,8 +46,11 @@ passes at the sourced minimum. The F750 and F730 upper-temperature failures rema
 The edge hold is load-bearing. On the 21-day `nordic_coldsnap_jan2024` F2040 run at `ad88d4f`
 (the envelope patch on the adaptive simulator in #136), scaling only extrapolated capacity to 70%, 100%
 and 130% produced respectively 395, 0 and 0 minutes below the comfort band, and 274.25, 1.25
-and 0 kWh of immersion heat. These are sensitivity probes, not uncertainty bounds. A cold-weather
-pass therefore cannot establish real-world comfort or backup consumption without a cold-end map.
+and 0 kWh of immersion heat (at 100%, 6.75 kWh since the capacity shortfall was removed,
+2026-11-24, 4.25 kWh since the learned pre-heat has no vote and 5.5 kWh with the 2.5 kW
+minimum as well, both 2026-12-05). These are sensitivity probes, not uncertainty bounds. A
+cold-weather pass therefore cannot establish real-world comfort or backup consumption without a
+cold-end map.
 
 Six scenarios, each a real weather window with the real prices of the same days, each with the
 behaviour it pins (`expect`) and its recorded known reds (`known_open`): `nordic_coldsnap_jan2024`,
@@ -73,6 +76,13 @@ different experiment: known reds are not applied and every red is news.
 
 Per house, `output/summary-<tag>.json` holds the stats, failures and violations, and
 `output/trace-<tag>.json` the trace.
+
+The simulator constructs the predictor, adaptive thermal model and weather learner used by the
+decision engine. After each cycle it records a predictor snapshot, hourly thermal observations
+and, once per UTC date, the next 24 forecast temperatures, as the coordinator does. Runs start
+with empty learning history. Their weather forecast is future recorded weather, with perfect
+foresight; this does not validate performance with real forecast errors or after a restart.
+The harness does not run Home Assistant's service lifecycle, DHW draws or ventilation control.
 
 ## Reading a result
 

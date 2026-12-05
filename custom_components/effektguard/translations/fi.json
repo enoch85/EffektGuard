@@ -224,7 +224,7 @@
         "name": "Ulkolämpötilan suuntaus"
       },
       "savings_estimate": {
-        "name": "Arvioitu kuukausisäästö"
+        "name": "Kuukausittainen hintavertailu"
       },
       "optional_features_status": {
         "name": "Valinnaisten toimintojen tila"
@@ -300,7 +300,7 @@
     },
     "no_dhw_control_entity": {
       "title": "Lämpimän veden ohjausentiteettiä ei löytynyt",
-      "description": "EffektGuard ohjaa lämmintä vettä kytkemällä NIBEn väliaikaisen luksuksen päälle ja pois, eikä sille ole määritetty entiteettiä - lämpimän veden optimointi EI ole käynnissä, eikä sensorien näyttämä ajastettu ajo toteudu. MyUplink tarjoaa väliaikaisen luksuksen kytkimen F-sarjan lämpöpumpuille (parametri 50004). F-sarjan, SMO- ja VVM-pumpuilla paikallinen nibe_heatpump-integraatio tuo sen sijaan Temporary Lux -rekisterin (48132) esiin select-entiteettinä, jota EffektGuard ei voi ohjata suoraan: luo input_boolean-apuri ja automaatio, joka asettaa select-entiteetin arvoon \"ONE TIME INCREASE\", kun apuri kytkeytyy päälle, ja arvoon \"OFF\", kun se kytkeytyy pois. S-sarjan pumpuille nibe_heatpump ei tarjoa väliaikaisen luksuksen rekisteriä. Valitse kytkin tai apuri uudelleenmäärityksessä. Lämmityksen optimointiin tämä ei vaikuta."
+      "description": "EffektGuard ohjaa lämmintä vettä kytkemällä NIBEn väliaikaisen luksuksen päälle ja pois, eikä sille ole määritetty entiteettiä - lämpimän veden optimointi EI ole käynnissä, eikä sensorien näyttämä ajastettu ajo toteudu. MyUplink tarjoaa väliaikaisen luksuksen kytkimen F-sarjan lämpöpumpuille (parametri 50004). F-sarjan, SMO- ja VVM-pumpuilla paikallinen nibe_heatpump-integraatio tuo sen sijaan Temporary Lux -rekisterin (48132) esiin select-entiteettinä, jota EffektGuard ei voi ohjata suoraan: luo input_boolean-apuri ja automaatio, joka asettaa select-entiteetin arvoon \"ONE TIME INCREASE\", kun apuri kytkeytyy päälle, ja arvoon \"OFF\", kun se kytkeytyy pois. S-sarjan pumpuilla ota käyttöön nibe_heatpump-integraation More hot water (40698), number-entiteetti. Valitse kytkin, apuri tai number-entiteetti uudelleenmäärityksessä. Lämmityksen optimointiin tämä ei vaikuta."
     }
   },
   "selector": {

@@ -6,7 +6,7 @@ The details behind the [README](../README.md).
 
 | You need | Without it |
 |---|---|
-| Home Assistant 2025.11 or newer | Not supported |
+| Home Assistant 2026.11 or newer | Not supported |
 | Your heat pump in Home Assistant: [MyUplink](https://www.home-assistant.io/integrations/myuplink/), [nibe_heatpump](https://www.home-assistant.io/integrations/nibe_heatpump/) (turn on its entities) or [Modbus](https://www.home-assistant.io/integrations/modbus/) ([how](LOCAL_MODBUS.md)) | Nothing works |
 | A model profile: NIBE F730, F750, F1155, F2040, S1155 or S735 | Pick the closest |
 | [GE-Spot](https://github.com/enoch85/ge-spot), which gets prices from Nord Pool, ENTSO-E and others | No price optimization |
@@ -19,11 +19,9 @@ Turn off the pump's own price control, or the two fight. On a NIBE it is Smart C
 ## Install
 
 - Marketplace (Home Assistant 2026.11 and newer): the first button in the README. Download, restart.
-- HACS (2026.10 and older): the second button. If HACS asks to add the repository, say yes.
-  Download, restart.
 - By hand: copy `custom_components/effektguard/` into your `custom_components/` folder and restart.
 
-Then add it with the third button, or Settings → Devices & services → Add integration →
+Then add it with the second button, or Settings → Devices & services → Add integration →
 EffektGuard.
 
 ## Setup
@@ -83,6 +81,9 @@ Under the gear icon:
 Switches on by default: Enable Optimization, Price Optimization, Peak Protection, Weather
 Prediction. Off by default: Hot Water Optimization, Airflow Optimization.
 
+Learned indoor-temperature pre-heating is inactive while its forecasts are being validated.
+Measured temperature trends and weather-based control continue to operate.
+
 ## How it decides
 
 Every 5 minutes it sets the heat, in whole degrees, from:
@@ -109,16 +110,11 @@ Every 5 minutes it sets the heat, in whole degrees, from:
   compressor gives more. Below that level the immersion heater may help. It learns where your pump
   starts it by watching its power (on nibe_heatpump, turn on "Int. el.add. Power", on an S-series
   "Power internal additional heat"); until it has seen that, it uses your model's factory setting.
-- Cold your pump can't keep up with: once EffektGuard has seen your pump need its immersion
-  heater at some outdoor temperature, it never turns the heat below the pump's own heating curve
-  when it is that cold, or will be within 12 hours. Heat saved then could only come back from
-  the immersion heater.
 - Comfort: it pulls the room back to your target.
 
-Safety, the most expensive times, a new monthly peak and a room far too warm always win. Two
-exceptions: while the pump catches up after falling far behind, a price or power peak only limits
-the extra heat to +0.5 to +1 °C; and in a cold your pump can't keep up with, none of them turns the
-heat below the pump's own heating curve.
+Safety, the most expensive times, a new monthly peak and a room far too warm always win. One
+exception: while the pump catches up after falling far behind, a price or power peak only limits
+the extra heat to +0.5 to +1 °C.
 
 When the room drifts below your tolerance, the cuts for price and peaks ease off. To avoid
 flip-flopping, it holds back a reversal of 2 °C or more within 45 minutes. Safety comes first.
@@ -159,6 +155,22 @@ still heats a cold tank by itself.
 
 The first three need EffektGuard on, and act at once.
 
+## Cost comparisons
+
+The monthly price-timing comparison shows what the same metered energy would cost at each day's
+average spot price, projected over 30 days. Positive means cheaper than that reference; negative
+means dearer. It can be positive with EffektGuard off and does not measure energy saved or money
+saved by EffektGuard. Its entity is still `sensor.effektguard_estimated_monthly_savings`, so
+existing dashboards keep working.
+Earlier recorded values used a different formula and are not verified savings either. The
+projection uses completed-day observations since this restart; missing readings and partial days
+limit how representative it is.
+
+An observed OFF-period peak is a separate reference in the attributes. Switching off for a while
+alone does not establish savings: weather, room comfort, other loads, efficiency and stored heat
+also change. A savings measurement needs a comparable baseline with those changes accounted for.
+See the [measurement and verification guidance](https://www.energy.gov/cmei/femp/measurement-and-verification-activities-required-energy-savings-performance-contract).
+
 ## Dashboard charts
 
 The README's chart on your own dashboard, plus the hot-water chart:
@@ -171,7 +183,7 @@ The README's chart on your own dashboard, plus the hot-water chart:
 |---|---|
 | Heating changes you didn't expect | Turn off the pump's own price control (see [What you need](#what-you-need-and-why)) |
 | Repair: "No electricity price source" | Install GE-Spot, then pick its sensor: ⋮ → Reconfigure |
-| Repair: "No hot-water control entity" | Pick the boost switch: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper, and has none for the S-series |
+| Repair: "No hot-water control entity" | Pick the boost entity: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper, or on an S-series `number.more_hot_water_40698` |
 | EffektGuard entities unavailable | It can't read the pump (with MyUplink, the cloud may be slow or down). It changes nothing until it can |
 | The heat setting doesn't move | Check that the thermostat is on Heat, and read the reasoning sensor. Changes under a whole degree are not sent |
 | Peaks look wrong | Your power meter must go unavailable when it stops updating (MQTT `expire_after`, a template's `availability`) |

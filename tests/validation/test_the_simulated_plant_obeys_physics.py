@@ -18,7 +18,8 @@ shipped three defects, all reported as PASS, which this file now pins:
    so DM fell no matter what any controller did and the harness blamed the recovery ladder. A NIBE
    limits its calculated supply temperature to the configured maximum; it does not chase water it
    cannot make. This one inflated the evidence for F-124; the honest numbers now live in the
-   F-124 known reds of scripts/simulation/sim_harness.py, and the mechanism is pinned in
+   F-124 row of the open-findings register (docs/agent/PROJECT_NOTES.md) and in each run's
+   `immersion_kwh` and `instantaneous_capacity_deficit_kwh`, and the mechanism is pinned in
    test_a_saturated_compressor_is_a_positive_feedback_trap.
 """
 
@@ -50,9 +51,9 @@ def house(request):
 def _weather_and_prices():
     """The harness's own two-day self-test data. Enough to exercise the plant loop, and fast.
 
-    A plain cache rather than a module-scoped fixture: pytest-homeassistant-custom-component
-    installs an autouse function-scoped event loop, and a module-scoped fixture in the same file
-    drags every test in it into a scope mismatch.
+    A plain cache rather than a module-scoped fixture: pytest-homeassistant installs an autouse
+    function-scoped event loop, and a module-scoped fixture in the same file drags every test in it
+    into a scope mismatch.
     """
     times, temps, price_days, unit = sim.load_data(selftest=True)
     return times, temps, sim.PriceSource(price_days, unit)
@@ -97,9 +98,9 @@ def _short_run(house, coldsnap: bool = False) -> dict:
     """Drive the real plant for two days.
 
     The harness is a script: it drives the async engine with `asyncio.run`, which closes the loop
-    and leaves the thread without one. pytest-homeassistant-custom-component has an autouse fixture
-    that calls `asyncio.get_event_loop()`, so without putting a loop back every LATER test in the
-    run errors out in setup. Hand it a fresh one.
+    and leaves the thread without one. pytest-homeassistant has an autouse fixture that calls
+    `asyncio.get_event_loop()`, so without putting a loop back every LATER test in the run errors
+    out in setup. Hand it a fresh one.
     """
     times, temps, prices = _weather_and_prices()
     if coldsnap:

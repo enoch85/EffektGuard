@@ -1,9 +1,10 @@
 """What learning works out never replaces the owner's thermal mass, or the look-ahead it sets.
 
-The learned pre-heat calls the thermal model's get_parameters() every cycle. Once 96 hourly
-observations existed, that wrote learning's own thermal mass over the owner's setting - the price
-layer looks 5 h x thermal mass ahead - and from 192 the horizon of the learned pre-heat followed the
-detected response type instead of the setting. A restart restored the type from storage.
+While the learned pre-heat voted, it called the thermal model's get_parameters() every cycle. Once
+96 hourly observations existed, that wrote learning's own thermal mass over the owner's setting -
+the price layer looks 5 h x thermal mass ahead - and from 192 the horizon of the learned pre-heat
+followed the detected response type instead of the setting. A restart restored the type from
+storage. The parameters are still calculated when the learning is saved.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.const import (
@@ -67,7 +68,7 @@ async def test_learning_does_not_move_the_look_ahead(hass, hass_storage, stored_
     engine = (await _create_coordinator(hass, entry)).engine
 
     _a_fast_room(engine.thermal)
-    learned = engine.thermal.get_parameters()  # as the learned pre-heat calls it, every cycle
+    learned = engine.thermal.get_parameters()  # the parameter calculation, called directly
 
     assert (learned.thermal_mass, learned.ufh_type) == (
         pytest.approx(1.25),
@@ -78,6 +79,6 @@ async def test_learning_does_not_move_the_look_ahead(hass, hass_storage, stored_
         UFH_CONCRETE_PREDICTION_HORIZON,
     ), (
         f"the owner set thermal mass {CONCRETE_SLAB_MASS}, a {UFH_CONCRETE_PREDICTION_HORIZON:.0f} h "
-        f"horizon; after learning the price layer and the learned pre-heat run on thermal mass "
-        f"{engine.thermal.thermal_mass} and {engine.thermal.get_prediction_horizon():.0f} h"
+        f"horizon; after the parameters were calculated the model holds thermal mass "
+        f"{engine.thermal.thermal_mass} and a {engine.thermal.get_prediction_horizon():.0f} h horizon"
     )
