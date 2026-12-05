@@ -577,12 +577,27 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         - switch.*temp*lux*
         - switch.*50004* (NIBE parameter ID)
         - Related to NIBE/MyUplink integration
+
+        An S-series has no such switch: its boost is nibe_heatpump's number More hot water,
+        register 40698.
         """
         entities = []
         ent_reg = er.async_get(self.hass)
 
         for state in self.hass.states.async_all():
             entity_id = state.entity_id
+
+            # More hot water, by the register in nibe_heatpump's unique id: its name and its
+            # entity id are the owner's to change.
+            if entity_id.startswith("number."):
+                number = ent_reg.async_get(entity_id)
+                if (
+                    number
+                    and number.platform == "nibe_heatpump"
+                    and number.unique_id.endswith("-40698")
+                ):
+                    entities.append(entity_id)
+                continue
 
             # Must be a switch entity
             if not entity_id.startswith("switch."):

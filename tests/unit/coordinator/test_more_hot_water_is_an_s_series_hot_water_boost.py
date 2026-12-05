@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import STATE_UNKNOWN
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -180,3 +181,31 @@ async def test_setup_takes_more_hot_water_as_the_boost_entity(hass, step):
     form = await getattr(flow, step)()
 
     form["data_schema"]({CONF_NIBE_TEMP_LUX_ENTITY: MORE_HOT_WATER})
+
+
+async def test_setup_finds_more_hot_water_whatever_it_is_called(hass):
+    """nibe_heatpump ends the unique id with the register. More hot water (Number of minutes),
+    40226, sits next to it and is not the boost, nor is another integration's number."""
+    registry = er.async_get(hass)
+    minutes = registry.async_get_or_create(
+        "number", "nibe_heatpump", "pump-40226", suggested_object_id="mer_vv_minuter"
+    )
+    another = registry.async_get_or_create(
+        "number", "modbus", "pump-40698", suggested_object_id="something_else"
+    )
+    boost = registry.async_get_or_create(
+        "number", "nibe_heatpump", "pump-40698", suggested_object_id="mer_vv"
+    )
+    for entity in (minutes, another, boost):  # the boost last: the first one found is suggested
+        hass.states.async_set(entity.entity_id, _reads(NIBE_MORE_HOT_WATER_OFF))
+    flow = EffektGuardConfigFlow()
+    flow.hass = hass
+
+    form = await flow.async_step_optional_sensors()
+
+    suggested = {
+        str(field): field.description["suggested_value"]
+        for field in form["data_schema"].schema
+        if field.description
+    }
+    assert suggested.get(CONF_NIBE_TEMP_LUX_ENTITY) == boost.entity_id, suggested
