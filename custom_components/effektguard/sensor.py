@@ -25,7 +25,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import UNDEFINED, UndefinedType
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -88,7 +87,6 @@ class EffektGuardSensorEntityDescription(SensorEntityDescription):
     force_update: bool = False
     icon: str | None = None
     has_entity_name: bool = False
-    name: str | UndefinedType | None = UNDEFINED
     translation_key: str | None = None
     translation_placeholders: Mapping[str, str] | None = None
     unit_of_measurement: None = None
