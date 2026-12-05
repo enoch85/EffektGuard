@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.const import STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_UNKNOWN
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
@@ -185,56 +185,65 @@ async def test_setup_takes_more_hot_water_as_the_boost_entity(hass, step):
 
 
 @pytest.mark.parametrize(
-    ("found_first", "the_offset_is_another_pumps", "suggested"),
+    ("also_there", "the_offset_is", "suggested"),
     [
         (
             [
-                ("number", "nibe_heatpump", "pump-40226", "mer_vv_minuter"),
-                ("number", "modbus", "pump-40698", "something_else"),
+                ("number", "nibe_heatpump", "pump-40226", "mer_vv_minuter", "this pump"),
+                ("number", "nibe_heatpump", "other-40698", "the_other_pumps", "another pump"),
             ],
-            False,
+            "this pump",
             "number.mer_vv",
         ),
         (
-            [("switch", "myuplink", "f750-50004", "f750_temporary_lux")],
-            False,
+            [("switch", "myuplink", "f750-50004", "f750_temporary_lux", None)],
+            "this pump",
             "switch.f750_temporary_lux",
         ),
-        ([("number", "nibe_heatpump", "other-40698", "the_other_pumps")], False, None),
-        ([], True, None),
+        ([], "another pump", None),
+        ([("number", "modbus", "pump-40698", "something_else", None)], "a template", None),
     ],
-    ids=["the only boost", "a lux switch is there", "two pumps", "the offset is another pump's"],
+    ids=["this pump's", "a lux switch is there", "another pump's offset", "a template's offset"],
 )
 async def test_setup_suggests_more_hot_water_for_the_pump_it_belongs_to(
-    hass, found_first, the_offset_is_another_pumps, suggested
+    hass, also_there, the_offset_is, suggested
 ):
-    """Found by the register that ends nibe_heatpump's unique id, whatever it is called. More hot
-    water (Number of minutes), 40226, sits next to it and is not the boost."""
+    """Found by the register that ends nibe_heatpump's unique id, whatever it is called, and only
+    with an offset entity from the same pump. More hot water (Number of minutes), 40226, sits
+    next to it and is not the boost."""
     registry = er.async_get(hass)
-    this_pump, another_pump = (MockConfigEntry(domain="nibe_heatpump") for _ in range(2))
-    this_pump.add_to_hass(hass)
-    another_pump.add_to_hass(hass)
+    pumps = {
+        name: MockConfigEntry(domain="nibe_heatpump") for name in ("this pump", "another pump")
+    }
+    for pump in pumps.values():
+        pump.add_to_hass(hass)
     there = [
-        registry.async_get_or_create(domain, platform, unique_id, suggested_object_id=object_id)
-        for domain, platform, unique_id, object_id in found_first
+        registry.async_get_or_create(
+            domain, platform, unique_id, suggested_object_id=object_id, config_entry=pumps.get(pump)
+        )
+        for domain, platform, unique_id, object_id, pump in also_there
     ]
-    there.append(  # last: of several found, setup suggests the first
+    there.append(
         registry.async_get_or_create(
             "number",
             "nibe_heatpump",
             "pump-40698",
             suggested_object_id="mer_vv",
-            config_entry=this_pump,
+            config_entry=pumps["this pump"],
         )
     )
-    for entity in there:
-        hass.states.async_set(entity.entity_id, _reads(NIBE_MORE_HOT_WATER_OFF))
+    # The other numbers are found before the boost, and a switch after it
+    for entity in sorted(there, key=lambda entity: entity.domain):
+        reads = STATE_OFF if entity.domain == "switch" else _reads(NIBE_MORE_HOT_WATER_OFF)
+        hass.states.async_set(entity.entity_id, reads)
     flow = EffektGuardConfigFlow()
     flow.hass = hass
-    if the_offset_is_another_pumps:
-        flow._data[CONF_NIBE_ENTITY] = registry.async_get_or_create(
-            "number", "nibe_heatpump", "other-47011", config_entry=another_pump
-        ).entity_id
+    flow._data[CONF_NIBE_ENTITY] = registry.async_get_or_create(
+        "number",
+        "nibe_heatpump" if the_offset_is in pumps else "template",
+        "offset",
+        config_entry=pumps.get(the_offset_is),
+    ).entity_id
 
     form = await flow.async_step_optional_sensors()
 

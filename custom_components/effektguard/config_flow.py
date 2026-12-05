@@ -579,7 +579,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         - Related to NIBE/MyUplink integration
 
         nibe_heatpump gives an S-series no such switch: its boost is the number More hot water,
-        register 40698. It is suggested where no lux switch is found and it is the only one.
+        register 40698. It is suggested where no lux switch is found and nibe_heatpump made the
+        chosen offset entity too, for the same pump. Otherwise the owner selects it.
         """
         entities = []
         numbers = []
@@ -590,19 +591,16 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             entity_id = state.entity_id
 
             # More hot water, by the register in nibe_heatpump's unique id: its name and its
-            # entity id are the owner's to change. Not another pump's: where nibe_heatpump made
-            # the offset entity chosen a step back, the two come from the same pump.
+            # entity id are the owner's to change. Only with the offset entity chosen a step back
+            # from the same nibe_heatpump pump: any other offset entity does not say whose it is.
             if entity_id.startswith("number."):
                 number = ent_reg.async_get(entity_id)
                 if (
                     number
                     and number.platform == "nibe_heatpump"
                     and number.unique_id.endswith("-40698")
-                    and not (
-                        offset
-                        and offset.platform == "nibe_heatpump"
-                        and offset.config_entry_id != number.config_entry_id
-                    )
+                    and offset
+                    and offset.config_entry_id == number.config_entry_id
                 ):
                     numbers.append(entity_id)
                 continue
@@ -646,11 +644,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 # Entity ID contains NIBE model numbers, register, or source name
                 entities.append(entity_id)
 
-        # A lux switch found stays the suggestion. More hot water is for a pump that has none,
-        # and only where it is the one such number: with two there is no telling whose it is.
-        if not entities and len(numbers) == 1:
-            return numbers
-        return entities
+        # A lux switch found stays the suggestion. More hot water is for a pump that has none.
+        return entities or numbers
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
