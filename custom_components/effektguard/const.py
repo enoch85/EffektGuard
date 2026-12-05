@@ -823,12 +823,21 @@ PRICE_SOURCE_ISSUE_ID: Final = "no_price_source"
 # EffektGuard drives hot water by toggling NIBE's temporary lux. MyUplink offers it as a switch
 # (parameter 50004, F-series), as can a generic Modbus switch on register 48132; nibe_heatpump
 # exposes 48132 as a select with five states (F-series, SMO, VVM), which needs an input_boolean
-# helper bridge, and has no such register for the S-series. With no entity configured the DHW half
+# helper bridge, and gives an S-series the number below. With no entity configured the DHW half
 # of EffektGuard does nothing whatsoever. It said so in a
 # _LOGGER.debug, while the UI carried on showing a hot-water status, a recommendation and a
 # scheduled start time that could never fire. Same rule as the price source: a debug line is not
 # telling anyone.
 DHW_CONTROL_ISSUE_ID: Final = "no_dhw_control_entity"
+
+# An S-series' hot-water boost is "More hot water" (menu 2.1), a number on nibe_heatpump: register
+# 40698, holding 697 in a VVM S320's own register export. NIBE's Modbus document for the S-series
+# (M12676) does not list it. Written by hand on one VVM S325, 1 started the menu's one-time
+# increase and 0 stopped it at once, and switching it on or off in the pump's menu read 1 or 0 in
+# Home Assistant (the owner's forum thread, 2026-11-28 to 12-02). What it reads when the pump ends
+# the increase by itself has not been read. Any other value is read as neither on nor off.
+NIBE_MORE_HOT_WATER_ON: Final = 1
+NIBE_MORE_HOT_WATER_OFF: Final = 0
 
 PRICE_UNIT_FALLBACK: Final = "öre/kWh"
 
