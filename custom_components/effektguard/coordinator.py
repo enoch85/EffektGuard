@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
@@ -28,6 +28,7 @@ from homeassistant.helpers.issue_registry import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .adapters.nibe_adapter import hot_water_boost_call, hot_water_boost_is_on
 from .const import (
     DHW_CONTROL_ISSUE_ID,
     PRICE_SOURCE_ISSUE_ID,
@@ -94,6 +95,7 @@ from .optimization.prediction_layer import ThermalStatePredictor
 from .optimization.savings_calculator import SavingsCalculator
 from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
+from .utils.episode import Episode
 from .utils.power import power_kw_from_state
 from .utils.time_utils import get_current_billing_period, seconds_between
 from .utils.volatile_helpers import OffsetVolatilityTracker, gate_offset
@@ -241,7 +243,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         )
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 
-        # Savings calculator
+        # Descriptive cost comparisons (legacy storage/API names retained)
         self.savings_calculator = SavingsCalculator()
 
         # Airflow optimizer for exhaust air heat pumps (F750/F730)
@@ -335,7 +337,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self._last_predictor_save: datetime | None = None  # Track last thermal predictor save
         self._grace_period_ended_logged = False  # Track if grace period end was logged
         self._last_update_date = dt_util.now().date()  # Track date for daily resets
-        self._last_dhw_control_time: datetime | None = None  # Track last DHW control action
+        # When the last hot-water boost started (EffektGuard's or boost_dhw's): the next starts
+        # DHW_CONTROL_MIN_INTERVAL_MINUTES later at the earliest. A stop does not move it.
+        self._last_dhw_control_time: datetime | None = None
         self._last_weather_record_date = dt_util.now().date()  # Track weather recording date
         self._predictor_save_interval = timedelta(
             minutes=UPDATE_INTERVAL_MINUTES
@@ -344,6 +348,12 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # Offset volatility tracking (prevents rapid back-and-forth offset changes)
         # Uses same min duration as price volatility (45 min) for consistency
         self._offset_volatility_tracker = OffsetVolatilityTracker()
+        # An emergency decision going past the volatility gate is reported when it begins and when
+        # it ends, not on every cycle; again when it goes past by another path.
+        self._emergency_report = Episode()
+        self._emergency_bypass: str | None = None
+        # Control cycles that read the pump and decided, numbered for these reports (utils/episode.py)
+        self._control_cycles = 0
 
         # Peak tracking metadata (for sensor attributes)
         self.peak_today_time: datetime | None = None  # When today's peak occurred
@@ -372,6 +382,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         # Spot price savings tracking (per-cycle accumulation)
         self._daily_spot_savings: float = 0.0  # Accumulates during day, recorded at midnight
+        self._daily_spot_comparison_observed = False
 
         # Startup tracking - gracefully handle missing entities during HA startup
         # MyUplink integration can take 45-50 seconds to initialize entities
@@ -601,7 +612,11 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 # owner's setting (_create_coordinator), which a stored value must not outrank.
                 if "thermal_model" in learned_data:
                     thermal_data = learned_data["thermal_model"]
-                    self.adaptive_learning.ufh_type = thermal_data.get("ufh_type", "unknown")
+                    self.adaptive_learning = AdaptiveThermalModel.from_dict(thermal_data)
+                    if self.adaptive_learning.observations:
+                        self._last_learning_observation = self.adaptive_learning.observations[
+                            -1
+                        ].timestamp
                     _LOGGER.info("Restored thermal model: UFH=%s", self.adaptive_learning.ufh_type)
 
                 # Restore thermal predictor (temperature trends)
@@ -634,11 +649,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     # Use the new restore method for all DHW state
                     self.dhw_optimizer.restore_from_persistence(dhw_state)
 
-                # Restore where the pump runs short of capacity, and where it starts
-                # its immersion heater
-                if "capacity_shortfall" in learned_data:
-                    self.engine.capacity_shortfall.restore(learned_data["capacity_shortfall"])
-                # Saved as "heater_start" before the immersion heater had one name (v0.9.0)
+                # Restore where the pump starts its immersion heater. Saved as "heater_start"
+                # before the immersion heater had one name (v0.9.0).
                 saved_start = learned_data.get("immersion_start", learned_data.get("heater_start"))
                 if saved_start is not None:
                     self.engine.immersion_start.restore(saved_start)
@@ -750,14 +762,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return False
 
         try:
-            # The generic service, not switch.*: a nibe_heatpump/Modbus user has no lux
-            # switch - their bridge is an input_boolean helper - and homeassistant.turn_on
-            # drives both domains through this same one door (issue #18).
+            # Whatever the entity is - a lux switch, a helper, an S-series' number - its call
+            # goes through this same one door.
             await self.hass.services.async_call(
-                "homeassistant",
-                "turn_on" if on else "turn_off",
-                {"entity_id": self.temp_lux_entity},
-                blocking=True,
+                *hot_water_boost_call(self.temp_lux_entity, on), blocking=True
             )
         except (HomeAssistantError, AttributeError, OSError, ValueError) as err:
             _LOGGER.error("Failed to set temporary lux to %s: %s", on, err)
@@ -804,8 +812,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         @callback
         def _lux_changed(event) -> None:
-            new_state = event.data["new_state"]
-            if new_state is not None and new_state.state == STATE_OFF:
+            if hot_water_boost_is_on(self.temp_lux_entity, event.data["new_state"]) is False:
                 self._lux_turned_off()
 
         self._lux_listener = async_track_state_change_event(
@@ -823,7 +830,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         state = self.hass.states.get(self.temp_lux_entity)
-        if state is None or state.state != STATE_ON:
+        if not hot_water_boost_is_on(self.temp_lux_entity, state):
             self._lux_boost_is_ours = False
             return
 
@@ -852,11 +859,12 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         state = self.hass.states.get(self.temp_lux_entity) if self.temp_lux_entity else None
-        if state is not None and state.state == STATE_OFF:
+        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, state)
+        if is_lux_on is False:
             # NIBE's own lux timeout, or the household, ended it first.
             self._lux_turned_off()
             return
-        if state is None or state.state != STATE_ON:
+        if is_lux_on is None:
             # Missing, unavailable or unknown is not an end: the boost may well be running.
             return
 
@@ -874,13 +882,12 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         if not await self._set_temporary_lux(False):
             return
         self._service_boost_until = None
-        self._last_dhw_control_time = now_time
         if unsafe:
             _LOGGER.warning("User DHW boost stopped for safety: %s", unsafe)
         else:
             _LOGGER.info("User DHW boost window ended - returning temporary lux to normal")
 
-    async def _stop_our_unsupervised_boost(self, now_time: datetime, why: str) -> None:
+    async def _stop_our_unsupervised_boost(self, why: str) -> None:
         """Stop the optimiser's own boost when nothing supervises it any more.
 
         The optimiser's boost runs while the optimiser decides on it (_apply_dhw_control). With
@@ -893,15 +900,15 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         ):
             return
         state = self.hass.states.get(self.temp_lux_entity)
-        if state is not None and state.state == STATE_OFF:
+        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, state)
+        if is_lux_on is False:
             self._lux_turned_off()
             return
-        if state is None or state.state != STATE_ON:
+        if is_lux_on is None:
             # Unavailable or unknown says nothing about the boost: the next reading decides.
             return
         _LOGGER.warning("Stopping the hot-water boost EffektGuard started: %s", why)
-        if await self._set_temporary_lux(False):
-            self._last_dhw_control_time = now_time
+        await self._set_temporary_lux(False)
 
     async def _hot_water_without_a_reading(self) -> None:
         """The heat pump cannot be read: a boost_dhw window still closes on time, and ours stops.
@@ -912,7 +919,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         now_time = dt_util.now()
         async with self._control_lock:
             await self._end_user_dhw_boost_when_due(None, now_time)
-            await self._stop_our_unsupervised_boost(now_time, "the heat pump cannot be read")
+            await self._stop_our_unsupervised_boost("the heat pump cannot be read")
 
     async def async_shutdown(self) -> None:
         """Clean shutdown of coordinator.
@@ -1072,8 +1079,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             "No temporary-lux entity configured - hot-water optimization is NOT running. MyUplink "
             "provides a temporary-lux switch on F-series pumps (parameter 50004), and a generic Modbus "
             "switch on register 48132 works too; nibe_heatpump exposes 48132 as a select on F-series, "
-            "SMO and VVM pumps, which needs an input_boolean helper bridge, and has no such register "
-            "for the S-series. Choose the switch or the helper under Reconfigure."
+            "SMO and VVM pumps, which needs an input_boolean helper bridge, and More hot water "
+            "(40698) as a number on the S-series. Choose the switch, the helper or the number "
+            "under Reconfigure."
         )
         async_create_issue(
             self.hass,
@@ -1138,6 +1146,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         try:
             nibe_data = await self.nibe.get_current_state()
             self.current_offset = float(nibe_data.current_offset)
+            if apply:
+                self._control_cycles += 1
             _LOGGER.debug(
                 "NIBE data retrieved: indoor %.1f°C, outdoor %.1f°C, flow %.1f°C, DM %.0f",
                 nibe_data.indoor_temp,
@@ -1311,14 +1321,15 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 self.yesterday_peak,
             )
 
-            # Record yesterday's spot savings to the calculator
-            if self._daily_spot_savings != 0.0:
+            # A valid zero day belongs in the average too. Missing inputs do not.
+            if self._daily_spot_comparison_observed:
                 self.savings_calculator.record_spot_savings(self._daily_spot_savings)
                 _LOGGER.info(
-                    "Recorded daily spot savings: %.2f SEK",
+                    "Recorded daily price-timing comparison: %.2f SEK",
                     self._daily_spot_savings,
                 )
             self._daily_spot_savings = 0.0  # Reset for new day
+            self._daily_spot_comparison_observed = False
 
             # A new day may also be a new MONTH. The effect tariff bills a monthly peak, so
             # last month's peaks must not carry over into this one - an instance that stays up
@@ -1393,7 +1404,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 temp_lux_active = False
                 if self.temp_lux_entity:
                     lux_state = self.hass.states.get(self.temp_lux_entity)
-                    temp_lux_active = lux_state is not None and lux_state.state == STATE_ON
+                    temp_lux_active = bool(hot_water_boost_is_on(self.temp_lux_entity, lux_state))
 
                 # Unified DHW active state: either source means DHW is heating
                 dhw_is_active = is_hot_water or temp_lux_active
@@ -1430,7 +1441,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
                 decision = await self.hass.async_add_executor_job(
                     # Only a decision that may drive the pump records: see _async_update_data.
-                    partial(self.engine.calculate_decision, record=apply),
+                    partial(
+                        self.engine.calculate_decision, record=apply, cycle=self._control_cycles
+                    ),
                     nibe_data,
                     price_data,
                     weather_data,
@@ -1510,18 +1523,41 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             track=not is_grace_period,
             record=apply,
         )
+        emergency_bypass = gated.bypass if decision.is_emergency else None
+        # A read, or a start-up cycle that only observes, reports nothing (utils/episode.py).
+        reports = apply and not is_grace_period
+        cycle = self._control_cycles
+        if emergency_bypass is None and self._emergency_report.gone(cycle, reports):
+            # What took its place, not a recovery: optimisation off, an override or the fallback
+            # end it as well.
+            _LOGGER.info(
+                "No emergency decision now (indoor %.1f°C, DM %.0f): %s",
+                nibe_data.indoor_temp,
+                nibe_data.degree_minutes,
+                decision.reasoning,
+            )
         if gated.blocked:
             _LOGGER.info("Offset change blocked: %s", gated.reasoning)
             decision = OptimizationDecision(offset=gated.offset, reasoning=gated.reasoning)
         elif gated.bypass is not None:
+            if emergency_bypass is None:
+                level = logging.INFO
+            elif self._emergency_report.seen(cycle, reports) or (
+                reports and emergency_bypass != self._emergency_bypass
+            ):
+                level = logging.WARNING
+            else:
+                level = logging.DEBUG  # reported when it began
             _LOGGER.log(
-                logging.WARNING if decision.is_emergency else logging.INFO,
+                level,
                 "%s: bypassing volatile check (offset %.1f°C → %.1f°C) - %s",
                 gated.bypass,
                 previous_offset or 0.0,
                 decision.offset,
                 decision.reasoning,
             )
+        if reports:
+            self._emergency_bypass = emergency_bypass
 
         self.last_decision_time = dt_util.utcnow()
 
@@ -1629,7 +1665,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         )
 
         _LOGGER.debug(
-            "Estimated savings: %.0f SEK/month (effect: %.0f SEK, spot: %.0f SEK)",
+            "Price-timing projection: %.0f SEK/month; separate peak reference: %.0f SEK; "
+            "spot comparison: %.0f SEK/month (no savings attribution)",
             savings_estimate.monthly_estimate,
             savings_estimate.effect_savings,
             savings_estimate.spot_savings,
@@ -1718,7 +1755,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
             try:
                 dhw_result = await self._calculate_dhw_recommendation(
-                    nibe_data, price_data, weather_data, current_dhw_temp, now_time
+                    nibe_data,
+                    price_data,
+                    weather_data,
+                    current_dhw_temp,
+                    now_time,
+                    record=apply,
+                    cycle=self._control_cycles,
                 )
                 dhw_recommendation = dhw_result.recommendation
                 dhw_planning_summary = dhw_result.summary
@@ -1784,7 +1827,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 await self._apply_dhw_control(dhw_decision, current_dhw_temp, now_time)
         elif apply:
             # Hot-water optimisation switched off: nothing decides on the optimiser's boost any more.
-            await self._stop_our_unsupervised_boost(now_time, "hot-water optimisation is off")
+            await self._stop_our_unsupervised_boost("hot-water optimisation is off")
 
         # Get temperature trend from thermal predictor
         temperature_trend_data = self.thermal_predictor.get_current_trend()
@@ -1850,7 +1893,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             "peak_this_month": self.peak_this_month,
             "current_quarter": current_quarter,
             "current_classification": current_classification,
-            "savings": savings_estimate,  # Estimated monthly savings
+            "savings": savings_estimate,  # Legacy key: separate descriptive cost comparisons
             "compressor_stats": self.compressor_stats,  # Compressor Hz monitoring (Oct 19, 2025)
             "dhw_status": dhw_status,
             "dhw_next_boost": dhw_next_boost,
@@ -1864,7 +1907,14 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         }
 
     async def _calculate_dhw_recommendation(
-        self, nibe_data, price_data, weather_data, current_dhw_temp: float, now_time: datetime
+        self,
+        nibe_data,
+        price_data,
+        weather_data,
+        current_dhw_temp: float,
+        now_time: datetime,
+        record: bool = True,
+        cycle: int | None = None,
     ) -> DHWRecommendation:
         """Calculate DHW heating recommendation with detailed planning.
 
@@ -1877,6 +1927,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             weather_data: Weather forecast
             current_dhw_temp: Current DHW temperature (°C)
             now_time: Current datetime
+            record: False for a read-only refresh, which reports nothing
+            cycle: This control cycle's number (utils/episode.py)
 
         Returns:
             DHWRecommendation with recommendation text and detailed planning info
@@ -1955,6 +2007,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             price_data=price_data,
             dhw_amount_minutes=dhw_amount_minutes,
             weather_forecast=weather_forecast,
+            record=record,
+            cycle=cycle,
         )
 
         return result
@@ -2047,7 +2101,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             _LOGGER.info("🌀 Ventilation NORMAL: OFF - %s", decision.reason)
 
     def _is_dhw_start_rate_limited(self, now_time: datetime) -> bool:
-        """True if a DHW boost was started or stopped too recently to start another.
+        """True if the last hot-water boost started too recently to start another.
 
         Guards STARTS only. A stop must never be deferred - see _apply_dhw_control.
 
@@ -2063,7 +2117,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         minutes_since_last = seconds_between(self._last_dhw_control_time, now_time) / 60
         if minutes_since_last < DHW_CONTROL_MIN_INTERVAL_MINUTES:
             _LOGGER.debug(
-                "DHW start rate limited: %.1f min since last change (min %d min)",
+                "DHW start rate limited: %.1f min since the last start (min %d min)",
                 minutes_since_last,
                 DHW_CONTROL_MIN_INTERVAL_MINUTES,
             )
@@ -2090,7 +2144,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # A _LOGGER.debug is not telling anyone, and this is a whole feature silently doing
             # nothing. MyUplink offers temporary lux as a switch (parameter 50004, F-series), as can
             # a generic Modbus switch on 48132; nibe_heatpump exposes 48132 as a select (F-series,
-            # SMO, VVM) that needs a helper bridge, and has none for the S-series - while the UI goes
+            # SMO, VVM) that needs a helper bridge, a number for the S-series - while the UI goes
             # on showing a hot-water status, a recommendation and a SCHEDULED START TIME that can
             # never fire. Exactly the case the price-source repair issue was created for.
             self._raise_dhw_control_issue()
@@ -2113,15 +2167,14 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         if not temp_lux_state:
             _LOGGER.warning("Temporary lux entity %s not found", self.temp_lux_entity)
             return
-        if temp_lux_state.state not in (STATE_ON, STATE_OFF):
+        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, temp_lux_state)
+        if is_lux_on is None:
             # Unavailable or unknown says nothing about the boost: it keeps its owner, and nothing
             # is started or stopped on it. The next reading decides.
             _LOGGER.debug(
                 "Temporary lux is %s - no hot-water control this cycle", temp_lux_state.state
             )
             return
-
-        is_lux_on = temp_lux_state.state == STATE_ON
 
         # The optimiser stops only a boost EffektGuard started, as the unload cleanup does. A lux the
         # household switched on - on the pump's panel, in MyUplink, by its own automation - used to
@@ -2143,8 +2196,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     "DHW control: no hot-water decision this cycle (no tank reading, or the "
                     "optimiser failed) - stopping the temporary lux EffektGuard started"
                 )
-                if await self._set_temporary_lux(False):
-                    self._last_dhw_control_time = now_time
+                await self._set_temporary_lux(False)
             return
 
         # Use pre-calculated decision from _calculate_dhw_recommendation()
@@ -2193,8 +2245,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     abort_reason,
                 )
                 # Stop through the owned door so `_lux_boost_is_ours` is cleared.
-                if await self._set_temporary_lux(False):
-                    self._last_dhw_control_time = now_time
+                await self._set_temporary_lux(False)
                 return  # Exit early - abort handled
 
         # Apply control decision.
@@ -2208,12 +2259,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if self._is_dhw_start_rate_limited(now_time):
                 return
             # Not a boost the tank would finish inside its minimum run, which would then heat on
-            # past the target for the rest of it. A tank below the safety minimum is heated anyway.
+            # past the target for the rest of it. A tank below the safety minimum is heated anyway,
+            # and so is one the scheduled window finds short of its set hour's target.
             needed = (
                 self.dhw_optimizer.estimate_heating_time(current_dhw_temp, decision.target_temp)
                 * 60
             )
-            if needed < DHW_MIN_RUN_MINUTES and not decision.for_safety:
+            if needed < DHW_MIN_RUN_MINUTES and not (decision.for_safety or decision.for_schedule):
                 _LOGGER.debug(
                     "DHW control: %s needs %.0f min of heating, under the %d-min minimum run - "
                     "not starting",
@@ -2250,8 +2302,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 current_dhw_temp,
                 thermal_debt,
             )
-            if await self._set_temporary_lux(False):
-                self._last_dhw_control_time = now_time
+            await self._set_temporary_lux(False)
         else:
             # No change needed
             _LOGGER.debug(
@@ -2262,12 +2313,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             )
 
     def _accumulate_spot_savings(self, nibe_data, price_data) -> None:
-        """Add this cycle's spot-price savings to the running daily total.
+        """Accumulate the same-energy price reference from measured scheduled observations.
 
-        Savings are reported to the owner as money, so they may only be computed from power that was
-        MEASURED. Without a power sensor, `power_kw` holds a curve fit floored at 1.0 kW even with
-        the compressor off, and it arrives in the same field as a real reading - so an estimate here
-        turns into kronor indistinguishable from earned ones. Same rule as the peak: never bill a guess.
+        This is a cost comparison, not money saved by EffektGuard. Keep the measurement guard:
+        the adapter's temperature-based power estimate cannot become a monetary observation.
         """
         if (
             not price_data
@@ -2294,11 +2343,15 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             cycle_minutes=UPDATE_INTERVAL_MINUTES,
         )
 
-        if self.savings_calculator.is_sek_price_unit:
+        if (
+            self.savings_calculator.is_sek_price_unit
+            and self.savings_calculator.price_to_main_unit_factor() is not None
+        ):
             self._daily_spot_savings += cycle_savings
+            self._daily_spot_comparison_observed = True
         else:
             _LOGGER.debug(
-                "Skipping non-SEK spot-savings aggregation for price unit %s",
+                "Skipping price-comparison aggregation for unsupported monetary unit %s",
                 self.savings_calculator.price_unit,
             )
 
@@ -2515,13 +2568,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 and not self.entry.data.get("enable_optimization", True)
                 and peak_event.is_billable
             ):
-                # The unoptimised baseline, MEASURED: with optimization off the offset is held at
-                # 0.0 and the pump runs its own curve, so this is what the house does without
-                # EffektGuard. Nothing else calls update_baseline_peak; without it the savings
-                # calculator assumes baseline = peak * 1.176 and can never read zero. Must be
-                # `effective_power` (tariff-weighted, like the peak_this_month it is compared
-                # against) and billable - an unweighted or NIBE-only baseline reports weighting or
-                # unseen load as savings.
+                # Historical OFF-period peak reference only: a real, tariff-weighted whole-house
+                # reading. Weather, comfort, other loads and stored heat differ across periods;
+                # this is not a counterfactual bill or savings attributed to EffektGuard.
                 self.savings_calculator.update_baseline_peak(peak_event.effective_power)
 
             if peak_event:
@@ -2718,6 +2767,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     f"Could not start the hot-water boost on {self.temp_lux_entity}"
                 )
             self._service_boost_until = now_time + timedelta(minutes=duration_minutes)
+            self._last_dhw_control_time = now_time
 
     async def async_apply_manual_override(self, offset: float, duration_minutes: int) -> None:
         """Apply one explicit user heating command through the locked control path."""
@@ -3040,13 +3090,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
             # Save thermal model parameters
             if adaptive_learning:
-                learned_params = adaptive_learning.learned_parameters
-                learned_data["thermal_model"] = {
-                    "thermal_mass": adaptive_learning.thermal_mass,
-                    "ufh_type": adaptive_learning.ufh_type,
-                    "learned_parameters": learned_params,
-                    "observation_count": len(adaptive_learning.observations),
-                }
+                learned_data["thermal_model"] = adaptive_learning.to_dict()
 
             # Save thermal predictor state (full state_history for trend analysis)
             if thermal_predictor:
@@ -3064,9 +3108,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 if dhw_state:
                     learned_data["dhw_state"] = dhw_state
 
-            # Where the pump runs short of capacity: a restart must not forget a cold spell, nor
-            # where the pump starts its immersion heater
-            learned_data["capacity_shortfall"] = self.engine.capacity_shortfall.to_dict()
+            # Where the pump starts its immersion heater: a restart must not forget it
             learned_data["immersion_start"] = self.engine.immersion_start.to_dict()
 
             await self.learning_store.async_save(learned_data)

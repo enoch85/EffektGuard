@@ -195,20 +195,14 @@ def test_there_is_exactly_one_door_to_the_hot_water_switch():
     import pathlib
 
     def commands_the_lux_switch(call: ast.Call) -> bool:
-        """A `switch.turn_on/off` aimed at the TEMPORARY-LUX entity specifically.
+        """A service call aimed at the TEMPORARY-LUX entity specifically, whatever the service.
 
         Scoped to the lux entity because the NIBE adapter also drives a different `switch` (the
         enhanced-ventilation one), which has its own guard.
         """
-        if not (
-            isinstance(call.func, ast.Attribute)
-            and call.func.attr == "async_call"
-            and len(call.args) >= 3
-            and isinstance(call.args[0], ast.Constant)
-            and call.args[0].value == "homeassistant"
-        ):
+        if not (isinstance(call.func, ast.Attribute) and call.func.attr == "async_call"):
             return False
-        return "temp_lux_entity" in ast.dump(call.args[2])
+        return any("temp_lux_entity" in ast.dump(argument) for argument in call.args)
 
     doors: list[tuple[str, str]] = []
     for path in sorted(pathlib.Path("custom_components/effektguard").rglob("*.py")):

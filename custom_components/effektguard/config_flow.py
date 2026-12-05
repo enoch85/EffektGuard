@@ -355,7 +355,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             schema_dict,
             CONF_NIBE_TEMP_LUX_ENTITY,
             selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=["switch", "input_boolean"])
+                selector.EntitySelectorConfig(domain=["switch", "input_boolean", "number"])
             ),
             auto_detected_temp_lux,
         )
@@ -577,12 +577,33 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         - switch.*temp*lux*
         - switch.*50004* (NIBE parameter ID)
         - Related to NIBE/MyUplink integration
+
+        nibe_heatpump gives an S-series no such switch: its boost is the number More hot water,
+        register 40698. It is suggested where no lux switch is found and nibe_heatpump made the
+        chosen offset entity too, for the same pump. Otherwise the owner selects it.
         """
         entities = []
+        numbers = []
         ent_reg = er.async_get(self.hass)
+        offset = ent_reg.async_get(self._data.get(CONF_NIBE_ENTITY, ""))
 
         for state in self.hass.states.async_all():
             entity_id = state.entity_id
+
+            # More hot water, by the register in nibe_heatpump's unique id: its name and its
+            # entity id are the owner's to change. Only with the offset entity chosen a step back
+            # from the same nibe_heatpump pump: any other offset entity does not say whose it is.
+            if entity_id.startswith("number."):
+                number = ent_reg.async_get(entity_id)
+                if (
+                    number
+                    and number.platform == "nibe_heatpump"
+                    and number.unique_id.endswith("-40698")
+                    and offset
+                    and offset.config_entry_id == number.config_entry_id
+                ):
+                    numbers.append(entity_id)
+                continue
 
             # Must be a switch entity
             if not entity_id.startswith("switch."):
@@ -623,7 +644,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 # Entity ID contains NIBE model numbers, register, or source name
                 entities.append(entity_id)
 
-        return entities
+        # A lux switch found stays the suggestion. More hot water is for a pump that has none.
+        return entities or numbers
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -725,7 +747,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             schema_dict,
             CONF_NIBE_TEMP_LUX_ENTITY,
             selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=["switch", "input_boolean"])
+                selector.EntitySelectorConfig(domain=["switch", "input_boolean", "number"])
             ),
             entry.data.get(CONF_NIBE_TEMP_LUX_ENTITY),
         )

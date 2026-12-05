@@ -12,7 +12,7 @@ flowchart LR
     P --> T["Indoor and outdoor trend<br/>damping, Peak, Weather Pre-heat, airflow"]
     P --> L["Diagnostic room trajectory<br/>excluded from control"]
     A -->|confidence 0.7 or more| L
-    W --> U["Unusual weather<br/>Math WC margin and weight"]
+    W --> U["Unusually cold forecast<br/>Math WC margin and weight"]
 ```
 
 ## The three learners
@@ -21,7 +21,7 @@ flowchart LR
 |---|---|---|---|
 | `AdaptiveThermalModel` (`adaptive_learning.py`) | indoor, outdoor and offset once an hour (`LEARNING_OBSERVATION_INTERVAL_MINUTES`), only with a measured room; rolling 672 = 28 days | thermal mass 0.5-2.0, response type, heat-loss index, heating efficiency, decay rate, confidence | diagnostic trajectory only; no heating vote |
 | `ThermalStatePredictor` (`prediction_layer.py`) | indoor, outdoor, offset, flow, DM every cycle, and whether the room was measured; 24 h window | indoor trend from measured rooms only, outdoor trend; the `Learned Pre-heat` layer | trend: trend damping, the `Peak` layer's prediction, `Weather Pre-heat`, airflow. Pre-heat: excluded from aggregation while the trajectory is unvalidated |
-| `WeatherPatternLearner` (`weather_learning.py`) | one pattern per day from the first 24 forecast hours, keyed by month and week | typical weather for the date (the zone's seasonal defaults until data exists); `detect_unusual_weather` | unusual weather adds 0.5-1.5 °C to the `Math WC` safety margin and 0.15 to its weight ([10](10_adaptive_climate_zones.md)) |
+| `WeatherPatternLearner` (`weather_learning.py`) | one pattern per day from the first 24 forecast hours, keyed by month and week | typical weather for the date (the zone's seasonal defaults until data exists); `detect_unusual_weather` | an unusually cold forecast adds 0.5-1.5 °C to the `Math WC` safety margin and 0.15 to its weight ([10](10_adaptive_climate_zones.md)) |
 
 The predictor counts its history in control cycles, not samples. A snapshot is dated when the
 pump was read and belongs to the five-minute cycle that read it (cycles start at :00:10, :05:10,
@@ -87,10 +87,10 @@ The heat-loss index never reaches control: `calculate_preheating_target` uses
 
 `Store(hass, 1, "effektguard_learned_data")`: saved at most hourly when something changed, the
 predictor every 5 minutes, and on shutdown. Keys: `version`, `last_updated`, `last_offset`,
-`thermal_model` (`thermal_mass`, `ufh_type`, `learned_parameters`, `observation_count`),
+`thermal_model` (the configured calibration and full bounded hourly observation window),
 `thermal_predictor`, `weather_patterns`, `weather_summary`, `dhw_state`.
 
-A restart restores `ufh_type`, the predictor's snapshots and the weather patterns; the thermal mass
-starts again from the owner's setting.
-The hourly observations themselves are not saved: the window starts empty, and the model does not
-re-learn until it has run another 4 days.
+A restart restores the adaptive history and its observation timestamp, the predictor's snapshots
+and the weather patterns. Learned parameters and confidence are recomputed from the same evidence;
+the owner's current thermal mass and insulation settings still take precedence. Old summary-only
+stores remain readable, but cannot restore observations that were never saved.

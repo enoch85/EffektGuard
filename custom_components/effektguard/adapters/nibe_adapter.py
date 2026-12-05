@@ -31,7 +31,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.const import UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -69,6 +69,8 @@ from ..const import (
     NIBE_HEATPUMP_EXCLUDE,
     NIBE_HEATPUMP_PLATFORM,
     NIBE_MANUAL_OVERRIDE_KEYS,
+    NIBE_MORE_HOT_WATER_OFF,
+    NIBE_MORE_HOT_WATER_ON,
     NIBE_OFFSET_CIRCUIT_PATTERN,
     NIBE_OFFSET_RESYNC_MINUTES,
     NIBE_POWER_FACTOR,
@@ -117,6 +119,35 @@ def _circuit_of(name: str) -> int | None:
     """The climate system an offset's name gives ("heat_offset_s2" is 2)."""
     match = re.search(NIBE_OFFSET_CIRCUIT_PATTERN, name)
     return int(match.group(1)) if match else None
+
+
+def hot_water_boost_is_on(entity_id: str, state: State | None) -> bool | None:
+    """What the boost entity reads: on, off, or None when its state says neither.
+
+    A lux switch or a helper reads on or off. An S-series' More hot water is a number, read as on
+    at the value that started it and off at the value that stopped it (const.py, with the source).
+    """
+    if state is None:
+        return None
+    if not entity_id.startswith("number."):
+        return {"on": True, "off": False}.get(state.state)
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return {NIBE_MORE_HOT_WATER_ON: True, NIBE_MORE_HOT_WATER_OFF: False}.get(value)
+
+
+def hot_water_boost_call(entity_id: str, on: bool) -> tuple[str, str, dict[str, str | int]]:
+    """The service call that starts or stops the hot-water boost: domain, service, data.
+
+    homeassistant.turn_on and turn_off drive a lux switch and the helper that stands in for one
+    (issue #18). More hot water is a number and takes a value.
+    """
+    if entity_id.startswith("number."):
+        value = NIBE_MORE_HOT_WATER_ON if on else NIBE_MORE_HOT_WATER_OFF
+        return "number", "set_value", {"entity_id": entity_id, "value": value}
+    return "homeassistant", "turn_on" if on else "turn_off", {"entity_id": entity_id}
 
 
 @dataclass
