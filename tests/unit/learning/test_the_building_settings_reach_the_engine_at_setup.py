@@ -10,7 +10,7 @@ derived from the same options at engine construction, ran on the owner's values.
 from __future__ import annotations
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.const import (
@@ -56,9 +56,8 @@ async def test_the_engine_runs_on_the_owner_s_building_settings_from_setup(
     assert (engine.thermal.thermal_mass, engine.thermal.insulation_quality) == pytest.approx(
         (CONCRETE_SLAB_MASS, POOR_INSULATION)
     ), (
-        f"options say thermal mass {CONCRETE_SLAB_MASS}, insulation {POOR_INSULATION}; the price "
-        f"layer and the learned pre-heat run on {engine.thermal.thermal_mass}, "
-        f"{engine.thermal.insulation_quality}"
+        f"options say thermal mass {CONCRETE_SLAB_MASS}, insulation {POOR_INSULATION}; the engine's "
+        f"thermal model holds {engine.thermal.thermal_mass}, {engine.thermal.insulation_quality}"
     )
 
 

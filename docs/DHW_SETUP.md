@@ -16,7 +16,7 @@ EffektGuard heats hot water by switching NIBE's **temporary lux** on and off fro
 |---|---|
 | myuplink, F-series | `switch.<device>_temporary_lux` (parameter 50004), for example `switch.f750_cu_3x400v_temporary_lux`. Auto-detected. |
 | nibe_heatpump (Modbus), F-series, SMO, VVM | Register 48132 is a **select** (off, 3 h, 6 h, 12 h, one-time increase), which EffektGuard cannot drive. Create an `input_boolean` helper, and an automation that sets the select to its one-time increase when the helper turns on and to off when it turns off; choose the helper as the lux entity. EffektGuard switches it with `homeassistant.turn_on` and `turn_off`. |
-| nibe_heatpump, S-series | No temporary-lux register. Hot-water control is not available. |
+| nibe_heatpump, S-series | `number.more_hot_water_40698`, the pump's More hot water (menu 2.1). Enable the entity in nibe_heatpump, then select it in setup or under Reconfigure. A new setup suggests it by itself when the offset entity is nibe_heatpump's too and no lux switch is found. EffektGuard writes 1 to start it and 0 to stop it, as tried by hand on one VVM S325. |
 
 ## Read it
 
@@ -81,7 +81,7 @@ At `info` you see every switch action; at `debug` also the rate limiter and "No 
 DHW control: Activating temporary lux - OPTIMAL_WINDOW_Q12_@31.2öre (DHW: 42.0°C, DM: -120)
 DHW control: Deactivating temporary lux - CRITICAL_THERMAL_DEBT (DHW: 38.9°C, DM: -370)
 DHW heating aborted early: Thermal debt -820 < -800. Stopping DHW to prioritize space heating.
-DHW start rate limited: 23.4 min since last change (min 60 min)
+DHW start rate limited: 23.4 min since the last start (min 60 min)
 ```
 
 ## Troubleshooting
@@ -94,7 +94,7 @@ DHW start rate limited: 23.4 min since last change (min 60 min)
   and stops a boost it started.
 - **A boost started on the pump or in MyUplink is not stopped**: by design - EffektGuard only stops
   the boosts it started.
-- **A start does not happen when expected**: one start per 60 min after the last start or stop;
+- **A start does not happen when expected**: one start per 60 min after the last start;
   nothing is controlled during the start-up grace period after a restart.
 - **The pump heats hot water while EffektGuard says "block"**: temporary lux is a boost, not an
   enable. The pump still heats on its own comfort settings and its periodic increase; EffektGuard

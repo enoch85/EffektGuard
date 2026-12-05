@@ -198,8 +198,14 @@ DHW_BOOST_COOLDOWN_MINUTES: Final = 60  # DHW boost cooldown
 DHW_BOOST_DEFAULT_DURATION_MINUTES: Final = 90
 DHW_BOOST_MIN_DURATION_MINUTES: Final = 30
 DHW_BOOST_MAX_DURATION_MINUTES: Final = 180
-DHW_CONTROL_MIN_INTERVAL_MINUTES: Final = 60  # Automatic DHW control rate limit (1 hour)
+# EffektGuard starts its own hot-water boost at least this long after the last start, its own or a
+# boost_dhw call's (that service keeps DHW_BOOST_COOLDOWN_MINUTES between its own calls). A stop
+# does not restart the hour: on 18 and 20 November 2026 the hour from a stop at 20:00 and at 20:05
+# kept the owner's tank from a top-up while it ran empty before the 21:00 set hour. The owner's
+# choice, 2026-11-22.
+DHW_CONTROL_MIN_INTERVAL_MINUTES: Final = 60
 # The shortest hot-water boost EffektGuard runs: it does not start one the tank would finish sooner,
+# unless the tank is below DHW_SAFETY_MIN or the scheduled window tops it up,
 # and only safety ends one sooner. Each boost runs the compressor near full speed, and short runs
 # wear the pump; 19 of the 52 temporary-lux runs on the owner's F750, 8-21 October 2026, lasted
 # under 11 minutes (production history). The owner's choice, 2026-10-23.
@@ -817,12 +823,21 @@ PRICE_SOURCE_ISSUE_ID: Final = "no_price_source"
 # EffektGuard drives hot water by toggling NIBE's temporary lux. MyUplink offers it as a switch
 # (parameter 50004, F-series), as can a generic Modbus switch on register 48132; nibe_heatpump
 # exposes 48132 as a select with five states (F-series, SMO, VVM), which needs an input_boolean
-# helper bridge, and has no such register for the S-series. With no entity configured the DHW half
+# helper bridge, and gives an S-series the number below. With no entity configured the DHW half
 # of EffektGuard does nothing whatsoever. It said so in a
 # _LOGGER.debug, while the UI carried on showing a hot-water status, a recommendation and a
 # scheduled start time that could never fire. Same rule as the price source: a debug line is not
 # telling anyone.
 DHW_CONTROL_ISSUE_ID: Final = "no_dhw_control_entity"
+
+# An S-series' hot-water boost is "More hot water" (menu 2.1), a number on nibe_heatpump: register
+# 40698, holding 697 in a VVM S320's own register export. NIBE's Modbus document for the S-series
+# (M12676) does not list it. Written by hand on one VVM S325, 1 started the menu's one-time
+# increase and 0 stopped it at once, and switching it on or off in the pump's menu read 1 or 0 in
+# Home Assistant (the owner's forum thread, 2026-11-28 to 12-02). What it reads when the pump ends
+# the increase by itself has not been read. Any other value is read as neither on nor off.
+NIBE_MORE_HOT_WATER_ON: Final = 1
+NIBE_MORE_HOT_WATER_OFF: Final = 0
 
 PRICE_UNIT_FALLBACK: Final = "öre/kWh"
 
@@ -1216,6 +1231,14 @@ SAMPLES_PER_HOUR: Final = 60 // UPDATE_INTERVAL_MINUTES  # 12 samples/hour with 
 # The learned pre-heating layer therefore engaged on a THIRD of the data it believed it had, and
 # eight hours of a Swedish winter night is not a representative day. The hours are named here and
 # the sample counts derived from them, so the two can no longer drift apart.
+# ASSUMED control policy: allow one missed cycle; two in a row are not continuous history, and a
+# day may miss one.
+PREDICTION_MAX_MISSED_CYCLES: Final = 1
+# The coordinator's cycles start this many seconds past each five-minute mark (:00:10, :05:10, ...;
+# coordinator._calculate_next_aligned_time). The predictor counts its history in those cycles: a
+# reading belongs to the cycle that read the pump, however late in the cycle that was.
+UPDATE_ALIGNMENT_SECONDS: Final = 10
+
 PREDICTION_MIN_HISTORY_HOURS: Final = 1  # before projecting forward at all
 PREDICTION_RESPONSIVENESS_MIN_HOURS: Final = 2  # before estimating how fast the house responds
 PREDICTION_LEARNED_PREHEAT_MIN_HOURS: Final = 24  # before acting on learned pre-heating
@@ -1369,7 +1392,12 @@ DHW_LEGIONELLA_MAX_DAYS: Final = 14.0  # Days - Max time without high-temp cycle
 DHW_HEATING_TIME_HOURS: Final = 1.5  # Hours to heat DHW tank (typically 1-2h)
 DHW_SCHEDULING_WINDOW_MAX: Final = 24  # Max hours ahead for DHW scheduling
 DHW_SCHEDULING_WINDOW_MIN: Final = 0.25  # Min hours ahead (15 min minimum for meaningful pre-heat)
-DHW_SCHEDULED_WINDOW_HOURS: Final = 6  # Hours before target time when scheduling becomes active
+# Hours before a set hot-water hour that its scheduled window opens: 8, the owner's choice of
+# 2026-11-22 (it was 6, with no reason recorded). On the owner's prices, 13-21 November 2026, the
+# cheapest 45-minute run ending by 20:30 (the window keeps DHW_AMOUNT_HEATING_BUFFER before 21:00)
+# averaged 190.0 öre/kWh over the 9 evenings searched 8 h back, against 213.8 searched 6 h back.
+# Not longer, the owner's reason: the water would cool before it is used.
+DHW_SCHEDULED_WINDOW_HOURS: Final = 8
 
 # DHW amount-based scheduling (minutes of hot water available)
 # Schedule time = when water should be AVAILABLE (ready), not when heating starts
@@ -2021,11 +2049,18 @@ COMPRESSOR_SATURATION_BAND_HZ: Final = 5.0  # how close to that ceiling counts a
 # outside hot water at the register as it is now, once they span IMMERSION_GUARD_MIN_SPAN_MINUTES;
 # within IMMERSION_GUARD_FADE of the floor it hands back to the layers. Closed loop on the owner's
 # F750 + slab (slider 1.2, target 21 C), four plant fits, Oct 18 2025 - Apr 30 2026, with the
-# ladder's room floor and the capacity shortfall, per season against PRICE_OFFSET_DEEPEST_CUT alone:
-# heating cost comfort 4766 -> 4705 SEK, balanced 4769 -> 4642, savings 4772 -> 4372, cheaper on
-# every fit; immersion heat 274 -> 244, 276 -> 213, 278 -> 43 kWh; offset reversals 1616 -> 1150,
-# 1678 -> 1160, 1684 -> 1143 - the guard reading the F750 profile's -700 where the plant starts at
-# the owner's -1450. ASSUMED the hold and engage depths and the approach time.
+# ladder's room floor and the capacity shortfall (since removed), per season against
+# PRICE_OFFSET_DEEPEST_CUT alone: heating cost comfort 4766 -> 4705 SEK, balanced 4769 -> 4642,
+# savings 4772 -> 4372, cheaper on every fit; immersion heat 274 -> 244, 276 -> 213, 278 -> 43 kWh;
+# offset reversals 1616 -> 1150, 1678 -> 1160, 1684 -> 1143 - the guard reading the F750 profile's
+# -700 where the plant starts at the owner's -1450. ASSUMED the hold and engage depths and the
+# approach time. It guards a pump short of capacity too: the capacity shortfall, which stood the
+# guard down and cut nothing below 0 where the pump had held its DM at its immersion start for
+# three hours, was removed on 2026-11-24. Closed loop on the owner's F750 + slab, four fits summed
+# over Oct 18 - Dec 30, Jan-Feb and Mar-Apr (balanced, tolerance 1.5, target 20.5): heating
+# 17819.8 -> 17690.9 SEK, immersion heat 666.0 -> 588.7 kWh, hours below 20.0 C 63.6 -> 64.6. The
+# repository simulator's F2040 in nordic_coldsnap_jan2024 burns 1.25 -> 6.75 kWh of immersion heat
+# (a known red).
 IMMERSION_GUARD_HOLD_DM: Final = 200.0  # DM above the immersion start
 IMMERSION_GUARD_ENGAGE_DM: Final = 500.0  # DM above the immersion start
 IMMERSION_GUARD_APPROACH_HOURS: Final = 2.0
@@ -2035,31 +2070,11 @@ IMMERSION_GUARD_MIN_SPAN_MINUTES: Final = 15
 # between the supply and S1 every minute, and one step moves S1 by the curve sensitivity.
 DM_PER_HOUR_PER_OFFSET_STEP: Final = DEFAULT_CURVE_SENSITIVITY * 60
 
-# THE CAPACITY SHORTFALL (utils/capacity_shortfall.py). A pump short of capacity at its own curve
-# holds its degree minutes at its immersion start; a pump with capacity to spare only reaches it
-# after a cut of ours. Repository simulator, undersized_coldsnap_jan2024: the undersized F1155,
-# S1155 and F2040 kept DM within SHORTFALL_NEAR_IMMERSION_START_DM of their immersion starts 78 /
-# 65 / 83 % of the time; the closed loop on the owner's F750 model 0.9-2.2 % (told its true start,
-# -1450). Counting only DM strictly past the start never saw the F1155 short - its immersion
-# heater holds DM AT the start - and it burned 2.3 kWh more immersion heat than recorded.
-# SHORTFALL_DWELL_MINUTES, on the same closed loop told the true start: an hour flagged 10 % of
-# winter cycles and cost 60 SEK that winter on one fit (F3a, balanced); two and three hours
-# 3.3-3.4 %, and three hours no autumn flag. ASSUMED SHORTFALL_AFTER_CUT_HOURS,
-# SHORTFALL_MEMORY_DAYS and SHORTFALL_FORECAST_HOURS; in the undersized cold snap (F2040 minutes
-# below the band / F1155 immersion kWh: 890 / 175.0 as set) three hours after a cut gave 900 /
-# 168.0, seven days of memory 950 for the F2040, and six or 24 forecast hours 915 / 177.3 and 890
-# / 174.4. Not measured on the owner's model.
-SHORTFALL_NEAR_IMMERSION_START_DM: Final = 50.0  # DM above the immersion start
-SHORTFALL_DWELL_MINUTES: Final = 180
-SHORTFALL_AFTER_CUT_HOURS: Final = 6
-SHORTFALL_MEMORY_DAYS: Final = 30
-SHORTFALL_FORECAST_HOURS: Final = 12
-
 # THE IMMERSION START (utils/immersion_start.py). Where the pump switches its immersion heater on
 # while the compressor heats the house, seen in the immersion heater's power reading (43084
 # F-series, 31028 S-series), and before its first start the deepest DM it held for two readings with
-# the immersion heater off: the immersion guard and the capacity shortfall read it in place of the
-# model profile's factory immersion_start_dm. The owner's F750 (start compressor -250, start diff
+# the immersion heater off: the immersion guard reads it in place of the model profile's factory
+# immersion_start_dm. The owner's F750 (start compressor -250, start diff
 # additional heat 1200: -1450) in Home Assistant's hourly statistics, 2025-10-28 to 2026-10-28: of
 # the 351 hours in which its immersion heater switched on, the 25 without a hot-water charge (BT6
 # rising 1 C or more) all reached DM -1441 or deeper, at its first steps (0.5-1.5 kW); the 326 with

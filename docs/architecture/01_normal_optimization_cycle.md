@@ -24,7 +24,9 @@ flowchart LR
   `tomorrow_interval_prices`. Missing prices mean the price layer abstains and a repair issue is
   raised; nothing is invented. A day is used up to its first gap, and tomorrow only when it follows
   on, so a later price is never counted too early; after a gap the rest of the day counts as
-  missing (logged once, no repair issue).
+  missing (logged once, no repair issue). When today's prices no longer cover the current time
+  but tomorrow's do - right after midnight, before GE-Spot writes the new day - tomorrow's prices
+  are read as today's.
 - **Weather** (`WeatherAdapter.get_forecast`): the hourly forecast. Missing weather stands the
   pre-heat layer down; weather compensation runs on the pump's own sensors.
 - **Peak tracking** (`_update_peak_tracking`) runs before the decision: power from the external
@@ -44,9 +46,7 @@ while the debt ladder recovers). A trend
 step then damps it (x0.75 when heating into a room warming 0.3 °C/h or faster, x1.15 when heating
 below +3 into a room cooling that fast), `_limit_for_compressor_wear` caps a raise the saturated
 compressor cannot follow, and `_limit_for_immersion` keeps the degree minutes of a room at or above
-its floor off the pump's immersion heater. Where the pump has been seen short of capacity and it is,
-or within 12 forecast hours will be, as cold (`CapacityShortfall`), the guard stands down and
-nothing goes below 0.
+its floor off the pump's immersion heater.
 
 With the master switch off the decision is offset 0 and no layer runs. A manual override
 (`force_offset`, `boost_heating`) replaces the layers, floored by `_absolute_safety_floor`.
