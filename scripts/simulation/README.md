@@ -32,7 +32,8 @@ The edge hold is load-bearing. On the 21-day `nordic_coldsnap_jan2024` F2040 run
 envelope and the adaptive simulator in #136, scaling only extrapolated capacity to 70%, 100%
 and 130% produced respectively 395, 0 and 0 minutes below the comfort band, and 274.25, 1.25
 and 0 kWh of immersion heat (at 100%, 6.75 kWh since the capacity shortfall was removed,
-2026-11-24). These are sensitivity probes, not uncertainty bounds. A cold-weather pass therefore
+2026-11-24, and 4.25 kWh since the learned pre-heat has no vote, 2026-12-05). These are
+sensitivity probes, not uncertainty bounds. A cold-weather pass therefore
 cannot establish real-world comfort or backup consumption without a cold-end map.
 
 Six scenarios, each a real weather window with the real prices of the same days, each with the

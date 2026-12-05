@@ -952,19 +952,7 @@ SCENARIOS = {
                 "the same real event."
             ),
             expect=("comfort_held", "no_dm_past_immersion_limit"),
-            known_open=(
-                KnownRed(
-                    fails_with="capacity deficit only forced",
-                    stat="immersion_kwh",
-                    houses={"airsource_f2040": 6.76},
-                    why=(
-                        "F-124 on the F2040: 6.75 kWh of immersion against 0.3 forced since the "
-                        "capacity shortfall was removed (2026-11-24), its top three quarters 3.55 "
-                        "-> 4.38 kW and 67 SEK dearer over the 21 days. 1.25 against 0.55 forced "
-                        "before, inside the check."
-                    ),
-                ),
-            ),
+            known_open=(),
         ),
         Scenario(
             slug="undersized_coldsnap_jan2024",
@@ -983,12 +971,14 @@ SCENARIOS = {
                 KnownRed(
                     fails_with="capacity deficit only forced",
                     stat="immersion_kwh",
-                    houses={"concrete_f1155": 189.01},
+                    houses={"concrete_f1155": 166.84},
                     why=(
-                        "F-124 on the undersized F1155: 189.0 kWh of immersion against 123.5 "
-                        "forced, unchanged when the capacity shortfall was removed (2026-11-24), "
-                        "since the simulator holds each compressor to its minimum output "
-                        "and prices each step's heat at the COP of that output (2026-11-23). "
+                        "F-124 on the undersized F1155: 166.8 kWh of immersion against 120.0 "
+                        "forced since the learned pre-heat has no vote (2026-12-05). 189.0 "
+                        "against 123.5 forced before, unchanged when the capacity shortfall was "
+                        "removed (2026-11-24), since the simulator holds each compressor to its "
+                        "minimum output and prices each step's heat at the COP of that output "
+                        "(2026-11-23). "
                         "182.0 against 135.1 forced since the bench runs the predictor "
                         "production runs (the learned "
                         "pre-heat, the room and outdoor trends; 2026-11-08) - code unchanged, the "
@@ -1034,10 +1024,12 @@ SCENARIOS = {
                 KnownRed(
                     fails_with="capacity deficit only forced",
                     stat="immersion_kwh",
-                    houses={"airsource_f2040": 21.76},
+                    houses={"airsource_f2040": 20.01},
                     why=(
-                        "F-124 on the F2040: 21.75 kWh of immersion against 7.65 forced (2.8x) "
-                        "since its maximum output comes from NIBE's peak-output grid instead of "
+                        "F-124 on the F2040: 20.0 kWh of immersion against 7.38 forced (2.7x) "
+                        "since the learned pre-heat has no vote (2026-12-05); 19.0 against 7.73 "
+                        "on main the same day (62bd8aa). 21.75 against 7.65 forced (2.8x) when "
+                        "its maximum output first came from NIBE's peak-output grid instead of "
                         "its nominal COP test loads (2026-11-23). The grid gives it more "
                         "capacity, so its deficit forces less: 59.75 against 44.8 forced before, "
                         "inside the check."
