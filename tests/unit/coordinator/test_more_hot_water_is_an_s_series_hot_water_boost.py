@@ -27,6 +27,7 @@ from custom_components.effektguard.adapters.nibe_adapter import hot_water_boost_
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
 from custom_components.effektguard.const import (
     ATTR_DURATION,
+    CONF_NIBE_ENTITY,
     CONF_NIBE_TEMP_LUX_ENTITY,
     DEFAULT_INDOOR_TEMP,
     DHW_BOOST_MIN_DURATION_MINUTES,
@@ -183,29 +184,63 @@ async def test_setup_takes_more_hot_water_as_the_boost_entity(hass, step):
     form["data_schema"]({CONF_NIBE_TEMP_LUX_ENTITY: MORE_HOT_WATER})
 
 
-async def test_setup_finds_more_hot_water_whatever_it_is_called(hass):
-    """nibe_heatpump ends the unique id with the register. More hot water (Number of minutes),
-    40226, sits next to it and is not the boost, nor is another integration's number."""
+@pytest.mark.parametrize(
+    ("found_first", "the_offset_is_another_pumps", "suggested"),
+    [
+        (
+            [
+                ("number", "nibe_heatpump", "pump-40226", "mer_vv_minuter"),
+                ("number", "modbus", "pump-40698", "something_else"),
+            ],
+            False,
+            "number.mer_vv",
+        ),
+        (
+            [("switch", "myuplink", "f750-50004", "f750_temporary_lux")],
+            False,
+            "switch.f750_temporary_lux",
+        ),
+        ([("number", "nibe_heatpump", "other-40698", "the_other_pumps")], False, None),
+        ([], True, None),
+    ],
+    ids=["the only boost", "a lux switch is there", "two pumps", "the offset is another pump's"],
+)
+async def test_setup_suggests_more_hot_water_for_the_pump_it_belongs_to(
+    hass, found_first, the_offset_is_another_pumps, suggested
+):
+    """Found by the register that ends nibe_heatpump's unique id, whatever it is called. More hot
+    water (Number of minutes), 40226, sits next to it and is not the boost."""
     registry = er.async_get(hass)
-    minutes = registry.async_get_or_create(
-        "number", "nibe_heatpump", "pump-40226", suggested_object_id="mer_vv_minuter"
+    this_pump, another_pump = (MockConfigEntry(domain="nibe_heatpump") for _ in range(2))
+    this_pump.add_to_hass(hass)
+    another_pump.add_to_hass(hass)
+    there = [
+        registry.async_get_or_create(domain, platform, unique_id, suggested_object_id=object_id)
+        for domain, platform, unique_id, object_id in found_first
+    ]
+    there.append(  # last: of several found, setup suggests the first
+        registry.async_get_or_create(
+            "number",
+            "nibe_heatpump",
+            "pump-40698",
+            suggested_object_id="mer_vv",
+            config_entry=this_pump,
+        )
     )
-    another = registry.async_get_or_create(
-        "number", "modbus", "pump-40698", suggested_object_id="something_else"
-    )
-    boost = registry.async_get_or_create(
-        "number", "nibe_heatpump", "pump-40698", suggested_object_id="mer_vv"
-    )
-    for entity in (minutes, another, boost):  # the boost last: the first one found is suggested
+    for entity in there:
         hass.states.async_set(entity.entity_id, _reads(NIBE_MORE_HOT_WATER_OFF))
     flow = EffektGuardConfigFlow()
     flow.hass = hass
+    if the_offset_is_another_pumps:
+        flow._data[CONF_NIBE_ENTITY] = registry.async_get_or_create(
+            "number", "nibe_heatpump", "other-47011", config_entry=another_pump
+        ).entity_id
 
     form = await flow.async_step_optional_sensors()
 
-    suggested = {
+    found = {
         str(field): field.description["suggested_value"]
         for field in form["data_schema"].schema
         if field.description
     }
-    assert suggested.get(CONF_NIBE_TEMP_LUX_ENTITY) == boost.entity_id, suggested
+    assert found.get(CONF_NIBE_TEMP_LUX_ENTITY) == suggested, found
