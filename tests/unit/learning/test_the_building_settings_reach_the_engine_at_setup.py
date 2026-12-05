@@ -56,9 +56,8 @@ async def test_the_engine_runs_on_the_owner_s_building_settings_from_setup(
     assert (engine.thermal.thermal_mass, engine.thermal.insulation_quality) == pytest.approx(
         (CONCRETE_SLAB_MASS, POOR_INSULATION)
     ), (
-        f"options say thermal mass {CONCRETE_SLAB_MASS}, insulation {POOR_INSULATION}; the price "
-        f"layer and the learned pre-heat run on {engine.thermal.thermal_mass}, "
-        f"{engine.thermal.insulation_quality}"
+        f"options say thermal mass {CONCRETE_SLAB_MASS}, insulation {POOR_INSULATION}; the engine's "
+        f"thermal model holds {engine.thermal.thermal_mass}, {engine.thermal.insulation_quality}"
     )
 
 
