@@ -145,17 +145,17 @@ def test_a_low_target_coasts_only_well_above_the_hard_floor(freezer, room, coast
     assert (decision.offset == MIN_OFFSET) == coasts, decision.reasoning
 
 
-@pytest.mark.parametrize("room,coasts", [(21.4, False), (21.5, True)])
-def test_savings_coasts_no_further_than_half_a_degree_under_its_target(freezer, room, coasts):
+def test_savings_does_not_coast_more_than_half_a_degree_under_its_target(freezer):
     """Savings keeps 21.0 at a target of 22: a coast that deep has no heat in hand for a miss."""
     freezer.move_to(NOW)
     engine, state, weather = _inputs()
     engine.config["optimization_mode"] = "savings"
     engine.update_mode_config()
 
-    decision = _decide(engine, replace(state, indoor_temp=room), weather)
+    # 21.5 coasts (the Savings row of the first test); one sensor step lower does not.
+    decision = _decide(engine, replace(state, indoor_temp=21.4), weather)
 
-    assert (decision.offset == MIN_OFFSET) == coasts, decision.reasoning
+    assert decision.offset != MIN_OFFSET, decision.reasoning
 
 
 @pytest.mark.parametrize("tier", ["T1", "T2", "T3", "EMERGENCY"])
