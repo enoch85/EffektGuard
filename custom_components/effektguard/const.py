@@ -764,6 +764,27 @@ WAIT_CHEAPER_WARMING_HOURS: Final = 6  # within this many hours
 WAIT_CHEAPER_PRICE_RATIO: Final = 0.9  # a cheaper quarter costs at most this share of now
 WAIT_CHEAPER_LOOKAHEAD_QUARTERS: Final = 16  # 4 h
 
+# One BT50 sensor step above the mode floor before withholding heat for a forecast warm day.
+# Policy assumption; uses the existing weather horizon and register minimum, with the same
+# downstream trend, wear, immersion and write guards as every other automatic cut.
+WARM_WEATHER_COAST_FLOOR_MARGIN: Final = 0.1
+# The coast also needs the room this far above MIN_TEMP_LIMIT. With a low target the mode's floor
+# lies under that limit, and a room cut to -10 just above it kept falling after the coast ended.
+# MEASURED 2026-12-05, repository simulator, timber house with radiators, Savings at 18.5 C, seven
+# days from 2026-04-01, outdoor 0 to 16 C: lowest room 17.90 C without this margin (18.46 C with
+# no coast at all), 17.95 C at 0.3, 18.09 C at 0.5, 18.21 C at 0.7 with the lowest cost of the
+# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06).
+WARM_WEATHER_COAST_SAFETY_MARGIN: Final = 0.7
+# The coast also ends this far under the target. Savings keeps a room a whole degree under its
+# target, and a room cut to -10 that far down kept falling after the coast ended when the forecast
+# warmth did not come. MEASURED 2026-12-06, repository simulator, timber house with radiators,
+# Savings at 22 C, two days at 2 to 12 C with a forecast 8 C too warm: lowest room 20.75 C against
+# the 21.0 C floor without this limit (345 minutes at breach depth; 21.69 C with no coast at all),
+# 20.91 C at 0.7, 21.08 C at 0.5 with no minute under the floor, 21.22 C at 0.3. May 2024 in the
+# same house at Savings: 43.19 SEK without the limit, 43.43 SEK at 0.5, 47.61 SEK with no coast.
+# Balanced and Comfort keep their rooms closer to the target than this and are not affected.
+WARM_WEATHER_COAST_BELOW_TARGET: Final = 0.5
+
 # Rapid cooling detection (Oct 19, 2025)
 # Detects rapid indoor temperature changes and boosts heating proactively
 RAPID_COOLING_THRESHOLD: Final = -0.3  # °C/hour for rapid cooling detection
@@ -1234,6 +1255,11 @@ SAMPLES_PER_HOUR: Final = 60 // UPDATE_INTERVAL_MINUTES  # 12 samples/hour with 
 # ASSUMED control policy: allow one missed cycle; two in a row are not continuous history, and a
 # day may miss one.
 PREDICTION_MAX_MISSED_CYCLES: Final = 1
+# The slack an hourly weather-forecast point may run over before the next one counts as missing:
+# one missed cycle and the cycle after it, the same allowance the predictor's history has.
+PREDICTION_MAX_SAMPLE_GAP_MINUTES: Final = UPDATE_INTERVAL_MINUTES * (
+    PREDICTION_MAX_MISSED_CYCLES + 1
+)
 # The coordinator's cycles start this many seconds past each five-minute mark (:00:10, :05:10, ...;
 # coordinator._calculate_next_aligned_time). The predictor counts its history in those cycles: a
 # reading belongs to the cycle that read the pump, however late in the cycle that was.

@@ -97,6 +97,12 @@ Every 5 minutes it sets the heat, in whole degrees, from:
   expensive, cheaper power comes within 4 hours, and the weather forecast warms 1 °C or more within
   6 hours, it turns the heat right down until the cheaper hours, or until the room has cooled to
   that level. The heat already in the floor and the warmer day keep the room up meanwhile.
+- Warmer weather: with radiators, while the measured room is at least 0.1 °C above the level
+  your mode keeps, no more than 0.5 °C under your target and at least 0.7 °C above 18 °C, it
+  turns the heat down before a warm afternoon. This needs a complete hourly forecast for the next
+  12 hours and Weather Prediction on. It stops asking for the cut when the room loses that
+  headroom; the pump's setting follows within the usual limits on changes, and recovery and
+  safety guards still apply.
 - Colder weather: when a colder day is coming, it heats ahead, earlier in a heavy house. Only at
   cheap times.
 - Monthly peak: less heat close to this month's highest power use. Needs peak protection, and a
