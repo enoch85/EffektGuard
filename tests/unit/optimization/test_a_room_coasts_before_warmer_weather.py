@@ -31,7 +31,7 @@ def _decide(engine, state, weather):
     return engine.calculate_decision(state, None, weather, 0.0, 0.0)
 
 
-@pytest.mark.parametrize("mode,room", [("balanced", 21.9), ("comfort", 22.1), ("savings", 21.1)])
+@pytest.mark.parametrize("mode,room", [("balanced", 21.9), ("comfort", 22.1), ("savings", 21.5)])
 def test_a_room_above_its_mode_floor_coasts_without_needing_an_expensive_price(freezer, mode, room):
     freezer.move_to(NOW)
     engine, state, weather = _inputs()
@@ -137,6 +137,19 @@ def test_a_low_target_coasts_only_well_above_the_hard_floor(freezer, room, coast
     freezer.move_to(NOW)
     engine, state, weather = _inputs()
     engine.target_temp = 18.5
+    engine.config["optimization_mode"] = "savings"
+    engine.update_mode_config()
+
+    decision = _decide(engine, replace(state, indoor_temp=room), weather)
+
+    assert (decision.offset == MIN_OFFSET) == coasts, decision.reasoning
+
+
+@pytest.mark.parametrize("room,coasts", [(21.4, False), (21.5, True)])
+def test_savings_coasts_no_further_than_half_a_degree_under_its_target(freezer, room, coasts):
+    """Savings keeps 21.0 at a target of 22: a coast that deep has no heat in hand for a miss."""
+    freezer.move_to(NOW)
+    engine, state, weather = _inputs()
     engine.config["optimization_mode"] = "savings"
     engine.update_mode_config()
 

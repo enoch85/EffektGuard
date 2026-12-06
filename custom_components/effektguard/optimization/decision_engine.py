@@ -66,6 +66,7 @@ from ..const import (
     OVERSHOOT_PROTECTION_DEEPEST,
     QuarterClassification,
     REASONING_SEPARATOR,
+    WARM_WEATHER_COAST_BELOW_TARGET,
     WARM_WEATHER_COAST_FLOOR_MARGIN,
     WARM_WEATHER_COAST_SAFETY_MARGIN,
     WAIT_CHEAPER_ROOM_OVER,
@@ -1114,7 +1115,10 @@ class DecisionEngine:
         radiators: on underfloor heating it added cold time in two of the simulator's three
         underfloor houses in the May replay (125 to 170 and 135 to 220 minutes below the band).
         The room must also stand WARM_WEATHER_COAST_SAFETY_MARGIN above MIN_TEMP_LIMIT: with a low
-        target the mode's floor is under that limit. No learned room model is required.
+        target the mode's floor is under that limit. And it must be no more than
+        WARM_WEATHER_COAST_BELOW_TARGET under the target: ending the cut does not bring back the
+        heat it withheld, and a room coasted down to Savings' floor went under it when the
+        forecast warmth did not come. No learned room model is required.
         """
         tier = getattr(emergency_decision, "tier", "")
         if (
@@ -1125,6 +1129,7 @@ class DecisionEngine:
             or self._absolute_safety_floor(nibe_state) is not None
             or round(nibe_state.indoor_temp - room_floor, 2) < WARM_WEATHER_COAST_FLOOR_MARGIN
             or round(nibe_state.indoor_temp - MIN_TEMP_LIMIT, 2) < WARM_WEATHER_COAST_SAFETY_MARGIN
+            or round(self.target_temp - nibe_state.indoor_temp, 2) > WARM_WEATHER_COAST_BELOW_TARGET
             or tier in DM_RECOVERY_TIERS
             or tier == DM_TIER_EMERGENCY
             or not weather_data
