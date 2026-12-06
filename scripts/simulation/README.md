@@ -40,7 +40,9 @@ of 1.25, 2.5 and 3.75 kW: respectively 310, 135 and 45 minutes below the comfort
 152 and 186 compressor starts. The lower probe breaches the 240-minute global budget; none shows
 a recovery-tier vote. These probes expose sensitivity, not a calibrated uncertainty interval.
 The former F2040 May known-red entry is removed because the unchanged recovery assertion now
-passes at the sourced minimum. The F750 and F730 upper-temperature failures remain visible.
+passes at the sourced minimum. Since radiator houses coast before a warm afternoon (2026-12-06)
+the F750 is inside its upper-temperature budget in May, 625 minutes above the band where it had
+3505; the F730's failure remains visible at 8210 (12855 before), where even zero heat gives 7175.
 
 
 The edge hold is load-bearing. On the 21-day `nordic_coldsnap_jan2024` F2040 run at `ad88d4f`

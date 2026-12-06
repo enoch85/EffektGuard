@@ -61,7 +61,6 @@ NOT_A_PHYSICAL_CLAIM = frozenset(
         # with its sensitivity measured.
         "SCENARIO_COMFORT_BREACH_BUDGET_MIN",
         "SCENARIO_SIGN_FLIPS_PER_DAY_BUDGET",
-        "SHOULDER_OVER_DELIVERY_BUDGET",
         # The reference battery controller: a comparison strategy, not a model of anything.
         "BATTERY_BAND",
         "BATTERY_CHARGE_OFFSET",

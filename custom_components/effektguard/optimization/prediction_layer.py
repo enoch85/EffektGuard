@@ -10,9 +10,11 @@ Based on POST_PHASE_5_ROADMAP.md Phase 6.2 and Forum_Summary.md research.
 """
 
 import logging
+from bisect import bisect_left
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import isfinite
 from typing import TypedDict
 
 import numpy as np
@@ -48,6 +50,8 @@ from ..const import (
     UPDATE_INTERVAL_MINUTES,
     PREDICTION_RESPONSIVENESS_MIN_HOURS,
     SAMPLES_PER_HOUR,
+    LEARNING_OBSERVATION_INTERVAL_MINUTES,
+    PREDICTION_MAX_SAMPLE_GAP_MINUTES,
 )
 from ..utils.time_utils import seconds_between
 from .learning_types import (
@@ -524,6 +528,44 @@ class ThermalStatePredictor:
                 hours_until_event=0,
                 target_temp=target_temp,
             )
+
+    @staticmethod
+    def forecast_temperatures(weather_data, hours: int) -> list[float]:
+        """Sample actual future instants; missing hourly coverage cannot become a trusted input.
+
+        Forecast timestamps are absolute instants, including both occurrences of a repeated local
+        hour. Linear interpolation is allowed between adjacent hourly points, never across a gap
+        or beyond coverage. A naive, duplicate or non-finite point makes the trajectory ambiguous.
+        """
+        points = []
+        for hour in weather_data.forecast_hours:
+            if hour.datetime.tzinfo is None or not isfinite(hour.temperature):
+                return []
+            points.append((hour.datetime.timestamp(), hour.temperature))
+        points.sort()
+        times = [instant for instant, _ in points]
+        if not times or any(right <= left for left, right in zip(times, times[1:])):
+            return []
+        now = dt_util.utcnow()
+        maximum_gap = (
+            LEARNING_OBSERVATION_INTERVAL_MINUTES + PREDICTION_MAX_SAMPLE_GAP_MINUTES
+        ) * 60
+        temperatures = []
+        for h in range(1, hours + 1):
+            instant = (now + timedelta(hours=h)).timestamp()
+            index = bisect_left(times, instant)
+            if index < len(times) and times[index] == instant:
+                temperatures.append(points[index][1])
+                continue
+            if index == 0 or index == len(times):
+                return []
+            before, after = points[index - 1], points[index]
+            elapsed = after[0] - before[0]
+            if elapsed > maximum_gap:
+                return []
+            fraction = (instant - before[0]) / elapsed
+            temperatures.append(before[1] + fraction * (after[1] - before[1]))
+        return temperatures
 
     def evaluate_layer(
         self,
