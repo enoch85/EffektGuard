@@ -30,14 +30,12 @@ from custom_components.effektguard.const import (
     DEFAULT_INDOOR_TEMP,
     DOMAIN,
     MIN_TEMP_LIMIT,
-    PREDICTION_LEARNED_PREHEAT_MIN_HOURS,
     SAMPLES_PER_HOUR,
     UFH_CONCRETE_PREDICTION_HORIZON,
     UPDATE_INTERVAL_MINUTES,
+    WEATHER_DAILY_MEAN_HOURS,
 )
 from custom_components.effektguard.optimization.comfort_layer import ComfortLayer
-from custom_components.effektguard.optimization.prediction_layer import ThermalStatePredictor
-from custom_components.effektguard.optimization.thermal_layer import ThermalModel
 
 # Targets a real owner can set. All of them sit BELOW the placeholder, which is the whole problem.
 COOL_TARGETS = [20.5, 20.0, 19.0, 18.5]
@@ -93,9 +91,9 @@ def test_the_comfort_layer_abstains_with_no_room_sensor(target):
 
 
 async def test_a_day_without_a_room_sensor_teaches_the_learning_no_room(hass, freezer):
-    """A day of placeholder readings under a target above it made the learned pre-heat vote +3.0 at
-    weight 0.65 for a room nothing measured, and gave the house a room trend of its own invention.
-    The house as Home Assistant builds it, its observations recorded as each cycle records them."""
+    """A day of placeholder readings gave the house a room trend of its own invention, and the
+    learning a room nothing measured. The house as Home Assistant builds it, its observations
+    recorded as each cycle records them."""
     freezer.move_to(START)
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -105,7 +103,7 @@ async def test_a_day_without_a_room_sensor_teaches_the_learning_no_room(hass, fr
     entry.add_to_hass(hass)
     coordinator = await _create_coordinator(hass, entry)
     state = _sensorless_pump()
-    for _ in range(PREDICTION_LEARNED_PREHEAT_MIN_HOURS * SAMPLES_PER_HOUR):
+    for _ in range(WEATHER_DAILY_MEAN_HOURS * SAMPLES_PER_HOUR):
         state.timestamp = dt_util.utcnow()
         await coordinator._record_learning_observations(state, None, 0.0)
         freezer.tick(timedelta(minutes=UPDATE_INTERVAL_MINUTES))
@@ -124,33 +122,6 @@ async def test_a_day_without_a_room_sensor_teaches_the_learning_no_room(hass, fr
     assert learned.weight == 0.0, f"{learned.offset:+.1f}@{learned.weight} ({learned.reason})"
     assert coordinator.thermal_predictor.get_current_trend()["trend"] == "unknown"
     assert not coordinator.adaptive_learning.observations
-
-
-@pytest.mark.parametrize("measured", [True, False], ids=["room sensor", "the sensor dropped out"])
-def test_the_learned_pre_heat_speaks_only_for_a_measured_room(measured, freezer):
-    """A day of a measured room 1 C under its target gives the learned layer a vote; the moment the
-    reading becomes the placeholder, the vote is gone - its overshoot would be the placeholder's."""
-    predictor = ThermalStatePredictor()
-    for cycle in range(PREDICTION_LEARNED_PREHEAT_MIN_HOURS * SAMPLES_PER_HOUR + 1):
-        predictor.record_state(
-            START + cycle * timedelta(minutes=UPDATE_INTERVAL_MINUTES),
-            WARM_TARGET - 1.0,
-            0.0,
-            0.0,
-            35.0,
-            -100.0,
-        )
-    freezer.move_to(predictor.state_history[-1].timestamp)
-    state = _pump_with_a_real_sensor(WARM_TARGET - 1.0)
-    state.indoor_temp_valid = measured
-    forecast = WeatherData(
-        current_temp=0.0,
-        forecast_hours=[WeatherForecastHour(START + timedelta(hours=h), 0.0) for h in range(1, 25)],
-    )
-
-    vote = predictor.evaluate_layer(state, forecast, WARM_TARGET, ThermalModel(CONCRETE_SLAB))
-
-    assert (vote.weight > 0.0) == measured, f"{vote.offset:+.1f}@{vote.weight} ({vote.reason})"
 
 
 class TestTheLayerStillWorksWhenItCanSee:

@@ -18,7 +18,7 @@ import copy
 import logging
 import math
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Final, Optional, TypedDict
 
@@ -813,19 +813,32 @@ class DecisionEngine:
             is_cost_layer=True,  # Effect tariff optimizes cost, not comfort or safety
         )
 
-        # The room trajectory treats offset zero as zero heat, omitting the native curve.
-        # Its confidence measures history coverage, not forecast skill. Until that model is
-        # validated, it cannot request heat. The predictor still supplies measured trends.
+        # 5. Learned Pre-heat: a room forecast proven on later hours. Thermal-debt recovery and
+        # anti-windup are the ladder's.
         prediction_decision = LayerDecision(
-            name="Learned Pre-heat",
-            offset=0.0,
-            weight=0.0,
-            reason=(
-                "Room trajectory is not validated"
-                if self.predictor
-                else "Predictor not initialized"
-            ),
+            name="Learned Pre-heat", offset=0.0, weight=0.0, reason="Not asked"
         )
+        if (
+            self.predictor
+            and self.thermal
+            and self.config.get("enable_weather_prediction", True)
+            and getattr(emergency_decision, "tier", "")
+            not in (*DM_RECOVERY_TIERS, DM_TIER_EMERGENCY)
+            and not getattr(emergency_decision, "anti_windup_active", False)
+        ):
+            pred_result = self.predictor.evaluate_layer(
+                nibe_state=nibe_state,
+                weather_data=weather_data,
+                target_temp=self.target_temp,
+                thermal_model=self.thermal,
+                compressor_saturated=compressor_saturated or self._at_published_maximum(nibe_state),
+            )
+            prediction_decision = LayerDecision(
+                name=pred_result.name,
+                offset=pred_result.offset,
+                weight=pred_result.weight,
+                reason=pred_result.reason,
+            )
 
         # 6. Weather Compensation Layer
         comp_result = self.weather_comp_layer.evaluate_layer(
@@ -899,6 +912,15 @@ class DecisionEngine:
             price_decision,
             comfort_decision,
         ]
+        # The learned pre-heat's vote never lowers the layers' result: a raise no higher than what
+        # the other layers already average to would pull it down, so it stands aside.
+        others = [layer for layer in layers if layer is not prediction_decision]
+        if prediction_decision.weight > 0.0 and prediction_decision.offset <= (
+            self._weighted_average(others)
+        ):
+            layers[layers.index(prediction_decision)] = replace(
+                prediction_decision, weight=0.0, reason="The other layers ask for as much"
+            )
 
         # HOW FAR OUT OF ITS COMFORT BAND IS THE HOUSE? A cost layer is allowed to coast it around
         # inside that band - that is the thermal battery - but not out of it, and degree minutes

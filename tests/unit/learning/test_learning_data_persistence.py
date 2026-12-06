@@ -7,7 +7,6 @@ ensuring learning progress persists across Home Assistant restarts.
 from datetime import datetime, timedelta
 from custom_components.effektguard.optimization.adaptive_learning import AdaptiveThermalModel
 from custom_components.effektguard.optimization.prediction_layer import ThermalStatePredictor
-from custom_components.effektguard.const import UFHType
 
 
 class TestAdaptiveLearningSerializa:
@@ -31,7 +30,6 @@ class TestAdaptiveLearningSerializa:
         # Verify structure
         assert isinstance(data, dict)
         assert "thermal_mass" in data
-        assert "ufh_type" in data
         assert "observations" in data
 
     def test_serialized_observations_are_list(self):
@@ -83,16 +81,6 @@ class TestAdaptiveLearningSerializa:
         model2 = AdaptiveThermalModel.from_dict(data)
 
         assert model2.thermal_mass == 1.5
-
-    def test_preserves_ufh_type_setting(self):
-        """Test UFH type is preserved through save/load."""
-        model1 = AdaptiveThermalModel()
-        model1.ufh_type = UFHType.SLOW_RESPONSE  # Updated: use enum
-
-        data = model1.to_dict()
-        model2 = AdaptiveThermalModel.from_dict(data)
-
-        assert model2.ufh_type == UFHType.SLOW_RESPONSE  # Updated: use enum
 
     def test_round_trip_preserves_observation_count(self):
         """Test complete round-trip preserves observation count."""

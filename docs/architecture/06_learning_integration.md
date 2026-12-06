@@ -1,7 +1,8 @@
 # Learning
 
 Three learners record data on every control cycle. Little of what they learn steers the pump, and
-what does is listed here. Learned pre-heating is inactive until the indoor trajectory is validated.
+what does is listed here. The learned pre-heat raises only on a room forecast that has proven
+itself on later hours.
 
 ```mermaid
 flowchart LR
@@ -10,8 +11,7 @@ flowchart LR
     C -->|hourly| A["AdaptiveThermalModel<br/>28 days of hourly observations"]
     C -->|daily| W["WeatherPatternLearner<br/>one pattern per day"]
     P --> T["Indoor and outdoor trend<br/>damping, Peak, Weather Pre-heat, airflow"]
-    P --> L["Diagnostic room trajectory<br/>excluded from control"]
-    A -->|confidence 0.7 or more| L
+    A -->|forecast proven on later hours| L["Learned Pre-heat"]
     W --> U["Unusually cold forecast<br/>Math WC margin and weight"]
 ```
 
@@ -19,69 +19,84 @@ flowchart LR
 
 | Learner | Records | Produces | Reaches control |
 |---|---|---|---|
-| `AdaptiveThermalModel` (`adaptive_learning.py`) | indoor, outdoor and offset once an hour (`LEARNING_OBSERVATION_INTERVAL_MINUTES`), only with a measured room; rolling 672 = 28 days | thermal mass 0.5-2.0, response type, heat-loss index, heating efficiency, decay rate, confidence | diagnostic trajectory only; no heating vote |
-| `ThermalStatePredictor` (`prediction_layer.py`) | indoor, outdoor, offset, flow, DM every cycle, and whether the room was measured; 24 h window | indoor trend from measured rooms only, outdoor trend; the `Learned Pre-heat` layer | trend: trend damping, the `Peak` layer's prediction, `Weather Pre-heat`, airflow. Pre-heat: excluded from aggregation while the trajectory is unvalidated |
+| `AdaptiveThermalModel` (`adaptive_learning.py`) | room, outdoor and the offset the pump held, once an hour (`LEARNING_OBSERVATION_INTERVAL_MINUTES`), only with a measured room; rolling 672 = 28 days | the room forecast (`thermal_forecast.py`) | the `Learned Pre-heat` layer, once the forecast has proven itself |
+| `ThermalStatePredictor` (`prediction_layer.py`) | indoor, outdoor, offset, flow, DM every cycle, and whether the room was measured; 24 h window | indoor trend from measured rooms only, outdoor trend | trend damping, the `Peak` layer's prediction, `Weather Pre-heat`, airflow |
 | `WeatherPatternLearner` (`weather_learning.py`) | one pattern per day from the first 24 forecast hours, keyed by month and week | typical weather for the date (the zone's seasonal defaults until data exists); `detect_unusual_weather` | an unusually cold forecast adds 0.5-1.5 °C to the `Math WC` safety margin and 0.15 to its weight ([10](10_adaptive_climate_zones.md)) |
 
 The predictor counts its history in control cycles, not samples. A snapshot is dated when the
 pump was read and belongs to the five-minute cycle that read it (cycles start at :00:10, :05:10,
 ..., `UPDATE_ALIGNMENT_SECONDS`), however late in it; a second reading in a cycle replaces the
-first, and older arrivals are ignored. A full day needs a reading in the cycle 24 hours before the
-newest. One missed cycle (`PREDICTION_MAX_MISSED_CYCLES`) is allowed between two readings, before
-the cycle running now, and once in a day; two are not. Trends and diagnostic forecasts use only
+first, and older arrivals are ignored. One missed cycle (`PREDICTION_MAX_MISSED_CYCLES`) is
+allowed between two readings and before the cycle running now; two are not. The trends use only
 the continuous, recently reported suffix. Snapshots dated after now are dropped on restore, and
 dropped when a reading arrives behind them, so a clock that ran ahead cannot keep the present out.
-Future timestamps, stale restores and gaps of two missed cycles make it unusable.
 Elapsed time is counted on the absolute timeline across clock changes.
 
-## Why the room trajectory cannot request heat
+## The room forecast
 
-The trajectory omits heat from the pump's native curve: offset zero still heats a real house,
-but its equation subtracts heat loss without that input. A stationary measured room can therefore
-produce a positive pre-heating proposal. History coverage and parameter consistency do not measure
-forecast accuracy. The decision engine assigns this layer zero weight, including with a full,
-fresh history and high learning confidence. The forecast API remains diagnostic.
+`fit_forecast` predicts the room a number of hours ahead from three things: the room now, the mean
+outdoor temperature over those hours, and the mean offset the pump holds over them. Its constant
+holds the pump's own curve and the house's free heat, so offset 0 means the curve, not no heat.
 
-An offline replay of the owner's October 27–November 6, 2026 export had 123 eligible hourly
-origins, using only past room observations and supplying recorded future outdoor temperatures
-and held offsets. The fallback six-hour mean absolute error was 1.780 C; holding the current room
-gave 0.486 C. At twelve hours the errors were 4.010 and 0.663 C. Reconstructing adaptive parameters
-from past hourly observations gave confidence 0.174–0.333, so the same fallback was used. These
-conditional predictions do not prove control savings, nor performance at higher learned confidence.
-The experiment scripts and detailed output accompany the review; no private history is committed.
+The offset is the one the pump held, not a reading. The coordinator follows the register on every
+control cycle: the time between two reads counts at the value left after the first, and only when
+the second read confirms that value with at most `PREDICTION_MAX_MISSED_CYCLES` cycles unread in
+between. Each observation stores the time-weighted mean over the hour it ends
+(`applied_offset_mean`). An hour with an unconfirmed value or a longer gap, the first hour after a
+restart, and every observation stored before the mean existed have none. Over the hours ahead of
+an origin each hour's mean counts for as long as that hour really was: a read lands anywhere in
+its control cycle, so an hour is 55 to 65 minutes.
 
-Re-enabling this vote requires a model of native heating and forecast validation on data not used
-to select it, against a persistence reference. A control benefit also needs comparable comfort and
-initial/final thermal storage. The observed indoor/outdoor trends, weather compensation, weather
-pre-heating, price, peak, thermal-debt and safety responses continue to operate.
+The earlier half of the history fits the forecast and the later half scores it, without refitting.
+Only the unbroken hourly run that ends at the newest observation is used, and only origins whose
+target lies that many real hours later with every hour in between followed. The score is the
+share of "the room stays as it is"'s squared error the forecast removes on the later half. It
+needs 96 observations (`LEARNING_MIN_OBSERVATIONS`, 4 days) and a full day of scored origins. After
+an update from a version that stored no held offsets, new hours have to fill the earlier half of
+the window before a forecast can be fitted at all. A history that does not end now gives no
+forecast: once its newest observation is older than an hour plus the allowed gap
+(`PREDICTION_MAX_SAMPLE_GAP_MINUTES`), an observation made now would not continue it, and one
+dated after now was written by a clock that ran ahead.
 
-## The confidence gate
+## When the learned pre-heat raises
 
-`LEARNING_CONFIDENCE_THRESHOLD` = 0.7. `ThermalStatePredictor.predict_temperature` uses the
-learned heating efficiency and decay rate only when the learned parameters carry that confidence;
-below it, its own responsiveness estimate. Confidence (`_calculate_confidence`) is
-0.4 × observations/672 + 0.4 × consistency of the heating rates + 0.2 × time span/7 days, and the
-consistency term is 0 with ten or fewer heating samples or a mean rate under 0.1 °C/h.
+`ThermalStatePredictor.evaluate_layer` asks the forecast for the room half the owner's horizon
+ahead (below) with the offset held at 0, from the room now and the weather forecast for those
+hours. It raises when all of this holds:
 
-Learning needs 96 hourly observations (`LEARNING_MIN_OBSERVATIONS`, 4 days) before it produces
-anything, and 192 with offset steps above 1 °C before it classifies the response type.
+- the forecast's score is `LEARNING_CONFIDENCE_THRESHOLD` (0.7) or more;
+- the room, the mean forecast temperature and offset 0 are each inside what the fit saw;
+- the room comes out under the target by more than the forecast's largest miss on the later half
+  plus the climate's comfort threshold (0.5, 0.7 or 1.0 °C);
+- the compressor is not flat out (`CompressorSaturation`'s verdict, or the pump at the maximum
+  frequency it publishes): a raise adds no heat there;
+- no thermal-debt recovery tier and no anti-windup is active, and Weather Prediction is on.
+
+The raise is the remaining shortfall divided by the fitted response to a held degree, at most the
+climate's cap (3.0, 2.5 or 2.0 °C) and at most the highest mean offset the fit saw held. It votes
+at weight 0.65, and its vote never lowers the layers' result: when the other layers already
+average to as much, it stands aside instead of pulling the result down.
+
+That is a promise about the vote, not about the register. The steps after the vote treat the
+result as any layer's: the safety, comfort, peak, immersion and compressor guards apply, the
+volatility gate holds a change of 2 °C or more back towards or across zero for 45 minutes, and the
+immersion guard's cut passes that gate. At those edges a larger ask can reach the pump later, or
+leave the register lower, than a smaller one would.
+
+A proven forecast predicts one measured house in the conditions it has seen. It is not evidence
+of a saving.
 
 ## The look-ahead follows the owner's settings
 
 `__init__.py` hands the engine the `AdaptiveThermalModel` as its thermal model, set to the owner's
-thermal mass and insulation. Learning does not change them; its own estimates, the response type
-included, steer nothing outside the gate.
+thermal mass and insulation. Nothing learned changes them.
 
 - `thermal_mass` sets the `Spot Price` look-ahead (`PRICE_FORECAST_BASE_HORIZON` 5 h × thermal
-  mass) and scales the predictor's fallback temperature model. The DM thermal-mass buffer reads
-  `heating_type`, fixed from the configured thermal mass when the engine starts.
+  mass). The DM thermal-mass buffer reads `heating_type`, fixed from the configured thermal mass
+  when the engine starts.
 - `get_prediction_horizon()` comes from the same setting (`prediction_horizon_for`, shared with
-  `ThermalModel`): 48 h from 1.5, 12 h from 1.2, 6 h below. The diagnostic `Learned Pre-heat` proposal reads that
-  many forecast hours and looks half of them ahead; the engine excludes its vote. The `Weather Pre-heat` horizon uses the same
-  mapping, fixed when the engine starts.
-
-The heat-loss index never reaches control: `calculate_preheating_target` uses
-`DEFAULT_HEAT_LOSS_COEFFICIENT`, because the learned value is a relative index, not W/°C.
+  `ThermalModel`): 48 h from 1.5, 12 h from 1.2, 6 h below. The learned pre-heat looks half of
+  that ahead. The `Weather Pre-heat` horizon uses the same mapping, fixed when the engine starts.
 
 ## Storage
 
@@ -90,7 +105,7 @@ predictor every 5 minutes, and on shutdown. Keys: `version`, `last_updated`, `la
 `thermal_model` (the configured calibration and full bounded hourly observation window),
 `thermal_predictor`, `weather_patterns`, `weather_summary`, `dhw_state`.
 
-A restart restores the adaptive history and its observation timestamp, the predictor's snapshots
-and the weather patterns. Learned parameters and confidence are recomputed from the same evidence;
-the owner's current thermal mass and insulation settings still take precedence. Old summary-only
-stores remain readable, but cannot restore observations that were never saved.
+A restart restores the hourly history and its observation timestamp, the predictor's snapshots
+and the weather patterns. The room forecast is fitted again from the same history; the owner's
+current thermal mass and insulation settings still take precedence. Keys an older version stored
+and this one no longer reads are ignored.

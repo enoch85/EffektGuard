@@ -81,7 +81,7 @@ Under the gear icon:
 Switches on by default: Enable Optimization, Price Optimization, Peak Protection, Weather
 Prediction. Off by default: Hot Water Optimization, Airflow Optimization.
 
-Learned indoor-temperature pre-heating is inactive while its forecasts are being validated.
+Learned pre-heating adds heat only once its room forecast has proven itself on your own house.
 Measured temperature trends and weather-based control continue to operate.
 
 ## How it decides
