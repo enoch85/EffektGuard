@@ -1,7 +1,7 @@
 # Home Assistant's own test package pins Home Assistant and the pytest toolchain: update it as a
 # unit instead of adding conflicting direct pins. It does not pin NumPy, which the integration
 # needs, or pytest-cov, so they are pinned here.
-pytest-homeassistant==2026.11.3
+pytest-homeassistant==2026.12.0
 numpy==2.5.5
 pytest-cov==7.1.0
 voluptuous==0.16.0
