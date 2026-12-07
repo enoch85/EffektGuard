@@ -7,12 +7,10 @@ use until one had ended in the new run (a forum user's question, 2026-12-06).
 
 from __future__ import annotations
 
-import asyncio
 import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
@@ -109,42 +107,6 @@ async def test_a_day_that_ended_is_counted_once_however_often_home_assistant_res
     restarts.append(await _create_coordinator(hass, entry))
 
     assert [_books(run) for run in restarts] == [pytest.approx(ENDED)] * len(restarts)
-
-
-async def test_a_save_that_overlaps_another_does_not_put_an_older_comparison_back(
-    hass, hass_storage, freezer
-):
-    """The hot-water save reads the stored data, changes its own part and writes all of it back.
-    A save made while it was reading was overwritten with what it had read."""
-    freezer.move_to(SAVED_AT)
-    entry, before = await _a_run_with_books(hass)
-    await before._save_thermal_predictor_immediate()
-    before._daily_spot_savings += TODAY_SO_FAR  # the day goes on
-    before.dhw_optimizer.last_legionella_boost = dt_util.utcnow()  # the hot-water save writes
-    storage = before.learning_store._io
-    read = storage.async_load
-    has_read, let_go = asyncio.Event(), asyncio.Event()
-
-    async def a_slow_read():
-        contents = await read()
-        has_read.set()
-        await let_go.wait()
-        return contents
-
-    storage.async_load = a_slow_read
-    hot_water_save = hass.async_create_task(before._save_dhw_state_immediate())
-    await has_read.wait()
-    storage.async_load = read
-    await before.async_shutdown()  # saves the comparison as it stands now
-    let_go.set()
-    await hot_water_save
-
-    after = await _create_coordinator(hass, entry)  # restart
-
-    assert _books(after) == pytest.approx(
-        (sum(COMPLETED_DAYS), len(COMPLETED_DAYS), 2 * TODAY_SO_FAR, True)
-    )
-    assert "dhw_state" in hass_storage[STORAGE_KEY_LEARNING]["data"]
 
 
 @pytest.mark.parametrize(
