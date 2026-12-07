@@ -234,9 +234,14 @@ class SavingsCalculator:
             self._optimization_days,
         )
 
-    def to_dict(self) -> dict[str, float | int]:
-        """The completed days of the price-timing comparison, for storage across restarts."""
-        return {"total_sek": self._total_spot_savings, "days": self._optimization_days}
+    def to_dict(self) -> dict[str, float | int | None]:
+        """The completed days of the price-timing comparison and the OFF-period peak (kW, None
+        without one), for storage across restarts."""
+        return {
+            "total_sek": self._total_spot_savings,
+            "days": self._optimization_days,
+            "off_period_peak_kw": self._baseline_monthly_peak,
+        }
 
     @staticmethod
     def _can_show(total: float, days: object) -> bool:
@@ -278,6 +283,19 @@ class SavingsCalculator:
         if ended and last_day is not None:
             self.record_spot_savings(last_day)
         return True
+
+    def restore_off_period_peak(self, data: dict) -> None:
+        """Take back the OFF-period peak a previous run observed, if to_dict stored one.
+
+        Read on its own, whatever becomes of the completed days. Taken only when it is above zero
+        and its cost at the tariff is a number; anything else leaves the reference unobserved.
+        """
+        try:
+            peak = float(data["off_period_peak_kw"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return
+        if peak > 0 and math.isfinite(peak * self.effect_tariff_sek_per_kw_month):
+            self._baseline_monthly_peak = peak
 
     @property
     def average_daily_spot_savings(self) -> float:
