@@ -16,7 +16,12 @@ from typing import Optional
 
 from homeassistant.util import dt as dt_util
 
-from ..const import MINUTES_PER_QUARTER, QUARTERS_PER_DAY
+from ..const import (
+    MINUTES_PER_QUARTER,
+    QUARTERS_PER_DAY,
+    UPDATE_ALIGNMENT_SECONDS,
+    UPDATE_INTERVAL_MINUTES,
+)
 
 # Minutes per quarter (15 min = Swedish Effektavgift measurement period)
 QUARTERS_PER_HOUR = 60 // MINUTES_PER_QUARTER  # 4
@@ -32,6 +37,11 @@ def seconds_between(earlier: datetime, later: datetime) -> float:
     if earlier.tzinfo is None or later.tzinfo is None:
         return (later - earlier).total_seconds()
     return later.timestamp() - earlier.timestamp()
+
+
+def control_cycle(moment: datetime) -> int:
+    """The control cycle that read the pump at ``moment``, numbered on the absolute time line."""
+    return int((moment.timestamp() - UPDATE_ALIGNMENT_SECONDS) // (UPDATE_INTERVAL_MINUTES * 60))
 
 
 def after(moment: datetime, delta: timedelta) -> datetime:

@@ -1,24 +1,20 @@
-"""Only a fresh, continuous day of measurements may authorize learned heat."""
+"""The trends read only a fresh, continuous run of measurements, counted in control cycles."""
 
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.effektguard.adapters.weather_adapter import WeatherData, WeatherForecastHour
 from custom_components.effektguard.const import (
-    PREDICTION_LEARNED_PREHEAT_MIN_HOURS,
-    PREDICTION_RESPONSIVENESS_MIN_HOURS,
     SAMPLES_PER_HOUR,
     UPDATE_INTERVAL_MINUTES,
+    WEATHER_DAILY_MEAN_HOURS,
 )
 from custom_components.effektguard.optimization.prediction_layer import ThermalStatePredictor
-from custom_components.effektguard.optimization.thermal_layer import ThermalModel
 
 # A control cycle's start: the coordinator runs at :00:10, :05:10, ...
 NOW = datetime(2026, 1, 15, 0, 0, 10, tzinfo=timezone.utc)
-SAMPLES = PREDICTION_LEARNED_PREHEAT_MIN_HOURS * SAMPLES_PER_HOUR + 1
+SAMPLES = WEATHER_DAILY_MEAN_HOURS * SAMPLES_PER_HOUR + 1  # a day of cycles, both ends
 CADENCE = timedelta(minutes=UPDATE_INTERVAL_MINUTES)
 
 
@@ -26,59 +22,9 @@ def _record(predictor, timestamp, indoor=21.0):
     predictor.record_state(timestamp, indoor, 0.0, 0.0, 35.0, -100.0)
 
 
-def _vote(predictor):
-    weather = WeatherData(
-        0.0, [WeatherForecastHour(NOW + timedelta(hours=h), 0.0) for h in range(1, 49)]
-    )
-    return predictor.evaluate_layer(
-        SimpleNamespace(indoor_temp=21.0, outdoor_temp=0.0, indoor_temp_valid=True),
-        weather,
-        22.0,
-        ThermalModel(1.8),
-    )
-
-
-@pytest.mark.parametrize("kind", ["duplicates", "sparse", "gap", "stale", "future", "compressed"])
-def test_unusable_history_does_not_authorize_preheat(freezer, kind):
-    freezer.move_to(NOW)
-    predictor = ThermalStatePredictor()
-    for i in range(SAMPLES):
-        timestamp = NOW - (SAMPLES - i - 1) * CADENCE
-        if kind == "duplicates":
-            timestamp = NOW
-        elif kind == "sparse":
-            timestamp = NOW - (SAMPLES - i - 1) * CADENCE * 2
-        elif kind == "gap":
-            timestamp = (
-                NOW - timedelta(hours=24) + timedelta(minutes=2 * i)
-                if i < 144
-                else NOW - timedelta(hours=8) + timedelta(hours=8 * (i - 144) / 144)
-            )
-        elif kind == "stale":
-            timestamp -= timedelta(days=2)
-        elif kind == "future":
-            timestamp += timedelta(hours=1)
-        elif kind == "compressed":
-            timestamp = NOW - (SAMPLES - i - 1) * CADENCE * (SAMPLES - 2) / (SAMPLES - 1)
-        _record(predictor, timestamp)
-    predictor = ThermalStatePredictor.from_dict(predictor.to_dict())
-    assert _vote(predictor).weight == 0.0
-
-
-def test_a_complete_fresh_day_still_can_authorize_preheat(freezer):
-    freezer.move_to(NOW)
-    predictor = ThermalStatePredictor()
-    for i in range(SAMPLES):
-        _record(predictor, NOW - (SAMPLES - i - 1) * CADENCE)
-    assert _vote(predictor).weight > 0.0
-
-
-def test_the_day_gate_waits_for_the_last_elapsed_interval(freezer):
-    freezer.move_to(NOW)
-    predictor = ThermalStatePredictor()
-    for i in range(SAMPLES - 1):
-        _record(predictor, NOW - (SAMPLES - i - 2) * CADENCE)
-    assert _vote(predictor).weight == 0.0
+def _used(predictor) -> int:
+    """How many readings the trends read: the continuous run that ends at a recent one."""
+    return predictor.get_outdoor_trend()["samples"]
 
 
 def test_repeated_and_out_of_order_reads_do_not_invent_time(freezer):
@@ -118,10 +64,10 @@ def test_a_day_whose_newest_reading_is_dated_after_now_is_not_used(freezer):
     predictor = ThermalStatePredictor()
     for i in range(SAMPLES):
         _record(predictor, ahead - (SAMPLES - i - 1) * CADENCE)
-    assert _vote(predictor).weight > 0.0, "the same day, read when it was measured"
+    assert _used(predictor) == SAMPLES, "the same day, read when it was measured"
 
     freezer.move_to(NOW)
-    assert _vote(predictor).weight == 0.0
+    assert _used(predictor) == 0
 
 
 def test_a_restored_snapshot_dated_in_the_future_does_not_keep_the_present_out(freezer):
@@ -134,7 +80,7 @@ def test_a_restored_snapshot_dated_in_the_future_does_not_keep_the_present_out(f
     stored["state_history"].append(ahead)
 
     predictor = ThermalStatePredictor.from_dict(stored)
-    assert _vote(predictor).weight > 0.0, "the real day behind the future snapshot is kept"
+    assert _used(predictor) == SAMPLES, "the real day behind the future snapshot is kept"
 
     later = NOW + CADENCE
     freezer.move_to(later)
@@ -184,15 +130,14 @@ def _day_with_missed_cycles(missed, late=timedelta(0), which="after"):
 @pytest.mark.parametrize("which", ["after", "last"])
 def test_one_missed_cycle_keeps_the_day_when_a_reading_runs_late(freezer, which, late):
     freezer.move_to(NOW + CADENCE)  # the next cycle decides before it records
-    assert _vote(_day_with_missed_cycles(1, late, which)).weight > 0.0
+    assert _used(_day_with_missed_cycles(1, late, which)) == SAMPLES
 
 
 @pytest.mark.parametrize("late", LATE, ids=str)
 def test_two_missed_cycles_break_the_history_after_a_late_reading(freezer, late):
     freezer.move_to(NOW + CADENCE)
     predictor = _day_with_missed_cycles(2, late, "before")
-    assert predictor.get_outdoor_trend()["samples"] == SAMPLES - SAMPLES // 2, "after the gap only"
-    assert _vote(predictor).weight == 0.0
+    assert _used(predictor) == SAMPLES - SAMPLES // 2, "after the gap only"
 
 
 @pytest.mark.parametrize("late", LATE, ids=str)
@@ -201,34 +146,4 @@ def test_two_missed_cycles_at_the_end_leave_the_day_stale(freezer, missed, used,
     freezer.move_to(NOW + late)
     predictor = _day_with_missed_cycles(0, late, "last")
     freezer.move_to(NOW + (missed + 1) * CADENCE)  # the next cycle that runs, before it records
-    assert (_vote(predictor).weight > 0.0) is used
-
-
-@pytest.mark.parametrize("late", LATE, ids=str)
-def test_two_separate_missed_cycles_in_a_day_do_not_make_a_day(freezer, late):
-    freezer.move_to(NOW + CADENCE)
-    predictor = ThermalStatePredictor()
-    cycles = SAMPLES + 2
-    for i in range(cycles):
-        if i in (cycles // 3, 2 * cycles // 3):
-            continue
-        _record(predictor, NOW - (cycles - i - 1) * CADENCE + (late if i == 0 else timedelta(0)))
-    assert len(predictor.state_history) >= SAMPLES - 1
-    assert _vote(predictor).weight == 0.0
-
-
-def test_responsiveness_uses_real_elapsed_time_across_the_repeated_hour(freezer):
-    end = datetime(2026, 10, 25, 2, 40, tzinfo=timezone.utc)
-    freezer.move_to(end)
-    predictor = ThermalStatePredictor()
-    readings = PREDICTION_RESPONSIVENESS_MIN_HOURS * SAMPLES_PER_HOUR + 1
-    rise = 0.01
-    for i in range(readings):
-        utc = end - (readings - i - 1) * CADENCE
-        # An offset only in the 20 minutes before 01:00 UTC, when Stockholm's clocks go back: every
-        # pair the estimate can use straddles the change.
-        offset = 1.0 if utc.hour == 0 and utc.minute >= 45 else 0.0
-        local = utc.astimezone(ZoneInfo("Europe/Stockholm"))
-        predictor.record_state(local, 21.0 + i * rise, 25.0, offset, 35.0, -100.0)
-    predicted = predictor.predict_temperature(1, [25.0], planned_offsets=[1.0]).predicted_temps
-    assert predicted == pytest.approx([21.0 + (readings - 1) * rise + rise * SAMPLES_PER_HOUR])
+    assert (_used(predictor) > 0) is used

@@ -646,7 +646,7 @@ PROVENANCE: dict[str, str] = {
     ),
     "SCENARIO_COMFORT_BREACH_MIN_DEPTH_C": (
         "ASSUMED: the NIBE BT50 room sensor reports to 0.1 C, which this repo relies on in "
-        "LEARNING_MIN_HEATING_RATE and records in the F-132 note in const.py, so an excursion "
+        "THERMAL_FORECAST_SENSOR_QUANTUM in const.py, so an excursion "
         "shallower than one sensor tick is below the instrument. Sensitivity, MEASURED on the "
         "three excursions the whole scenario set produces (110, 1015 and 65 grazing minutes; "
         "deepest 0.130 C; means 0.025-0.044 C) - breach minutes at each gate: 0.05 C -> 0, 375, "
@@ -2083,11 +2083,13 @@ def simulate(
             # own transcription of that arithmetic - including the int() truncation - which is exactly
             # how a plant model and the code it is meant to be testing drift apart unnoticed.
             new_int = integer_offset_for(calc_offset, offset_applied)
+            register_read = float(offset_applied)
             if new_int != offset_applied:
                 offset_applied = new_int
                 stats["writes"] += 1
             # The coordinator's record after each cycle: what was read, and the register now
             learning_now = dt_util.utcnow()
+            engine.thermal.track_applied_offset(learning_now, register_read, float(offset_applied))
             if engine.predictor is not None:
                 engine.predictor.record_state(
                     timestamp=learning_now,

@@ -97,7 +97,7 @@ from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
 from .utils.episode import Episode
 from .utils.power import power_kw_from_state
-from .utils.time_utils import get_current_billing_period, seconds_between
+from .utils.time_utils import control_cycle, get_current_billing_period, seconds_between
 from .utils.volatile_helpers import OffsetVolatilityTracker, gate_offset
 
 if TYPE_CHECKING:
@@ -617,7 +617,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         self._last_learning_observation = self.adaptive_learning.observations[
                             -1
                         ].timestamp
-                    _LOGGER.info("Restored thermal model: UFH=%s", self.adaptive_learning.ufh_type)
+                    _LOGGER.info(
+                        "Restored thermal model: %d hourly observations",
+                        len(self.adaptive_learning.observations),
+                    )
 
                 # Restore thermal predictor (temperature trends)
                 if "thermal_predictor" in learned_data:
@@ -1146,6 +1149,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         try:
             nibe_data = await self.nibe.get_current_state()
             self.current_offset = float(nibe_data.current_offset)
+            # As the pump reported it: a write below replaces it in nibe_data.
+            register_read = self.current_offset
             if apply:
                 self._control_cycles += 1
             _LOGGER.debug(
@@ -1620,7 +1625,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # and the learned pre-heat's "day of history" counted snapshots, not time.
         if scheduled:
             self._accumulate_spot_savings(nibe_data, price_data)
-            await self._record_learning_observations(nibe_data, weather_data, self.current_offset)
+            await self._record_learning_observations(
+                nibe_data, weather_data, self.current_offset, register_read=register_read
+            )
 
         # Save state periodically
         await self.effect.async_save()
@@ -2981,6 +2988,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         nibe_data,
         weather_data,
         current_offset: float,
+        *,
+        register_read: float | None = None,
     ) -> None:
         """Record observations for all learning modules.
 
@@ -2988,6 +2997,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             nibe_data: Current NIBE state
             weather_data: Weather forecast data
             current_offset: Current heating curve offset
+            register_read: The offset register as the pump reported it this cycle, before any
+                write. None leaves the hour unfollowed.
         """
         try:
             now = dt_util.utcnow()
@@ -2996,25 +3007,33 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # control loop's: per-cycle indoor readings capture sensor quantisation, not the
             # building's hours-long time constant. The thermal PREDICTOR below still wants every
             # cycle - it tracks short-term trend, where five-minute resolution is the point (F-132).
-            since_last = (
-                None
-                if self._last_learning_observation is None
-                else now - self._last_learning_observation
+            # An observation is dated, and its hour counted, in the cycles that read the pump:
+            # counted from the end of a cycle an hour came out 60 or 65 minutes, where the room
+            # forecast takes each one for an hour.
+            read_at = nibe_data.timestamp
+            last = self._last_learning_observation
+            due = (
+                last is None
+                # Dated after now by a clock that ran ahead: it must not keep the present out.
+                or last.timestamp() > now.timestamp()
+                or control_cycle(read_at) - control_cycle(last)
+                >= LEARNING_OBSERVATION_INTERVAL_MINUTES // UPDATE_INTERVAL_MINUTES
             )
+            # The register on every cycle, read and then held: an observation carries the mean of
+            # what the pump held over the hour it ends, not the one reading at its end.
+            if register_read is not None:
+                self.adaptive_learning.track_applied_offset(read_at, register_read, current_offset)
             # Without a room sensor the indoor reading is the adapter's placeholder, not the room:
             # learning observes only a measured room, and the predictor is told which one it got.
             room_measured = getattr(nibe_data, "indoor_temp_valid", True)
-            if room_measured and (
-                since_last is None
-                or since_last >= timedelta(minutes=LEARNING_OBSERVATION_INTERVAL_MINUTES)
-            ):
+            if room_measured and due:
                 self.adaptive_learning.record_observation(
-                    timestamp=now,
+                    timestamp=read_at,
                     indoor_temp=nibe_data.indoor_temp,
                     outdoor_temp=nibe_data.outdoor_temp,
                     heating_offset=current_offset,
                 )
-                self._last_learning_observation = now
+                self._last_learning_observation = read_at
 
             # Record thermal state for predictor, at the time the pump was read: the predictor counts
             # its history in the cycles that read the pump, and a cycle can end after the next one

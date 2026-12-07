@@ -442,7 +442,6 @@ class TestLearningDataPersistence:
         )
         coordinator.adaptive_learning = Mock()
         coordinator.adaptive_learning.thermal_mass = 1.0
-        coordinator.adaptive_learning.ufh_type = "unknown"
         coordinator.weather_learner = Mock()
         coordinator.weather_learner.from_dict = Mock()
 
@@ -578,7 +577,6 @@ class TestThermalPredictorPersistence:
         # Verify structure
         assert "lookback_hours" in data
         assert "state_history" in data
-        assert "thermal_responsiveness" in data
 
         # Verify state_history serialization
         assert len(data["state_history"]) == 5
@@ -622,7 +620,6 @@ class TestThermalPredictorPersistence:
         assert predictor.state_history[4].indoor_temp == 20.4
         assert predictor.state_history[0].degree_minutes == -100
         assert predictor.state_history[4].degree_minutes == -140
-        assert predictor._thermal_responsiveness == 0.75
 
     @pytest.mark.asyncio
     async def test_coordinator_saves_thermal_predictor_full_state(self):
@@ -654,7 +651,6 @@ class TestThermalPredictorPersistence:
 
         # Verify thermal_predictor data has full state
         assert "state_history" in predictor_data
-        assert "thermal_responsiveness" in predictor_data
         assert "lookback_hours" in predictor_data
 
         # Verify state_history contains actual data
@@ -703,7 +699,6 @@ class TestThermalPredictorPersistence:
         assert predictor.state_history[7].indoor_temp == 20.2
         assert predictor.state_history[0].degree_minutes == -30
         assert predictor.state_history[7].degree_minutes == -51
-        assert predictor._thermal_responsiveness == 0.82
 
     @pytest.mark.asyncio
     async def test_thermal_predictor_survives_config_reload(self):
