@@ -1288,6 +1288,7 @@ STORAGE_KEY_LEARNING: Final = f"{DOMAIN}_learned_data"
 # Services
 SERVICE_FORCE_OFFSET: Final = "force_offset"
 SERVICE_RESET_PEAK_TRACKING: Final = "reset_peak_tracking"
+SERVICE_RESET_PRICE_COMPARISON: Final = "reset_price_comparison"
 SERVICE_BOOST_HEATING: Final = "boost_heating"
 SERVICE_BOOST_DHW: Final = "boost_dhw"
 SERVICE_CALCULATE_OPTIMAL_SCHEDULE: Final = "calculate_optimal_schedule"

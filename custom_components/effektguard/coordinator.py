@@ -92,7 +92,7 @@ from .optimization.dhw_optimizer import (
 )
 from .optimization.effect_layer import in_billing_month
 from .optimization.prediction_layer import ThermalStatePredictor
-from .optimization.savings_calculator import SavingsCalculator
+from .optimization.savings_calculator import SavingsCalculator, SavingsEstimate
 from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
 from .utils.episode import Episode
@@ -1669,11 +1669,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 current_price = price_data.today[current_quarter].price
 
         # Calculate savings estimate
-        savings_estimate = self.savings_calculator.estimate_monthly_savings(
-            current_peak_kw=self.peak_this_month,
-            baseline_peak_kw=self.savings_calculator.baseline_monthly_peak,
-            average_spot_savings_per_day=self.savings_calculator.average_daily_spot_savings,
-        )
+        savings_estimate = self._cost_comparisons()
 
         _LOGGER.debug(
             "Price-timing projection: %.0f SEK/month; separate peak reference: %.0f SEK; "
@@ -2403,6 +2399,31 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         if observed and day == self._last_update_date:
             self._daily_spot_savings = day_sek
             self._daily_spot_comparison_observed = True
+
+    def _cost_comparisons(self) -> SavingsEstimate:
+        """The price-timing projection and the OFF-period peak comparison the sensor shows."""
+        return self.savings_calculator.estimate_monthly_savings(
+            current_peak_kw=self.peak_this_month,
+            baseline_peak_kw=self.savings_calculator.baseline_monthly_peak,
+            average_spot_savings_per_day=self.savings_calculator.average_daily_spot_savings,
+        )
+
+    async def async_reset_price_comparison(self) -> None:
+        """Start the price-timing comparison again: no completed days, and today from now.
+
+        Under the control lock, so no cycle is adding to the day or saving while it is cleared.
+        Saved at once, and shown at once: the sensor does not wait for the pump to be read.
+        """
+        async with self._control_lock:
+            self.savings_calculator.reset_price_comparison()
+            self._daily_spot_savings = 0.0
+            self._daily_spot_comparison_observed = False
+            await self._save_learned_data(
+                self.adaptive_learning, self.thermal_predictor, self.weather_learner
+            )
+            if self.data:
+                self.data["savings"] = self._cost_comparisons()
+        self.async_update_listeners()
 
     async def _update_peak_tracking(self, nibe_data) -> None:
         """Read this cycle's power for the effect layer, then book the day's and month's peaks.

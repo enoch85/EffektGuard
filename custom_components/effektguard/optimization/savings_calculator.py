@@ -219,6 +219,11 @@ class SavingsCalculator:
             )
             _LOGGER.debug("Baseline monthly peak updated: %.2f kW", self._baseline_monthly_peak)
 
+    def reset_price_comparison(self) -> None:
+        """Start the price-timing comparison again, with no completed days."""
+        self._total_spot_savings = 0.0
+        self._optimization_days = 0
+
     def record_spot_savings(self, daily_savings: float) -> None:
         """Record a completed day's price-timing comparison.
 

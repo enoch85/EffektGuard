@@ -85,13 +85,17 @@ def _service_handler(marker: str) -> str:
     return source[start:end] if end != -1 else source[start:]
 
 
-def test_bookkeeping_services_do_not_touch_the_pump():
-    """reset_peak_tracking clears a counter. That is all it may do."""
-    handler = _service_handler("Reset peak tracking service called")
+@pytest.mark.parametrize(
+    "marker",
+    ["Reset peak tracking service called", "Reset price comparison service called"],
+)
+def test_bookkeeping_services_do_not_touch_the_pump(marker):
+    """reset_peak_tracking and reset_price_comparison clear a record. That is all they may do."""
+    handler = _service_handler(marker)
 
     assert "async_refresh_and_apply" not in handler, (
-        "reset_peak_tracking clears a stored counter and must not drive the heat pump. It may ask "
-        "for a refresh so the entities catch up; it may not ask for an apply."
+        f"{marker!r} clears a stored record and must not drive the heat pump. It may ask "
+        f"for a refresh so the entities catch up; it may not ask for an apply."
     )
 
 

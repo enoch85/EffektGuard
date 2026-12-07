@@ -1,6 +1,6 @@
 # Services
 
-Five services, declared in `services.yaml` and handled in `__init__.py`
+Six services, declared in `services.yaml` and handled in `__init__.py`
 (`_async_register_services`). The three that command the pump refuse to run while
 `switch.effektguard_enable_optimization` is off.
 
@@ -10,6 +10,7 @@ Five services, declared in `services.yaml` and handled in `__init__.py`
 | `effektguard.boost_heating` | `duration` 30-360 min, default 120 | `force_offset` with offset +10 (`MAX_OFFSET`). | 45 min |
 | `effektguard.boost_dhw` | `duration` 30-180 min, default 90 | Turns on the configured temporary-lux entity; EffektGuard turns it off when the duration ends. Price optimization will not cancel it, the thermal-debt safety stop will. See [DHW_SETUP.md](../DHW_SETUP.md). | 60 min |
 | `effektguard.reset_peak_tracking` | none | Clears the month's peak list (`EffectManager.reset_monthly_peaks`), saves, refreshes. | none |
+| `effektguard.reset_price_comparison` | none | Clears the price-timing comparison's completed days and today's amount (`async_reset_price_comparison`), saves, and updates the sensor without reading the pump. | none |
 | `effektguard.calculate_optimal_schedule` | none; returns a response | 24 hourly rows from the spot-price layer alone. | none |
 
 Cooldowns, a missing coordinator, EffektGuard switched off, or `boost_dhw` without a temporary-lux
@@ -39,6 +40,10 @@ data:
 
 ```yaml
 action: effektguard.reset_peak_tracking
+```
+
+```yaml
+action: effektguard.reset_price_comparison
 ```
 
 ```yaml
