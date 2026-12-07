@@ -169,8 +169,8 @@ means dearer. It can be positive with EffektGuard off and does not measure energ
 saved by EffektGuard. Its entity is still `sensor.effektguard_estimated_monthly_savings`, so
 existing dashboards keep working.
 Earlier recorded values used a different formula and are not verified savings either. The
-projection uses completed-day observations since this restart; missing readings and partial days
-limit how representative it is.
+projection uses every completed day observed so far, kept across restarts, so older months stay in
+the average; missing readings and partial days limit how representative it is.
 
 An observed OFF-period peak is a separate reference in the attributes. Switching off for a while
 alone does not establish savings: weather, room comfort, other loads, efficiency and stored heat
