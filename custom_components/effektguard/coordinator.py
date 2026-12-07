@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
@@ -657,6 +657,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 saved_start = learned_data.get("immersion_start", learned_data.get("heater_start"))
                 if saved_start is not None:
                     self.engine.immersion_start.restore(saved_start)
+
+                # Restore the price-timing comparison: a restart does not start it again
+                if "price_comparison" in learned_data:
+                    self._restore_price_comparison(learned_data["price_comparison"])
 
                 _LOGGER.info("Learning modules initialized successfully")
             else:
@@ -2362,6 +2366,44 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 self.savings_calculator.price_unit,
             )
 
+    def _price_comparison_to_dict(self) -> dict[str, object]:
+        """The price-timing comparison, for storage across restarts: its completed days, and the
+        day in progress with the local date it belongs to. Amounts are SEK."""
+        return {
+            **self.savings_calculator.to_dict(),
+            "day": self._last_update_date.isoformat(),
+            "day_sek": self._daily_spot_savings,
+            "day_observed": self._daily_spot_comparison_observed,
+        }
+
+    def _restore_price_comparison(self, saved: dict) -> None:
+        """Take up the price-timing comparison where a previous run left it.
+
+        The day that was in progress goes on while it is still today. Once it has ended it is
+        counted as it stood, as the day change counts any observed day, whole or not. A block that
+        does not read as one is left out whole: the comparison starts again, and nothing else is
+        lost with it.
+        """
+        try:
+            day = date.fromisoformat(saved["day"])
+            day_sek = float(saved["day_sek"])
+            observed = saved["day_observed"]
+        except (KeyError, TypeError, ValueError, OverflowError):
+            day = None
+        if (
+            day is None
+            or day > self._last_update_date
+            or not isinstance(observed, bool)
+            or not self.savings_calculator.restore(
+                saved, day_sek if observed else None, ended=day < self._last_update_date
+            )
+        ):
+            _LOGGER.warning("The stored price-timing comparison cannot be read - it starts again")
+            return
+        if observed and day == self._last_update_date:
+            self._daily_spot_savings = day_sek
+            self._daily_spot_comparison_observed = True
+
     async def _update_peak_tracking(self, nibe_data) -> None:
         """Read this cycle's power for the effect layer, then book the day's and month's peaks.
 
@@ -3130,6 +3172,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # Where the pump starts its immersion heater: a restart must not forget it
             learned_data["immersion_start"] = self.engine.immersion_start.to_dict()
 
+            learned_data["price_comparison"] = self._price_comparison_to_dict()
+
             await self.learning_store.async_save(learned_data)
             _LOGGER.debug("Saved learned data to storage")
 
@@ -3165,7 +3209,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         Called after each temperature trend update to persist state_history across reboots.
         Uses throttling to limit disk writes to UPDATE_INTERVAL_MINUTES
-        (same as coordinator updates).
+        (same as coordinator updates). The price-timing comparison changes on every cycle too,
+        and goes with the same write.
         """
         now = dt_util.utcnow()
 
@@ -3183,9 +3228,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # Load existing learning data to preserve other modules
             existing_data = await self.learning_store.async_load() or {}
 
-            # Update only thermal predictor data
+            # Update the thermal predictor data, and the price-timing comparison with it
             if self.thermal_predictor:
                 existing_data["thermal_predictor"] = self.thermal_predictor.to_dict()
+                existing_data["price_comparison"] = self._price_comparison_to_dict()
                 existing_data["last_updated"] = now.isoformat()
                 existing_data["version"] = existing_data.get("version", LEARNING_STORAGE_VERSION)
 
@@ -3212,6 +3258,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         The whole state, as the hourly save writes it: a hand-built dict of the boost time alone
         replaced the stored learned heating rate, which a restart before the next hourly save lost.
+
+        The price-timing comparison is written as it stands now. What was read here can be older
+        than a save made while it was being read, and would put an older comparison back.
         """
         try:
             # Load existing learning data to preserve other modules
@@ -3222,6 +3271,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 self.dhw_optimizer.last_legionella_boost or self.dhw_optimizer.last_hygiene_fallback
             ):
                 existing_data["dhw_state"] = self.dhw_optimizer.get_dhw_state_for_persistence()
+                existing_data["price_comparison"] = self._price_comparison_to_dict()
                 existing_data["last_updated"] = dt_util.utcnow().isoformat()
                 existing_data["version"] = existing_data.get("version", LEARNING_STORAGE_VERSION)
 

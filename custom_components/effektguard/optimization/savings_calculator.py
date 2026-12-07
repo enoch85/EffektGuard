@@ -7,7 +7,9 @@ Legacy Python names remain for stored-data and coordinator compatibility; the UI
 """
 
 import logging
+import math
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Optional
 
 from ..const import (
@@ -231,6 +233,51 @@ class SavingsCalculator:
             self._total_spot_savings,
             self._optimization_days,
         )
+
+    def to_dict(self) -> dict[str, float | int]:
+        """The completed days of the price-timing comparison, for storage across restarts."""
+        return {"total_sek": self._total_spot_savings, "days": self._optimization_days}
+
+    @staticmethod
+    def _can_show(total: float, days: object) -> bool:
+        """Whether an amount (SEK) over so many days has an average and a month that are numbers.
+
+        The count may be at most timedelta.max.days, the most days Python itself counts: a limit
+        set here, far above any real count.
+        """
+        return (
+            type(days) is int
+            and 0 <= days <= timedelta.max.days
+            and (days or not total)
+            and math.isfinite(total / (days or 1) * DAYS_PER_MONTH)
+        )
+
+    def restore(self, data: dict, last_day: float | None, ended: bool) -> bool:
+        """Take back the completed days a previous run recorded, and its last day once that is over.
+
+        Args:
+            data: What to_dict stored
+            last_day: The amount (SEK) of the day that was in progress, None without a reading
+            ended: Whether that day is over, and counts as a completed day
+
+        Returns:
+            False, with nothing taken, unless the completed days can be shown as they are and with
+            that day among them: what is taken can then be stored and taken again, and still be
+            shown when the day ends.
+        """
+        try:
+            total, days = float(data["total_sek"]), data["days"]
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
+        if not self._can_show(total, days) or (
+            last_day is not None and not self._can_show(total + last_day, days + 1)
+        ):
+            return False
+        self._total_spot_savings = total
+        self._optimization_days = days
+        if ended and last_day is not None:
+            self.record_spot_savings(last_day)
+        return True
 
     @property
     def average_daily_spot_savings(self) -> float:
