@@ -627,27 +627,35 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
                 # Restore adaptive thermal model. Not its thermal mass: setup gives the model the
                 # owner's setting (_create_coordinator), which a stored value must not outrank.
+                # This section and the two after it are each read on their own: one that cannot be
+                # read ended the whole restore, and everything stored after it was lost with it.
                 if "thermal_model" in learned_data:
-                    thermal_data = learned_data["thermal_model"]
-                    self.adaptive_learning = AdaptiveThermalModel.from_dict(thermal_data)
-                    if self.adaptive_learning.observations:
-                        self._last_learning_observation = self.adaptive_learning.observations[
-                            -1
-                        ].timestamp
-                    _LOGGER.info(
-                        "Restored thermal model: %d hourly observations",
-                        len(self.adaptive_learning.observations),
-                    )
+                    try:
+                        thermal_data = learned_data["thermal_model"]
+                        self.adaptive_learning = AdaptiveThermalModel.from_dict(thermal_data)
+                        if self.adaptive_learning.observations:
+                            self._last_learning_observation = self.adaptive_learning.observations[
+                                -1
+                            ].timestamp
+                        _LOGGER.info(
+                            "Restored thermal model: %d hourly observations",
+                            len(self.adaptive_learning.observations),
+                        )
+                    except (ValueError, KeyError, AttributeError, TypeError) as err:
+                        _LOGGER.warning("The stored thermal model cannot be read: %s", err)
 
                 # Restore thermal predictor (temperature trends)
                 if "thermal_predictor" in learned_data:
-                    self.thermal_predictor = ThermalStatePredictor.from_dict(
-                        learned_data["thermal_predictor"]
-                    )
-                    _LOGGER.info(
-                        "Restored thermal predictor with %d historical snapshots",
-                        len(self.thermal_predictor.state_history),
-                    )
+                    try:
+                        self.thermal_predictor = ThermalStatePredictor.from_dict(
+                            learned_data["thermal_predictor"]
+                        )
+                        _LOGGER.info(
+                            "Restored thermal predictor with %d historical snapshots",
+                            len(self.thermal_predictor.state_history),
+                        )
+                    except (ValueError, KeyError, AttributeError, TypeError) as err:
+                        _LOGGER.warning("The stored thermal predictor cannot be read: %s", err)
 
                 # Restore weather patterns. Log the count load_from_dict REPORTS, not a key
                 # looked up hopefully: the previous line read summary["total_weeks"], which
@@ -655,13 +663,18 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 # default on every restart - including the restarts where nothing restored
                 # at all, which is what was actually happening.
                 if "weather_patterns" in learned_data:
-                    restored = self.weather_learner.load_from_dict(learned_data["weather_patterns"])
-                    summary = self.weather_learner.get_pattern_database_summary()
-                    _LOGGER.info(
-                        "Restored %d weather patterns across %d calendar periods",
-                        restored,
-                        summary.get("periods_covered", 0),
-                    )
+                    try:
+                        restored = self.weather_learner.load_from_dict(
+                            learned_data["weather_patterns"]
+                        )
+                        summary = self.weather_learner.get_pattern_database_summary()
+                        _LOGGER.info(
+                            "Restored %d weather patterns across %d calendar periods",
+                            restored,
+                            summary.get("periods_covered", 0),
+                        )
+                    except (ValueError, KeyError, AttributeError, TypeError) as err:
+                        _LOGGER.warning("The stored weather patterns cannot be read: %s", err)
 
                 # Restore DHW optimizer state (critical for Legionella safety tracking)
                 if "dhw_state" in learned_data and self.dhw_optimizer:

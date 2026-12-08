@@ -16,6 +16,7 @@ kept as an illustrative example for the simulator - not a claim about what any g
 """
 
 import logging
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TypedDict
@@ -356,7 +357,8 @@ class EffectManager:
         # unit once put 5 000 000 kW here) makes every real period look safe and disables peak
         # protection until the month rolls over. Nothing behind a domestic main fuse reaches
         # PEAK_RECORDING_MAXIMUM, so no real house is refused.
-        if power_kw > PEAK_RECORDING_MAXIMUM:
+        # A mean that is not a number is no peak either, and is above no ceiling.
+        if not math.isfinite(power_kw) or power_kw > PEAK_RECORDING_MAXIMUM:
             _LOGGER.warning(
                 "Refusing to record %.0f kW as a tariff peak: no domestic supply can deliver it "
                 "(ceiling %.0f kW), so this is a sensor fault or a unit-scaling error. Recording "

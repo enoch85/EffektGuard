@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 from datetime import datetime, timedelta, timezone
+from itertools import product
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -162,4 +163,53 @@ async def test_a_stored_comparison_that_cannot_be_read_is_left_out_alone(
     assert (started_again, after.last_applied_offset) == (
         (0.0, 0, 0.0, False, 0.0),
         OFFSET_ON_THE_PUMP,
+    )
+
+
+UNREADABLE = {
+    "a string": "not what was stored",
+    "a number for its list": {"observations": 5, "state_history": 5, "patterns": 5},
+}
+
+
+@pytest.mark.parametrize(
+    ("section", "stored_as"),
+    [
+        (None, None),
+        *product(("thermal_model", "thermal_predictor", "weather_patterns"), UNREADABLE),
+    ],
+)
+async def test_a_stored_section_that_cannot_be_read_does_not_take_the_others_with_it(
+    hass, hass_storage, freezer, section, stored_as
+):
+    """The start restored one section after another and stopped at the first it could not read:
+    the room history after it, hot water's record, the immersion start and the comparison were lost.
+    A number where the section's list was raised out of the start, and EffektGuard did not set up.
+    """
+    freezer.move_to(SAVED_AT)
+    entry, before = await _a_run_with_books(hass)
+    hot_water = before.dhw_optimizer
+    hot_water.learned_heating_rate, hot_water.last_legionella_boost = 9.5, SAVED_AT  # °C/h
+    before.engine.immersion_start.restore({"starts": [[SAVED_AT.isoformat(), -820.0]]})
+    before.savings_calculator.update_baseline_peak(6.0)  # kW
+    before.thermal_predictor.record_state(SAVED_AT, 21.0, -5.0, 0.0, 35.0, -150.0)
+    await before.async_shutdown()
+    stored = hass_storage[STORAGE_KEY_LEARNING]["data"]
+    assert {"thermal_model", "thermal_predictor", "weather_patterns"} <= stored.keys()  # anchor
+    if section:
+        stored[section] = UNREADABLE[stored_as]
+
+    after = await _create_coordinator(hass, entry)  # restart
+
+    kept = (
+        after.dhw_optimizer.learned_heating_rate,
+        after.dhw_optimizer.last_legionella_boost,
+        after.engine.immersion_start.started,
+        after.savings_calculator.baseline_monthly_peak,
+        len(after.thermal_predictor.state_history),
+    )
+    snapshots = 0 if section == "thermal_predictor" else 1
+    assert (kept, _books(after)) == (
+        (9.5, SAVED_AT, -820.0, 6.0, snapshots),
+        pytest.approx(STILL_TODAY),
     )
