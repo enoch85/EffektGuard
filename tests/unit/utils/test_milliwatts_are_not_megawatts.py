@@ -12,6 +12,7 @@ The ambiguity is derived from `UnitOfPower` itself, so a future case-colliding p
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 
@@ -85,14 +86,20 @@ class TestTheSecondLineOfDefence:
     """
 
     @pytest.mark.asyncio
-    async def test_an_impossible_reading_never_becomes_a_tariff_peak(self):
-        """5 000 000 kW is not a peak. It is a broken sensor, and it costs a month of protection."""
+    @pytest.mark.parametrize(
+        "what_the_old_code_produced",
+        [5_000_000.0, math.nan],
+        ids=["5000 mW, read as megawatts", "a quarter's mean that is not a number"],
+    )
+    async def test_an_impossible_reading_never_becomes_a_tariff_peak(
+        self, what_the_old_code_produced
+    ):
+        """A mean no home can draw, or one that is not a number, is not a peak. Kept, it costs a
+        month of protection."""
         manager = EffectManager(MagicMock())
         manager._store = MagicMock()
         manager._store.async_save = AsyncMock()
         manager._monthly_peaks = []
-
-        what_the_old_code_produced = 5_000_000.0  # 5000 mW, read as megawatts
 
         event = await manager.record_period_measurement(
             power_kw=what_the_old_code_produced,
@@ -103,10 +110,8 @@ class TestTheSecondLineOfDefence:
 
         assert event is None and not manager._monthly_peaks, (
             f"{what_the_old_code_produced:,.0f} kW was recorded as this month's tariff peak. No "
-            f"domestic main fuse can pass it. Once it is in the record, every real quarter looks "
-            f"safe against it - the effect layer reports 'Safe margin: 4999994 kW below peak' on a "
-            f"6 kW January cold snap - so peak protection goes quiet until the month rolls over "
-            f"and the owner blows the real peak the feature exists to prevent."
+            f"home can draw it, and every real quarter is judged against it until the month "
+            f"rolls over."
         )
 
     @pytest.mark.asyncio
