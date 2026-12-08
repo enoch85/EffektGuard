@@ -2368,7 +2368,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
     def _price_comparison_to_dict(self) -> dict[str, object]:
         """The price-timing comparison, for storage across restarts: its completed days, and the
-        day in progress with the local date it belongs to. Amounts are SEK."""
+        day in progress with the local date it belongs to. Amounts are SEK. The OFF-period peak
+        (kW) is stored with it."""
         return {
             **self.savings_calculator.to_dict(),
             "day": self._last_update_date.isoformat(),
@@ -2382,8 +2383,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         The day that was in progress goes on while it is still today. Once it has ended it is
         counted as it stood, as the day change counts any observed day, whole or not. A block that
         does not read as one is left out whole: the comparison starts again, and nothing else is
-        lost with it.
+        lost with it. The OFF-period peak stored with it is read first, and on its own.
         """
+        self.savings_calculator.restore_off_period_peak(saved)
         try:
             day = date.fromisoformat(saved["day"])
             day_sek = float(saved["day_sek"])

@@ -172,9 +172,10 @@ Earlier recorded values used a different formula and are not verified savings ei
 projection uses every completed day observed so far, kept across restarts, so older months stay in
 the average; missing readings and partial days limit how representative it is.
 
-An observed OFF-period peak is a separate reference in the attributes. Switching off for a while
-alone does not establish savings: weather, room comfort, other loads, efficiency and stored heat
-also change. A savings measurement needs a comparable baseline with those changes accounted for.
+An observed OFF-period peak is a separate reference in the attributes, kept across restarts until
+peaks from a new OFF period update it. Switching off for a while alone does not establish savings:
+weather, room comfort, other loads, efficiency and stored heat also change. A savings measurement
+needs a comparable baseline with those changes accounted for.
 See the [measurement and verification guidance](https://www.energy.gov/cmei/femp/measurement-and-verification-activities-required-energy-savings-performance-contract).
 
 ## Dashboard charts
