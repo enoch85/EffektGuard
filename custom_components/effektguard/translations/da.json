@@ -268,6 +268,10 @@
       "name": "Nulstil effekttoppe",
       "description": "Nulstil månedens effekttoppe (bruges, når en ny afregningsperiode begynder)"
     },
+    "reset_price_comparison": {
+      "name": "Nulstil prissammenligningen",
+      "description": "Ryd den månedlige prissammenligning, også dagens del, og start forfra"
+    },
     "boost_heating": {
       "name": "Boost opvarmning",
       "description": "Maksimer opvarmningen midlertidigt uanset omkostning (nødtilstand for komfort)",

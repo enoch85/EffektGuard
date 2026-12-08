@@ -34,6 +34,11 @@ reset_peak_tracking:
   description: Reset monthly peak tracking (use at start of new billing period)
   fields: {}
 
+reset_price_comparison:
+  name: Reset price comparison
+  description: Clear the monthly price-timing comparison, including today, and start it again
+  fields: {}
+
 boost_heating:
   name: Boost heating
   description: Temporarily maximize heating regardless of cost (emergency comfort mode)

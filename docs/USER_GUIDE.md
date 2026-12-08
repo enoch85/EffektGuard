@@ -157,6 +157,7 @@ still heats a cold tank by itself.
 | `effektguard.boost_heating` | Full heat (+10) | 30-360 min, once per 45 min |
 | `effektguard.boost_dhw` | Hot-water boost | 30-180 min, once per 60 min, not during the [safety limits](#safety) or while the pump can't be read |
 | `effektguard.reset_peak_tracking` | Clears the monthly peaks, for example at a new billing period | |
+| `effektguard.reset_price_comparison` | Starts the monthly price-timing comparison again, for example after a wrong price or power reading | |
 | `effektguard.calculate_optimal_schedule` | A 24-hour price preview | |
 
 The first three need EffektGuard on, and act at once.
@@ -171,6 +172,8 @@ existing dashboards keep working.
 Earlier recorded values used a different formula and are not verified savings either. The
 projection uses every completed day observed so far, kept across restarts, so older months stay in
 the average; missing readings and partial days limit how representative it is.
+`effektguard.reset_price_comparison` clears it, today included; it then shows 0 until a day has
+ended.
 
 An observed OFF-period peak is a separate reference in the attributes, kept across restarts until
 peaks from a new OFF period update it. Switching off for a while alone does not establish savings:

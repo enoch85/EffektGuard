@@ -50,6 +50,7 @@ from .const import (
     SERVICE_FORCE_OFFSET,
     SERVICE_RATE_LIMIT_MINUTES,
     SERVICE_RESET_PEAK_TRACKING,
+    SERVICE_RESET_PRICE_COMPARISON,
 )
 from .coordinator import EffektGuardCoordinator, held_target_of
 from .optimization.decision_engine import DecisionEngine
@@ -228,6 +229,7 @@ def _async_unregister_services(hass: HomeAssistant) -> None:
     services = [
         SERVICE_FORCE_OFFSET,
         SERVICE_RESET_PEAK_TRACKING,
+        SERVICE_RESET_PRICE_COMPARISON,
         SERVICE_BOOST_HEATING,
         SERVICE_BOOST_DHW,
         SERVICE_CALCULATE_OPTIMAL_SCHEDULE,
@@ -356,6 +358,7 @@ async def _async_register_services(hass: HomeAssistant) -> None:
     Services implemented in Phase 5:
     - force_offset: Manual heating curve override
     - reset_peak_tracking: Reset monthly peak data
+    - reset_price_comparison: Start the monthly price-timing comparison again
     - boost_heating: Emergency comfort boost
     - boost_dhw: Manual DHW heating boost
     - calculate_optimal_schedule: Preview 24h optimization
@@ -433,6 +436,20 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         await coordinator.async_request_refresh()
 
         _LOGGER.info("Monthly peak tracking reset successfully")
+
+    async def reset_price_comparison_handler(call) -> None:
+        """Handle reset_price_comparison service call.
+
+        Starts the monthly price-timing comparison again: its recorded days and today so far are
+        cleared, for example after a wrong price or power reading.
+        """
+        coordinator = get_coordinator(hass)
+        if not coordinator:
+            raise ServiceValidationError("No EffektGuard coordinator found")
+
+        _LOGGER.info("Reset price comparison service called")
+
+        await coordinator.async_reset_price_comparison()
 
     async def boost_heating_handler(call) -> None:
         """Handle boost_heating service call.
@@ -628,6 +645,8 @@ async def _async_register_services(hass: HomeAssistant) -> None:
 
     reset_peak_tracking_schema = vol.Schema({})
 
+    reset_price_comparison_schema = vol.Schema({})
+
     boost_heating_schema = vol.Schema(
         {
             vol.Optional(ATTR_DURATION, default=120): vol.All(
@@ -665,6 +684,15 @@ async def _async_register_services(hass: HomeAssistant) -> None:
             schema=reset_peak_tracking_schema,
         )
         _LOGGER.debug("Registered service: %s", SERVICE_RESET_PEAK_TRACKING)
+
+    if not hass.services.has_service(DOMAIN, SERVICE_RESET_PRICE_COMPARISON):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_RESET_PRICE_COMPARISON,
+            reset_price_comparison_handler,
+            schema=reset_price_comparison_schema,
+        )
+        _LOGGER.debug("Registered service: %s", SERVICE_RESET_PRICE_COMPARISON)
 
     if not hass.services.has_service(DOMAIN, SERVICE_BOOST_HEATING):
         hass.services.async_register(

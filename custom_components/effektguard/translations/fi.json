@@ -268,6 +268,10 @@
       "name": "Nollaa huipputehojen seuranta",
       "description": "Nollaa kuukauden huipputehojen seuranta (käytetään uuden laskutuskauden alkaessa)"
     },
+    "reset_price_comparison": {
+      "name": "Nollaa hintavertailu",
+      "description": "Tyhjennä kuukausittainen hintavertailu, myös tämän päivän osuus, ja aloita alusta"
+    },
     "boost_heating": {
       "name": "Tehosta lämmitystä",
       "description": "Maksimoi lämmitys tilapäisesti kustannuksista riippumatta (mukavuuden hätätila)",
