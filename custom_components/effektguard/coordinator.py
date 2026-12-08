@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import date, datetime, timedelta
-from functools import partial
+from functools import partial, wraps
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -114,6 +114,22 @@ def held_target_of(config: Mapping[str, Any]) -> float:
 
 class HeatPumpUnreadable(UpdateFailed):
     """The heat pump's required readings could not be read, after it has answered once."""
+
+
+def _one_at_a_time(save):
+    """Run a save of the learning data only when no other one of this coordinator is running.
+
+    Two of the saves read the stored data back, change their own part and write all of it. A save
+    made while one of them was reading - the one at Home Assistant's stop waits for no cycle - was
+    overwritten with what it had read, and the other stored sections went back to how they stood.
+    """
+
+    @wraps(save)
+    async def one_at_a_time(self, *args, **kwargs):
+        async with self._learning_store_lock:
+            return await save(self, *args, **kwargs)
+
+    return one_at_a_time
 
 
 class EffektGuardCoordinator(DataUpdateCoordinator):
@@ -311,6 +327,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         # Learning storage
         self.learning_store = Store(hass, LEARNING_STORAGE_VERSION, STORAGE_KEY_LEARNING)
+        self._learning_store_lock = asyncio.Lock()
 
         # State tracking
         self.current_offset: float = 0.0
@@ -3142,6 +3159,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Failed to record learning observations: %s", err)
             # Don't raise - learning is optional, don't break optimization
 
+    @_one_at_a_time
     async def _save_learned_data(
         self,
         adaptive_learning=None,
@@ -3227,6 +3245,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Failed to load learned data: %s", err)
             return None
 
+    @_one_at_a_time
     async def _save_thermal_predictor_immediate(self) -> None:
         """Save thermal predictor state immediately (throttled to avoid excessive disk writes).
 
@@ -3273,6 +3292,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Failed to save thermal predictor state: %s", err)
             # Don't raise - continue operation even if save fails
 
+    @_one_at_a_time
     async def _save_dhw_state_immediate(self) -> None:
         """Save DHW optimizer state immediately (Legionella boost tracking).
 
