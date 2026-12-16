@@ -62,18 +62,19 @@ class TestModelRegistry:
         assert "nibe_f730" in nibe_models
         assert "nibe_f750" in nibe_models
         assert "nibe_f1155" in nibe_models
+        assert "nibe_f1255" in nibe_models
         assert "nibe_f2040" in nibe_models
         assert "nibe_s1155" in nibe_models
         assert "nibe_s735" in nibe_models
         # S1255 removed - doesn't exist
-        assert len(nibe_models) == 6
+        assert len(nibe_models) == 7
 
     def test_get_models_grouped_by_manufacturer(self):
         """Test getting models grouped by manufacturer."""
         grouped = HeatPumpModelRegistry.get_models_grouped_by_manufacturer()
 
         assert "NIBE" in grouped
-        assert len(grouped["NIBE"]) == 6  # F1155 added for issue #18, S735 for #125
+        assert len(grouped["NIBE"]) == 7  # F1155 added for issue #18, S735 for #125, F1255
 
         # Check structure
         f750 = next(m for m in grouped["NIBE"] if m["id"] == "nibe_f750")
