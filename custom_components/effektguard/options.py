@@ -110,10 +110,6 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
             except (TypeError, ValueError) as e:
                 raise vol.Invalid(f"Invalid DHW min amount: {e}")
 
-        # The safety floor, held to its range: the slider bounds it, a hand-written value may not be
-        if CONF_MIN_TEMP_LIMIT in validated:
-            validated[CONF_MIN_TEMP_LIMIT] = safety_floor_of(validated)
-
         # Convert hour values to int (SelectSelector returns string)
         for hour_field in ["dhw_morning_hour", "dhw_evening_hour"]:
             if hour_field in validated:
