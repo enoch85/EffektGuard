@@ -66,17 +66,18 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 
 | Thermostat | What happens |
 |---|---|
-| Target | Your room temperature, 18.5-25 °C |
+| Target | Your room temperature, 18.5-25 °C (lower if you lower the safety floor) |
 | Heat or Off | On, or paused with the pump on its normal curve |
 | Preset | Comfort, Balanced (none) or Savings (eco) |
-| Away | Savings, 3 °C below your target, never below 18.5 °C |
+| Away | Savings, 3 °C below your target, never below the safety floor + 0.5 °C |
 
 > [!NOTE]
 > Wondering why the heat changed? `sensor.effektguard_optimization_reasoning` shows the reason.
 
 ## Safety
 
-- Room below 18 °C: it calls for full heat.
+- Room below 18 °C: it calls for full heat. You can lower this safety floor to 15 °C in the
+  settings.
 - Pump far behind on heat: it never runs cooler than normal, unless the room is too warm.
 - If it can't read the pump, it changes nothing.
 

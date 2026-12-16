@@ -17,6 +17,7 @@ from .const import (
     CONF_DHW_MIN_AMOUNT,
     CONF_HEAT_PUMP_MODEL,
     CONF_INSULATION_QUALITY,
+    CONF_MIN_TEMP_LIMIT,
     CONF_OPTIMIZATION_MODE,
     CONF_THERMAL_MASS,
     CONF_TOLERANCE,
@@ -33,11 +34,15 @@ from .const import (
     DHW_MIN_AMOUNT_MAX,
     DHW_MIN_AMOUNT_MIN,
     MIN_DHW_TARGET_TEMP,
+    MIN_TEMP_LIMIT,
+    MIN_TEMP_LIMIT_LOWEST,
+    MIN_TEMP_LIMIT_STEP,
     OPTIMIZATION_MODE_BALANCED,
     OPTIMIZATION_MODE_COMFORT,
     OPTIMIZATION_MODE_SAVINGS,
 )
 from .models import HeatPumpModelRegistry
+from .utils.safety_floor import lift_target_above_floor, safety_floor_of
 
 if TYPE_CHECKING:
     from .models.types import EffektGuardConfigDict
@@ -154,6 +159,7 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                     if key not in validated_input:
                         _LOGGER.debug("Preserving option %s = %s", key, value)
                         validated_input[key] = value
+                lift_target_above_floor(validated_input, self.config_entry.data)
 
                 return self.async_create_entry(title="", data=validated_input)
 
@@ -194,6 +200,18 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                         ): selector.NumberSelector(
                             selector.NumberSelectorConfig(
                                 min=0.5, max=3.0, step=0.1, mode=selector.NumberSelectorMode.SLIDER
+                            )
+                        ),
+                        vol.Optional(
+                            CONF_MIN_TEMP_LIMIT,
+                            default=safety_floor_of(self.config_entry.options),
+                        ): selector.NumberSelector(
+                            selector.NumberSelectorConfig(
+                                min=MIN_TEMP_LIMIT_LOWEST,
+                                max=MIN_TEMP_LIMIT,
+                                step=MIN_TEMP_LIMIT_STEP,
+                                unit_of_measurement="°C",
+                                mode=selector.NumberSelectorMode.SLIDER,
                             )
                         ),
                     }

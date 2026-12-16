@@ -41,6 +41,7 @@ from .const import (
     CONF_ENABLE_AIRFLOW_OPTIMIZATION,
     CONF_ENABLE_OPTIMIZATION,
     CONF_HEAT_PUMP_MODEL,
+    CONF_MIN_TEMP_LIMIT,
     CONF_NIBE_TEMP_LUX_ENTITY,
     CONF_TARGET_INDOOR_TEMP,
     AWAY_SETBACK,
@@ -97,6 +98,7 @@ from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
 from .utils.episode import Episode
 from .utils.power import power_kw_from_state
+from .utils.safety_floor import safety_floor_of, safety_floor_of_entry
 from .utils.time_utils import control_cycle, get_current_billing_period, seconds_between
 from .utils.volatile_helpers import OffsetVolatilityTracker, gate_offset
 
@@ -110,6 +112,18 @@ def held_target_of(config: Mapping[str, Any]) -> float:
     """The indoor temperature to hold: the configured target, AWAY_SETBACK lower while AWAY."""
     target = float(config.get(CONF_TARGET_INDOOR_TEMP, DEFAULT_INDOOR_TEMP))
     return target - AWAY_SETBACK if config.get(CONF_AWAY) else target
+
+
+def apply_floor_and_target(engine, dhw_optimizer, options: Mapping[str, Any]) -> None:
+    """Apply a changed safety floor, then the target: the target is held above the floor."""
+    if CONF_MIN_TEMP_LIMIT in options:
+        engine.min_temp_limit = safety_floor_of(options)
+        dhw_optimizer.min_temp_limit = engine.min_temp_limit
+        _LOGGER.debug("Updated safety floor: %.1f°C", engine.min_temp_limit)
+
+    if options.keys() & {CONF_TARGET_INDOOR_TEMP, CONF_AWAY, CONF_MIN_TEMP_LIMIT}:
+        engine.target_temp = held_target_of(options)
+        _LOGGER.debug("Updated target temperature: %.1f°C", engine.target_temp)
 
 
 class HeatPumpUnreadable(UpdateFailed):
@@ -256,6 +270,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             user_target_temp=dhw_target_temp,
             emergency_layer=decision_engine.emergency_layer,
             price_analyzer=decision_engine.price,
+            min_temp_limit=safety_floor_of_entry(entry),
         )
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 
@@ -2903,9 +2918,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         # Update decision engine cached configuration values
         # CRITICAL: Decision engine caches these at init, must update them here
-        if CONF_TARGET_INDOOR_TEMP in options or CONF_AWAY in options:
-            self.engine.target_temp = held_target_of(options)
-            _LOGGER.debug("Updated target temperature: %.1f°C", self.engine.target_temp)
+        apply_floor_and_target(self.engine, self.dhw_optimizer, options)
 
         if "tolerance" in options:
             self.engine.tolerance = float(options["tolerance"])
