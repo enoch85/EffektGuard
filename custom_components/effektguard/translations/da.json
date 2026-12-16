@@ -97,11 +97,13 @@
             "description": "Vælg optimeringstilstand og temperaturtolerance",
             "data": {
               "optimization_mode": "Optimeringstilstand",
-              "tolerance": "Temperaturtolerance"
+              "tolerance": "Temperaturtolerance",
+              "min_temp_limit": "Sikkerhedsgrænse"
             },
             "data_description": {
               "optimization_mode": "**Komfort**: Stram temperaturkontrol, minimal prisoptimering, prioriterer stabil opvarmning. **Balanceret**: Moderat optimering der tillader små temperaturvariationer for omkostningsbesparelser. **Besparelser**: Maksimal prisoptimering med større temperaturudsving i billige/dyre perioder",
-              "tolerance": "Styrer tilladt temperaturafvigelse fra mål (±0,2°C dødzone opretholdes altid). Højere værdier tillader mere aggressiv omkostningsoptimering men større temperaturudsving"
+              "tolerance": "Styrer tilladt temperaturafvigelse fra mål (±0,2°C dødzone opretholdes altid). Højere værdier tillader mere aggressiv omkostningsoptimering men større temperaturudsving",
+              "min_temp_limit": "Under denne rumtemperatur beder EffektGuard om fuld varme, uanset prisen.\n\nStandard 18 °C. Laveste 15 °C.\nDen laveste måltemperatur, du kan vælge, er denne plus 0,5 °C."
             }
           },
           "building_characteristics": {

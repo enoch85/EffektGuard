@@ -11,7 +11,7 @@ attribute and the current offset sensor's attributes
 
 | Name in the sensor | Module | Weight |
 |---|---|---|
-| `Safety` | `decision_engine.py` `_safety_layer` | 1.0 with +10 °C when indoor < 18 °C (`MIN_TEMP_LIMIT`); 0 otherwise; abstains without a room sensor |
+| `Safety` | `decision_engine.py` `_safety_layer` | 1.0 with +10 °C when indoor < the safety floor (`MIN_TEMP_LIMIT`, 18 °C, or the options' 15-18 °C); 0 otherwise; abstains without a room sensor |
 | `Thermal Debt`, `T1`, `T2`, `T3`, `Anti-windup`, `Anti-windup Cooldown` | `thermal_layer.py` `EmergencyLayer` | by tier, table below |
 | `Proactive` | `thermal_layer.py` `ProactiveLayer` | Z1-Z5: 0.3, 0.4, 0.5, 0.55, 0.6 |
 | `Peak` | `effect_layer.py` `EffectManager` | 1.0 at the monthly peak (offset -3); 0.85 predictive (-1.5); 0.75 / 0.65 warning (-1.0 / -0.5); else 0 |
@@ -88,7 +88,7 @@ Still inside `calculate_decision`, in this order:
 - Compressor wear guard (`_limit_for_compressor_wear`): when the compressor is saturated, a raise
   is withheld for a room at the top of its band or above, half of it passes at the target, all of
   it at the bottom of the band. A cooling room earns a share too: none for one sensor tick in the
-  trend's two hours (a steady room), all of it at two. Below 18 °C everything passes. Saturated,
+  trend's two hours (a steady room), all of it at two. Below the safety floor everything passes. Saturated,
   the result lands on the nearest whole degree when that is below what the register holds (the
   register moves only once the ask is a whole degree away). At the maximum frequency the pump
   publishes, before DM falls enough for the saturated verdict, a raise above the register gets

@@ -1024,7 +1024,7 @@ class NibeAdapter:
                 # temperature in °C - matching every attribute this gate checks and the
                 # `room_temperature` pattern - and binding it as the indoor measurement is silent
                 # and catastrophic: the reading equals the target, so the deviation is 0.0 forever
-                # and neither the comfort layer nor the 18 C safety floor ever fires. (Manual
+                # and neither the comfort layer nor the safety floor ever fires. (Manual
                 # overrides seed the cache directly and bypass this.)
                 if not entity_id.startswith("sensor."):
                     _LOGGER.debug(

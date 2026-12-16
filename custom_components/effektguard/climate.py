@@ -31,13 +31,13 @@ from .const import (
     DEFAULT_INDOOR_TEMP,
     DOMAIN,
     MAX_INDOOR_TEMP,
-    MIN_TARGET_TEMP,
     OPTIMIZATION_MODE_BALANCED,
     OPTIMIZATION_MODE_COMFORT,
     OPTIMIZATION_MODE_SAVINGS,
     TEMP_STEP,
 )
 from .coordinator import EffektGuardCoordinator
+from .utils.safety_floor import lowest_target_for, safety_floor_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,12 +78,6 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
     )
-    # The settable floor must not sit below the safety floor MIN_TEMP_LIMIT (18 C). A settable 15 C
-    # (the former MIN_INDOOR_TEMP) put the setpoint three degrees under it, so the comfort layer cut
-    # the offset to MIN_OFFSET above 18 C while the safety layer boosted MAX_OFFSET below it - a
-    # limit cycle on a real compressor. To move the floor, change MIN_TEMP_LIMIT, not this.
-    # See tests/unit/test_you_cannot_ask_for_a_temperature_the_system_will_fight.py.
-    _attr_min_temp = MIN_TARGET_TEMP
     _attr_max_temp = MAX_INDOOR_TEMP
     _attr_target_temperature_step = TEMP_STEP
 
@@ -103,6 +97,18 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
         )
         self._entry = entry
         self._attr_preset_mode = PRESET_NONE
+
+    @property
+    def min_temp(self) -> float:
+        """The lowest target: one tolerance above the safety floor set in the options.
+
+        The settable minimum must not sit below the safety floor. A settable 15 C with the floor at
+        18 C put the setpoint three degrees under it, so the comfort layer cut the offset to
+        MIN_OFFSET above the floor while the safety layer boosted MAX_OFFSET below it - a limit
+        cycle on a real compressor. Read from the entry each time, so a changed floor applies here
+        without a reload. See tests/unit/test_you_cannot_ask_for_a_temperature_the_system_will_fight.py.
+        """
+        return lowest_target_for(safety_floor_of({**self._entry.data, **self._entry.options}))
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -162,7 +168,7 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
 
-        temperature = max(self._attr_min_temp, min(temperature, self._attr_max_temp))
+        temperature = max(self.min_temp, min(temperature, self._attr_max_temp))
 
         _LOGGER.info("Setting target temperature to %.1f°C", temperature)
 

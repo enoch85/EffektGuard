@@ -71,5 +71,5 @@ spot-price layer's base offset for that quarter, not a full decision.
    duration is 0 (`consume_manual_override`). Then the layers resume.
 
 The absolute safety floor (`DecisionEngine._absolute_safety_floor`) still applies: indoor below
-18 °C means +10, and degree minutes at or past -1500 mean not below 0. An override below the floor
+the safety floor (18 °C by default) means +10, and degree minutes at or past -1500 mean not below 0. An override below the floor
 is raised to it, with a warning in the log; one above it is applied as asked.

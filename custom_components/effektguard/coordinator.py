@@ -41,6 +41,7 @@ from .const import (
     CONF_ENABLE_AIRFLOW_OPTIMIZATION,
     CONF_ENABLE_OPTIMIZATION,
     CONF_HEAT_PUMP_MODEL,
+    CONF_MIN_TEMP_LIMIT,
     CONF_NIBE_TEMP_LUX_ENTITY,
     CONF_TARGET_INDOOR_TEMP,
     AWAY_SETBACK,
@@ -97,6 +98,7 @@ from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
 from .utils.episode import Episode
 from .utils.power import power_kw_from_state
+from .utils.safety_floor import safety_floor_of
 from .utils.time_utils import control_cycle, get_current_billing_period, seconds_between
 from .utils.volatile_helpers import OffsetVolatilityTracker, gate_offset
 
@@ -256,6 +258,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             user_target_temp=dhw_target_temp,
             emergency_layer=decision_engine.emergency_layer,
             price_analyzer=decision_engine.price,
+            min_temp_limit=safety_floor_of(entry.options),  # only the options hold it
         )
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 
@@ -2903,7 +2906,17 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         # Update decision engine cached configuration values
         # CRITICAL: Decision engine caches these at init, must update them here
-        if CONF_TARGET_INDOOR_TEMP in options or CONF_AWAY in options:
+        # The safety floor first, then the target again: the target is held above the floor.
+        if CONF_MIN_TEMP_LIMIT in options:
+            self.engine.min_temp_limit = safety_floor_of(options)
+            self.dhw_optimizer.min_temp_limit = self.engine.min_temp_limit
+            _LOGGER.debug("Updated safety floor: %.1f°C", self.engine.min_temp_limit)
+
+        if (
+            CONF_TARGET_INDOOR_TEMP in options
+            or CONF_AWAY in options
+            or CONF_MIN_TEMP_LIMIT in options
+        ):
             self.engine.target_temp = held_target_of(options)
             _LOGGER.debug("Updated target temperature: %.1f°C", self.engine.target_temp)
 

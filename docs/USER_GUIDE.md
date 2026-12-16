@@ -53,11 +53,11 @@ To change something later, go to Settings → Devices & services → EffektGuard
 
 | Choose | What happens |
 |---|---|
-| Target | Your room temperature, 18.5-25 °C |
+| Target | Your room temperature, from the safety floor + 0.5 °C (18.5 °C by default) to 25 °C |
 | Heat | On |
 | Off | Paused: the pump runs its normal curve and EffektGuard does nothing, not even safety |
 | Preset none, comfort, eco | Balanced, Comfort or Savings [mode](#settings) |
-| Preset away | Savings, 3 °C below your target (never below 18.5 °C). The thermostat keeps showing your target, and hot water is unchanged |
+| Preset away | Savings, 3 °C below your target (never below the safety floor + 0.5 °C). The thermostat keeps showing your target, and hot water is unchanged |
 
 To see why it did something, look at `sensor.effektguard_optimization_reasoning`: each part's vote,
 how much it counts, and why. `Spot Price +3.5@0.80 (very cheap night → +1.7, price +71% in 2h →
@@ -73,6 +73,7 @@ Under the gear icon:
 | Setting | Range (default) | What it does |
 |---|---|---|
 | Mode | Comfort, Balanced, Savings (Balanced) | Comfort keeps the room at your target or above, and follows the price least. Balanced may let it dip about 0.2 °C below your target to save more. Savings may let it dip about 1 °C below, and follows the price most |
+| Safety floor | 15-18 °C (18) | Below this room temperature it calls for full heat, whatever the price. Your lowest target is this + 0.5 °C |
 | Tolerance | 0.5-3.0 (0.5) | How far the room may drift to save money: 0.4 × this value, but no more than 0.3 °C above your target. Higher also makes the price steps bigger, from 20 % (0.5) to 100 % (3.0), but a price never takes more than 2 °C off |
 | Thermal mass, insulation | 0.5-2.0 (1.0) | Your house. Thermal mass 1.5 or more is a concrete slab, 1.2 or more timber floor heating |
 | Hot water | Target 45-60 °C (50), amount 1-30 min (5), ready at 07:00 and 18:00 | See [Hot water](#hot-water) |
@@ -98,7 +99,7 @@ Every 5 minutes it sets the heat, in whole degrees, from:
   6 hours, it turns the heat right down until the cheaper hours, or until the room has cooled to
   that level. The heat already in the floor and the warmer day keep the room up meanwhile.
 - Warmer weather: with radiators, while the measured room is at least 0.1 °C above the level
-  your mode keeps, no more than 0.5 °C under your target and at least 0.7 °C above 18 °C, it
+  your mode keeps, no more than 0.5 °C under your target and at least 0.7 °C above the safety floor, it
   turns the heat down before a warm afternoon. This needs a complete hourly forecast for the next
   12 hours and Weather Prediction on. It stops asking for the cut when the room loses that
   headroom; the pump's setting follows within the usual limits on changes, and recovery and
@@ -139,7 +140,8 @@ still heats a cold tank by itself.
 
 ## Safety
 
-- Room below 18 °C: full heat (+10). If the room is already warming up quickly (over 0.3 °C an
+- Room below the safety floor (18 °C unless you lower it in the [settings](#settings)): full heat
+  (+10). If the room is already warming up quickly (over 0.3 °C an
   hour), it eases to +7.5 so it doesn't overshoot. This needs a room sensor.
 - Pump very far behind (past -1500 degree minutes): it never runs cooler than normal, unless the
   room is at or above the level your mode keeps. It adds no heat just to catch up: the compressor

@@ -46,7 +46,7 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 
 | Rule | `priority_reason` | When | Result |
 |---|---|---|---|
-| 0 | `DHW_SCHEDULED_BLOCKED_BY_SAFETY` | In the window; indoor below 18 °C or DM at or below −1500 | Wait; the window is owed |
+| 0 | `DHW_SCHEDULED_BLOCKED_BY_SAFETY` | In the window; indoor below the safety floor (18 °C by default) or DM at or below −1500 | Wait; the window is owed |
 | 0 | `DHW_SCHEDULED_TARGET_REACHED_TEMP_*C` / `_*MIN` | In the window; tank at target, or amount at the minimum | Stop |
 | 0 | - | In the window; tank at or above 45 °C | Fall through to rules 1-8 |
 | 0 | `DHW_SCHEDULED_OPTIMAL_Q*` / `DHW_SCHEDULED_WAITING_OPTIMAL_*` | In the window; tank below 45 °C; a window at least 15 % cheaper that still finishes in time | Heat when it starts; wait until then |
@@ -54,7 +54,7 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 | 0 | `DHW_SCHEDULED_PRIORITY_*H` | Otherwise in the window with the tank below 45 °C | Heat now |
 | 0.5 | `DHW_SCHEDULED_RETRY_AFTER_SAFETY` | A window was owed, the house is safe again, and the tank is still where the window would heat it (below 45 °C, short of the target and the amount) | Heat now |
 | 1 | `CRITICAL_THERMAL_DEBT` | DM at or below the block threshold (below) | Block |
-| 2 | `SPACE_HEATING_EMERGENCY` | Indoor below 18 °C, or more than 0.5 °C below target with outdoor below 0 °C | Block, and stop a running boost |
+| 2 | `SPACE_HEATING_EMERGENCY` | Indoor below the safety floor, or more than 0.5 °C below target with outdoor below 0 °C | Block, and stop a running boost |
 | 3 | `DHW_SAFETY_MINIMUM` | Tank below 30 °C | Heat to 30 °C now |
 | 3 | `DHW_SAFETY_WINDOW_Q*` / `DHW_SAFETY_WAITING_WINDOW_IN_*` / `DHW_SAFETY_DEFERRED_PEAK_PRICE` | Tank 20-30 °C at expensive or peak price with DM more than 20 above the block | Heat in the cheapest window instead; wait for it; or just defer |
 | 2.6 | `DHW_PEAK_AVOIDED` | Peak price, tank at least 20 °C | Wait for the next non-peak quarter |
@@ -81,7 +81,7 @@ Every "wait" or "block" carries a `recommended_start_time`, shown by
 - Without a climate detector the fallbacks are −340 and −500 (`DM_DHW_BLOCK_FALLBACK`,
   `DM_DHW_ABORT_FALLBACK`).
 - The scheduled window (rules 0 and 0.5) outranks the block but not the safety gate: indoor below
-  18 °C (`MIN_TEMP_LIMIT`) or DM at or below −1500.
+  the safety floor (`MIN_TEMP_LIMIT`, 18 °C, unless set lower in the options) or DM at or below −1500.
 
 ## When a running boost stops
 
@@ -98,11 +98,11 @@ on, a lux entity is configured, and not during the start-up grace period.
 - **Abort**: while the switch is on, the decision's abort conditions are checked every cycle:
   `thermal_debt <` the abort threshold; rule 4.7 also aborts at `dhw_temp >=` target, after the
   minimum run; a scheduled
-  cycle aborts only on indoor below 18 °C or DM below −1500. The room itself is rule 2's: the same
+  cycle aborts only on indoor below the safety floor or DM below −1500. The room itself is rule 2's: the same
   test refuses a start and, decided again each cycle, stops a run.
 - **Decision flips to "do not heat"**: the switch is turned off, unless a `boost_dhw` service window
   is open or the boost is inside its minimum run.
-- **A `boost_dhw` boost** ends at its duration or at the safety gate (indoor below 18 °C, DM at or
+- **A `boost_dhw` boost** ends at its duration or at the safety gate (indoor below the safety floor, DM at or
   below −1500) on every control cycle, whether hot-water optimisation is on or not; the same gate
   refuses to start it, on the pump as it reads at that moment, and so does a pump that cannot be
   read. Price and the ordinary thermal-debt block do not end it. While the heat pump cannot be read
