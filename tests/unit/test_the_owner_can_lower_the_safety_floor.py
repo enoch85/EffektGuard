@@ -29,6 +29,10 @@ from custom_components.effektguard.const import (
 )
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
+from custom_components.effektguard.utils.safety_floor import (
+    lift_target_above_floor,
+    safety_floor_of_entry,
+)
 from tests.unit.test_you_cannot_ask_for_a_temperature_the_system_will_fight import (
     _engine,
     _state,
@@ -157,3 +161,81 @@ async def test_the_thermostat_accepts_a_target_just_over_the_floor_the_owner_set
     )
 
     assert entry.options[CONF_TARGET_INDOOR_TEMP] == lowest
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [(MIN_TEMP_LIMIT_LOWEST + 1.0, MIN_TEMP_LIMIT + DEFAULT_TOLERANCE), (21.0, 21.0)],
+)
+async def test_a_raised_floor_lifts_the_stored_target_when_the_options_are_saved(
+    hass, enable_custom_integrations, stored, shown
+):
+    """The engine holds a target under a raised floor up; the stored one has to follow it.
+
+    Left behind, the thermostat would show a target the house is not aiming for, and every reload
+    would log it as one that cannot be held.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT_LOWEST, CONF_TARGET_INDOOR_TEMP: stored},
+    )
+    entry.add_to_hass(hass)
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            "optimization_settings": {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT},
+            "building_characteristics": {},
+            "domestic_hot_water": {},
+            "airflow_optimization": {},
+        },
+    )
+
+    assert entry.options[CONF_MIN_TEMP_LIMIT] == MIN_TEMP_LIMIT
+    assert entry.options[CONF_TARGET_INDOOR_TEMP] == shown
+
+
+def test_a_stored_target_only_in_the_data_is_lifted_into_the_options():
+    """A target from before the options held it is still lifted, and the data is left alone."""
+    options = {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT}
+    data = {CONF_TARGET_INDOOR_TEMP: MIN_TEMP_LIMIT_LOWEST + 1.0}
+
+    lift_target_above_floor(options, data)
+
+    assert options[CONF_TARGET_INDOOR_TEMP] == MIN_TEMP_LIMIT + DEFAULT_TOLERANCE
+    assert data[CONF_TARGET_INDOOR_TEMP] == MIN_TEMP_LIMIT_LOWEST + 1.0
+
+
+def test_no_stored_target_stays_no_stored_target():
+    """The default target is well above any floor: nothing is written."""
+    options = {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT}
+
+    lift_target_above_floor(options, {})
+
+    assert CONF_TARGET_INDOOR_TEMP not in options
+
+
+@pytest.mark.parametrize(
+    ("data", "floor"),
+    [({}, MIN_TEMP_LIMIT_LOWEST), ({CONF_MIN_TEMP_LIMIT: MIDDLE_FLOOR}, MIDDLE_FLOOR)],
+)
+def test_hot_water_and_the_thermostat_read_the_floor_where_the_engine_does(data, floor):
+    """Options first, then data - the order the engine's merged config gives."""
+    options = {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT_LOWEST} if not data else {}
+    entry = SimpleNamespace(data=data, options=options)
+
+    assert safety_floor_of_entry(entry) == floor
+
+
+async def test_the_thermostat_never_shows_a_target_under_its_own_minimum(hass):
+    """A target stored under the floor - a hand edit, an old entry - shows as the one held."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT, CONF_TARGET_INDOOR_TEMP: MIDDLE_FLOOR},
+    )
+    thermostat = EffektGuardClimate(MagicMock(), entry)
+
+    assert thermostat.native_target_temperature == thermostat.min_temp

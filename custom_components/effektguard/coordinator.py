@@ -98,7 +98,7 @@ from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
 from .utils.episode import Episode
 from .utils.power import power_kw_from_state
-from .utils.safety_floor import safety_floor_of
+from .utils.safety_floor import safety_floor_of, safety_floor_of_entry
 from .utils.time_utils import control_cycle, get_current_billing_period, seconds_between
 from .utils.volatile_helpers import OffsetVolatilityTracker, gate_offset
 
@@ -270,7 +270,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             user_target_temp=dhw_target_temp,
             emergency_layer=decision_engine.emergency_layer,
             price_analyzer=decision_engine.price,
-            min_temp_limit=safety_floor_of(entry.options),  # only the options hold it
+            min_temp_limit=safety_floor_of_entry(entry),
         )
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 

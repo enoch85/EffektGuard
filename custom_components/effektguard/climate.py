@@ -37,7 +37,7 @@ from .const import (
     TEMP_STEP,
 )
 from .coordinator import EffektGuardCoordinator
-from .utils.safety_floor import lowest_target_for, safety_floor_of
+from .utils.safety_floor import lowest_target_for, safety_floor_of_entry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
         cycle on a real compressor. Read from the entry each time, so a changed floor applies here
         without a reload. See tests/unit/test_you_cannot_ask_for_a_temperature_the_system_will_fight.py.
         """
-        return lowest_target_for(safety_floor_of({**self._entry.data, **self._entry.options}))
+        return lowest_target_for(safety_floor_of_entry(self._entry))
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -134,12 +134,13 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
 
     @property
     def native_target_temperature(self) -> float | None:
-        """Return target temperature from config options."""
+        """Return the target from the config options, held as the engine holds it: above the floor."""
         # Check options first (preferred), fall back to data for migration
-        return self._entry.options.get(
+        stored = self._entry.options.get(
             CONF_TARGET_INDOOR_TEMP,
             self._entry.data.get(CONF_TARGET_INDOOR_TEMP, DEFAULT_INDOOR_TEMP),
         )
+        return max(float(stored), self.min_temp)
 
     @property
     def preset_mode(self) -> str:

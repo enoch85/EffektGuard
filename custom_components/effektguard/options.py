@@ -42,7 +42,7 @@ from .const import (
     OPTIMIZATION_MODE_SAVINGS,
 )
 from .models import HeatPumpModelRegistry
-from .utils.safety_floor import safety_floor_of
+from .utils.safety_floor import lift_target_above_floor, safety_floor_of
 
 if TYPE_CHECKING:
     from .models.types import EffektGuardConfigDict
@@ -159,6 +159,7 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                     if key not in validated_input:
                         _LOGGER.debug("Preserving option %s = %s", key, value)
                         validated_input[key] = value
+                lift_target_above_floor(validated_input, self.config_entry.data)
 
                 return self.async_create_entry(title="", data=validated_input)
 

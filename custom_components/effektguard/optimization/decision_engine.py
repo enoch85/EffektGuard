@@ -1034,7 +1034,7 @@ class DecisionEngine:
         This ensures temperature control adapts to user preferences rather
         than using a fixed maximum that may be inappropriate.
 
-        Hard limit: 18°C minimum indoor temperature
+        Hard limit: the safety floor (min_temp_limit, utils/safety_floor.py)
         This layer always has maximum weight.
 
         Args:
