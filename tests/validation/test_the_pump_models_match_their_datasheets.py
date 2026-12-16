@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
-from dataclasses import replace
+from dataclasses import fields, replace
 
 import pytest
 
@@ -37,6 +37,7 @@ from custom_components.effektguard.models.nibe import (
     NibeF730Profile,
     NibeF750Profile,
     NibeF1155Profile,
+    NibeF1255Profile,
     NibeF2040Profile,
     NibeS1155Profile,
 )
@@ -123,6 +124,21 @@ class TestEveryNumberHasASource:
             "The F1155 and S1155 publish IDENTICAL EN 14511 data at every size. The old profile "
             "'set' the F1155's COP curve slightly below the S1155's - which was not merely "
             "unsourced, it was wrong."
+        )
+
+    def test_the_f1255_heats_as_the_f1155_it_is(self):
+        """The F1255 is an F1155 with a water heater built in. Its manual prints the same numbers.
+
+        IHB EN 2008-5/331335: EN 14511 F1255-12 column (p.71) identical to the F1155-12's, PH 3-12
+        kW (p.71), Pdesignh 12 kW (p.75), additional power 1-7 kW (p.70), compressor supply up to
+        65 C (p.73). Only the name and the source may differ.
+        """
+        f1255, f1155 = NibeF1255Profile(), NibeF1155Profile()
+        differ = {f.name for f in fields(f1255) if getattr(f1255, f.name) != getattr(f1155, f.name)}
+
+        assert differ == {"model_name", "datasheet_source"}, (
+            f"The F1255 departs from the F1155 in {sorted(differ)}. Its manual prints the F1155's "
+            f"values; a departure needs the F1255 manual page that says so."
         )
 
 
@@ -324,6 +340,7 @@ class TestTheImmersionHeaterIsAlsoFromTheDatasheet:
             "F750": 3.5,  # "6.5 (3.5) kW" - max 6.5, delivery setting 3.5
             "F730": 3.5,
             "F1155": 7.0,  # additional power 1/2/3/4/5/6/7 kW
+            "F1255": 7.0,  # F1255-12 1x230V, same steps (IHB EN 2008-5/331335 p.70)
             "S1155": 7.0,
             "F2040": 0.0,  # it has none
             "S735": 9.0,  # "9.0 (9.0) kW" stainless and enamel; copper and 1x230 V "6.5 (6.5)"

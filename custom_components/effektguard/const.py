@@ -1338,14 +1338,16 @@ DHW_READY_THRESHOLD: Final = (
 # Temporary lux is not a setpoint - it switches the hot-water comfort mode to LUXURY for
 # 3/6/12 h, so the tank is driven to the pump's configured LUXURY STOP temperature. Factory
 # values, measured on BT6 (the CONTROL sensor): F750 54 C, F730 53 C, F1155 53 C - all BELOW
-# the 55 C floor NIBE enforces for its Legionella function. Those setpoints are
+# the 55 C floor NIBE enforces for its Legionella function. The F1255's factory luxury stop is
+# 51 C (IHB EN 2008-5/331335 menu 5.1.1, p.46: a setting, not a measurement). Those setpoints are
 # installer-adjustable, so their true value is UNKNOWN to us at runtime. Never hard-code it.
 DHW_LEGIONELLA_DETECT: Final = 55.0
 """°C on BT7 taken as evidence that a high-temperature cycle occurred.
 
 A best-effort observation of NIBE's own periodic increase:
   - BT7 is "hot water, DISPLAY"; BT6 is "hot water, CONTROL". Every setpoint acts on BT6.
-  - On F1155 / S1155, BT7 is OPTIONAL and may not physically exist.
+  - On F1155 / S1155, BT7 is OPTIONAL and may not physically exist. The F1255 has it fitted in
+    its built-in water heater (IHB EN 2008-5/331335 component list, p.12).
   - On the owner's F750 the periodic increase reaches 56.2-56.3 C on BT7, and a temporary-lux run
     54.3-55.3 C (54.3-54.9 on BT6) - so a lux run is seen as a cycle only sometimes; the hygiene
     fallback counts its own run without it (dhw_optimizer RULE 2.3).
