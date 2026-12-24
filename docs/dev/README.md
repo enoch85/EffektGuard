@@ -23,7 +23,7 @@ custom_components/effektguard/
 ├── const.py             every numeric value, with its source
 ├── adapters/            nibe_adapter (MyUplink, nibe_heatpump or Modbus entities),
 │                        gespot_adapter (prices), weather_adapter
-├── models/              heat pump profiles (nibe/f730, f750, f1155, f2040, s1155), registry
+├── models/              heat pump profiles (nibe/f730, f750, f1155, f2040, s1155, s735), registry
 ├── optimization/        decision_engine, the *_layer.py modules, climate_zones,
 │                        dhw_optimizer, airflow_optimizer, adaptive_learning, savings_calculator
 └── utils/               offset (the register integer), volatile_helpers (the volatility

@@ -32,9 +32,8 @@ tariff-weighted power and the lowest of the three peaks.
 | Condition | Offset | Weight |
 |---|---|---|
 | At or within 0.5 kW of the lowest peak (`EFFECT_PEAK_MARGIN_CRITICAL`) | -3.0 (`EFFECT_OFFSET_CRITICAL`) | 1.0 |
-| Power plus the trend term within 1.0 kW of the month's peak, trend rising (`EFFECT_MARGIN_PREDICTIVE`) | -1.5 (`EFFECT_OFFSET_PREDICTIVE`) | 0.85 |
-| Within 1.0 kW of the lowest peak (`EFFECT_PEAK_MARGIN_WARNING`), demand rising | -1.0 | 0.75 |
-| Within 1.0 kW, demand stable or falling | -0.5 | 0.65 |
+| Power plus the trend term within 1.0 kW of the lowest peak, trend rising (`EFFECT_MARGIN_PREDICTIVE`) | -1.5 (`EFFECT_OFFSET_PREDICTIVE`) | 0.85 |
+| Within 1.0 kW of the lowest peak (`EFFECT_PEAK_MARGIN_WARNING`), demand stable or falling | -0.5 | 0.65 |
 | Otherwise, no peaks yet, or peak protection off | 0 | 0 |
 
 The trend term: indoor falling faster than 0.4 °C/h adds 1.5 kW, faster than 0.2 °C/h adds 0.5 kW,

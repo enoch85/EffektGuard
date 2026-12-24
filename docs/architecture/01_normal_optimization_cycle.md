@@ -65,7 +65,7 @@ A 120-second lockout (`STARTUP_GRACE_MIN_INTERVAL`), then one observation cycle
 - **The integer** (`utils/offset.py`): only the whole degrees of the pending demand (asked minus
   the register) are written, truncated, clamped to -10..+10 and to the number entity's own range.
 - **The write** (`NibeAdapter.set_curve_offset`): `number.set_value` on the configured offset
-  entity, at most once every 5 minutes (`SERVICE_RATE_LIMIT_MINUTES`) unless forced. An unchanged
+  entity, at most once per 5-minute cycle (`UPDATE_INTERVAL_MINUTES`) unless forced. An unchanged
   integer is not rewritten.
 - **The other two actuators** have their own limits: increased ventilation
   ([11](11_airflow_optimization.md)) and the hot-water temporary lux
@@ -77,12 +77,12 @@ A 120-second lockout (`STARTUP_GRACE_MIN_INTERVAL`), then one observation cycle
 - Learning and the savings figure, on the scheduled cycle only: the thermal predictor records every
   cycle; the `AdaptiveThermalModel` once an hour (`LEARNING_OBSERVATION_INTERVAL_MINUTES`); the
   weather pattern once a day.
-- Persistence: the effect peaks every cycle, learned data at most hourly.
+- Persistence: the effect peaks every cycle; all learned data at most hourly; the predictor and the
+  price-timing comparison also in a save of their own, at most every 5 minutes.
 - Hot-water control runs when its switch is on, airflow control when its switch is on
   (F750/F730); both are skipped during start-up observation and on read-only refreshes.
 - The returned data updates the climate entity, the sensors and the switches.
 
-A read-only refresh (a reload, an options change, a bookkeeping service) waits for a cycle in
-progress, then runs the same reads and decision but writes nothing, and the decision engine
-records nothing of it. Neither it nor a command's cycle between the scheduled ones adds to the
-savings figure or the learning.
+A read-only refresh (a reload, a bookkeeping service) waits for a cycle in progress, then runs the
+same reads and decision but writes nothing, and the decision engine records nothing of it. Neither
+it nor a command's cycle between the scheduled ones adds to the savings figure or the learning.

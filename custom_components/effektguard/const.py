@@ -555,47 +555,15 @@ ANTI_WINDUP_CAUSATION_WINDOW_MINUTES: Final = 90
 # ============================================================================
 # Thermal Mass Buffer Multipliers (DM Threshold Adjustment)
 # ============================================================================
-# Description:
-#   High thermal mass systems need tighter DM thresholds to maintain thermal
-#   buffer for forecast uncertainty. Long thermal lag (6+ hours for concrete)
-#   means current DM doesn't immediately affect indoor temp.
-#
-# Research Context:
-#   - v0.1.0 failure: DM -700 during solar gain → 1.5°C drop at sunset
-#   - Concrete slab thermal lag: 6-12 hours
-#   - Need buffer to handle: sunset, weather changes, forecast errors
-#
-# Multiplier Logic:
-#   Applied to base climate-aware thresholds from ClimateZoneDetector
-#   Example: Stockholm at 10°C → base warning -276
-#            Concrete: -276 × 1.3 = -359 (tighter threshold)
-#            Radiator: -276 × 1.0 = -276 (standard)
-#
-# Example Impact (Stockholm at 10°C):
-#   Base thresholds: normal_max=-276, warning=-276, critical=-1500
-#
-#   Concrete slab (6-12h lag):
-#     normal_max: -276 × 1.3 = -359
-#     warning:    -276 × 1.3 = -359
-#     critical:   -1500 (unchanged, absolute maximum)
-#     → Activates T1 recovery earlier, maintains thermal buffer
-#
-#   Timber UFH (2-4h lag):
-#     normal_max: -276 × 1.15 = -317
-#     warning:    -276 × 1.15 = -317
-#     critical:   -1500 (unchanged)
-#     → Moderate tightening for medium-lag systems
-#
-#   Radiators (<1h lag):
-#     normal_max: -276 × 1.0 = -276
-#     warning:    -276 × 1.0 = -276
-#     critical:   -1500 (unchanged)
-#     → Standard thresholds, fast response allows more latitude
-# ============================================================================
+# A slow house must start recovering sooner: what its degree minutes do now reaches the room hours
+# later, past a sunset or a wrong forecast (v0.1.0 let a slab reach DM -700 in the sun, and the room
+# fell 1.5 °C at sunset). So apply_thermal_mass_buffer DIVIDES the normal range and the warning
+# threshold by these; the -1500 limit stays. Stockholm at 10 °C outside, warning: radiators -340,
+# timber -296, concrete -262. ASSUMED values.
 
-DM_THERMAL_MASS_BUFFER_CONCRETE: Final = 1.3  # 30% tighter threshold (6-12h lag)
-DM_THERMAL_MASS_BUFFER_TIMBER: Final = 1.15  # 15% tighter threshold (2-4h lag)
-DM_THERMAL_MASS_BUFFER_RADIATOR: Final = 1.0  # Standard threshold (<1h lag)
+DM_THERMAL_MASS_BUFFER_CONCRETE: Final = 1.3  # 6-12h lag
+DM_THERMAL_MASS_BUFFER_TIMBER: Final = 1.15  # 2-4h lag
+DM_THERMAL_MASS_BUFFER_RADIATOR: Final = 1.0  # <1h lag
 
 # Heating type inference from thermal_mass setting
 # Used when heating_type is not explicitly configured
