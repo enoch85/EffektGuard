@@ -13,13 +13,18 @@ actually enforces (`warning - DM_CRITICAL_T2_MARGIN`); and abort never sinks pas
 
 from __future__ import annotations
 
+import math
+from datetime import datetime, timezone
+
 import pytest
 
 from custom_components.effektguard.const import (
+    DEFAULT_INDOOR_TEMP,
     DM_CRITICAL_T2_MARGIN,
     DM_DHW_ABORT_FALLBACK,
     DM_DHW_BLOCK_FALLBACK,
     DM_THRESHOLD_IMMERSION_LIMIT,
+    MIN_DHW_TARGET_TEMP,
 )
 from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
@@ -97,3 +102,46 @@ def test_abort_never_sinks_past_the_absolute_limit(latitude, outdoor):
         f"Abort threshold {abort:.0f} is deeper than the absolute limit "
         f"{DM_THRESHOLD_IMMERSION_LIMIT:.0f}, past which DHW cannot run at all."
     )
+
+
+@pytest.mark.parametrize("heating_type", ["radiator", "concrete_ufh"])
+@pytest.mark.parametrize("latitude", LATITUDES)
+@pytest.mark.parametrize("outdoor", OUTDOOR)
+def test_the_recommendation_names_the_limits_that_are_enforced(latitude, outdoor, heating_type):
+    """It named the climate zone's own band, not where hot water is held back."""
+    detector = ClimateZoneDetector(latitude=latitude)
+    optimizer = IntelligentDHWScheduler(
+        emergency_layer=EmergencyLayer(detector, heating_type=heating_type),
+        climate_detector=detector,
+    )
+
+    def recommend(thermal_debt):
+        return optimizer.calculate_recommendation(
+            current_dhw_temp=MIN_DHW_TARGET_TEMP,
+            thermal_debt=thermal_debt,
+            space_heating_demand=0.0,
+            outdoor_temp=outdoor,
+            indoor_temp=DEFAULT_INDOOR_TEMP,
+            target_indoor=DEFAULT_INDOOR_TEMP,
+            price_classification="normal",
+            current_time=datetime(2026, 1, 15, 12, tzinfo=timezone.utc),
+            price_periods=None,
+        )
+
+    block, abort = optimizer.get_dm_block_and_abort_thresholds(outdoor)
+    limits = recommend(0.0).details
+    # Whole degree minutes: the first that holds back, and the one the abort condition names
+    assert limits["thermal_debt_threshold_block"] == math.floor(block)
+    assert limits["thermal_debt_threshold_abort"] == round(abort, 0)
+
+    for thermal_debt, status in (
+        (math.nextafter(block, 0.0), "OK"),
+        (block, "WARNING"),
+        (math.nextafter(round(abort, 0), -math.inf), "CRITICAL"),
+    ):
+        recommendation = recommend(thermal_debt)
+        assert recommendation.decision.priority_reason == (
+            "CRITICAL_THERMAL_DEBT" if status != "OK" else limits["priority_reason"]
+        )
+        assert recommendation.details["thermal_debt_status"].startswith(status)
+        assert f"Thermal Debt: {status}" in recommendation.summary
