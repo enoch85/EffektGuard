@@ -5,7 +5,7 @@ its output is bounded by the airflow it breathes - it is not an ASHP and cannot 
 Performance derives from the EN 14511 rating points below; see RatingPoint in models/base.py.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ..base import HeatPumpProfile, RatingPoint, ValidationResult, seasonal_cop_proxy
 from ..registry import HeatPumpModelRegistry

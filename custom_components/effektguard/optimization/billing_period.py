@@ -185,7 +185,7 @@ class BillingPeriodAccumulator:
         # A period the meter slept through is not a measurement of it. Weighting a reading by how
         # long it stood extrapolates it, which is right at the five-minute cadence and absurd across
         # a blackout - it invents a peak, and the tariff defends the month's top three for weeks.
-        # tests/unit/coordinator/test_an_hour_the_meter_slept_through_is_not_a_bill.py
+        # tests/unit/coordinator/test_a_period_the_meter_slept_through_is_not_a_bill.py
         if longest_gap > MAX_BILLING_OBSERVATION_GAP_SECONDS:
             return None
 

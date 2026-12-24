@@ -15,7 +15,6 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from statistics import median
-from typing import TypedDict
 
 from homeassistant.util import dt as dt_util
 
@@ -36,22 +35,6 @@ from ..const import (
 from .degree_minutes import dm_rate_per_hour
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class CompressorDiagnosticsDict(TypedDict):
-    """Diagnostic information for compressor troubleshooting."""
-
-    current_hz: int
-    avg_1h: float
-    avg_6h: float
-    avg_24h: float
-    max_hz_1h: int
-    max_hz_24h: int
-    time_above_80hz_minutes: float
-    time_above_100hz_minutes: float
-    risk_level: str
-    risk_reason: str
-    samples_count: int
 
 
 @dataclass
@@ -382,31 +365,6 @@ class CompressorHealthMonitor:
             )
         else:
             return (COMPRESSOR_RISK_OK, "Compressor idle")
-
-    def get_diagnostic_info(self, stats: CompressorStats) -> CompressorDiagnosticsDict:
-        """Get diagnostic information for troubleshooting.
-
-        Args:
-            stats: Current compressor statistics
-
-        Returns:
-            Dictionary with diagnostic data
-        """
-        risk_level, risk_reason = self.assess_risk(stats)
-
-        return {
-            "current_hz": stats.current_hz,
-            "avg_1h": round(stats.avg_1h, 1),
-            "avg_6h": round(stats.avg_6h, 1),
-            "avg_24h": round(stats.avg_24h, 1),
-            "max_hz_1h": stats.max_hz_1h,
-            "max_hz_24h": stats.max_hz_24h,
-            "time_above_80hz_minutes": stats.time_above_80hz.total_seconds() / 60,
-            "time_above_100hz_minutes": stats.time_above_100hz.total_seconds() / 60,
-            "risk_level": risk_level,
-            "risk_reason": risk_reason,
-            "samples_count": stats.samples_count,
-        }
 
 
 class CompressorSaturation:

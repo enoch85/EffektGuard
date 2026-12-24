@@ -31,7 +31,6 @@ CONF_ENABLE_PRICE_OPTIMIZATION: Final = "enable_price_optimization"
 CONF_ENABLE_PEAK_PROTECTION: Final = "enable_peak_protection"
 CONF_ENABLE_WEATHER_PREDICTION: Final = "enable_weather_prediction"
 CONF_ENABLE_HOT_WATER_OPTIMIZATION: Final = "enable_hot_water_optimization"
-CONF_ENABLE_WEATHER_COMPENSATION: Final = "enable_weather_compensation"  # Universal formulas
 CONF_ENABLE_OPTIMIZATION: Final = "enable_optimization"  # Master enable switch
 CONF_TOLERANCE: Final = "tolerance"
 CONF_OPTIMIZATION_MODE: Final = "optimization_mode"
@@ -89,9 +88,6 @@ TEMP_STEP: Final = 0.5  # °C - temperature adjustment step
 # Nighttime: 50% effect tariff weight, lower prices typical
 DAYTIME_START_HOUR: Final = 6  # 06:00 - daytime starts
 DAYTIME_END_HOUR: Final = 22  # 22:00 - daytime ends (nighttime 22:00-06:00)
-# Quarter equivalents (each hour = 4 quarters, so 6*4=24 and 22*4=88)
-DAYTIME_START_QUARTER: Final = 24  # Quarter 24 = 06:00
-DAYTIME_END_QUARTER: Final = 87  # Quarter 87 = 21:45 (last daytime quarter)
 
 # Swedish effect tariffs weight night quarters at half. This was a bare 0.5 in two places in
 # effect_layer, and the fact that it is a WEIGHTING rather than a power was easy to lose sight of:
@@ -245,7 +241,7 @@ LAYER_WEIGHT_SAFETY: Final = 1.0  # Absolute priority (temp limits)
 LAYER_WEIGHT_EMERGENCY: Final = 0.8  # High priority (DM beyond expected)
 LAYER_WEIGHT_PRICE: Final = 0.8  # Strong influence - balanced with other layers (Nov 27, 2025)
 LAYER_WEIGHT_PROACTIVE_MIN: Final = 0.3  # Minimum proactive weight
-LAYER_WEIGHT_PREDICTION: Final = 0.65  # Prediction layer weight (Phase 6)
+LAYER_WEIGHT_PREDICTION: Final = 0.65  # Prediction layer weight
 LAYER_WEIGHT_COMFORT_MIN: Final = 0.2  # Minimum comfort weight
 LAYER_WEIGHT_COMFORT_MAX: Final = (
     0.5  # Weight of the comfort layer's too-cold boost (comfort_layer.py)
@@ -595,10 +591,6 @@ ANTI_WINDUP_CAUSATION_WINDOW_MINUTES: Final = 90
 #     warning:    -276 × 1.0 = -276
 #     critical:   -1500 (unchanged)
 #     → Standard thresholds, fast response allows more latitude
-#
-# Reference:
-#   - COMPLETED/CLIMATE_AWARE_VALIDATION_OCT19.md
-#   - IMPLEMENTATION_PLAN/THERMAL_MASS_AND_CONTEXT_FIXES_OCT23.md
 # ============================================================================
 
 DM_THERMAL_MASS_BUFFER_CONCRETE: Final = 1.3  # 30% tighter threshold (6-12h lag)
@@ -793,9 +785,8 @@ RAPID_COOLING_BOOST_MAX: Final = 3.0  # Maximum boost for rapid cooling (°C off
 RAPID_COOLING_WEIGHT: Final = 0.8  # High priority weight (not safety-level)
 RAPID_COOLING_OUTDOOR_THRESHOLD: Final = 0.0  # Cold weather threshold for boost (°C)
 
-# Consolidated thermal change thresholds (Oct 19, 2025 - Deduplication)
+# Consolidated thermal change thresholds (Oct 19, 2025 - Deduplication). ASSUMED values.
 # These constants consolidate multiple similar thresholds with the same semantic meaning
-# Source: DUPLICATE_CONSTANTS_ANALYSIS.md - 78% duplicate reduction
 THERMAL_CHANGE_MODERATE: Final = 0.3  # °C or °C/h - moderate temperature change threshold
 THERMAL_CHANGE_MODERATE_COOLING: Final = -0.2  # °C/h - moderate cooling rate threshold
 # The compressor wear guard's cooling share. The slowest cooling the predictor's two-hour slope can
@@ -1258,12 +1249,8 @@ THERMAL_FORECAST_MIN_VALIDATION_ORIGINS: Final = 24
 THERMAL_FORECAST_SENSOR_QUANTUM: Final = 0.1  # °C: NIBE BT50 register resolution
 THERMAL_FORECAST_RANK_TOLERANCE: Final = 1e-8  # normalized least-squares singular-value cutoff
 
-# Swedish climate regions - SMHI historical data (1961-1990)
-# Source: Swedish_Climate_Adaptations.md
-
 # Climate zones - Import from dedicated module
 # Source: optimization/climate_zones.py
-# See IMPLEMENTATION_PLAN/FUTURE/CLIMATE_ZONE_DM_INTEGRATION.md
 #
 # DESIGN PHILOSOPHY:
 # - Heating-focused zones (extreme_cold → standard)
@@ -1296,22 +1283,18 @@ SERVICE_CALCULATE_OPTIMAL_SCHEDULE: Final = "calculate_optimal_schedule"
 # Service parameters
 ATTR_OFFSET: Final = "offset"
 ATTR_DURATION: Final = "duration"
-ATTR_TARGET_TEMP: Final = "target_temp"
 
 # Attributes
 
 # DHW (Domestic Hot Water) Optimization Constants
-# Based on DHW_RESEARCH_FINDINGS.md and DHW_IMPLEMENTATION_CORRECTIONS.md
 #
-# Temperature hierarchy:
+# Temperature hierarchy, ASSUMED where a constant below names no source:
 # - 20°C (DHW_SAFETY_CRITICAL): below this, price is no longer a reason to wait
 # - 30°C (DHW_SAFETY_MIN): Price optimization minimum (allows tank to cool for better price-based heating)
-# - 40°C (DHW_MIN_TEMP): User-configurable minimum (validation)
 # - 45°C (MIN_DHW_TARGET_TEMP): Minimum user target / NIBE start threshold
 # - 50°C (NIBE_DHW_NORMAL_TARGET): Normal comfort target
 # - 60°C (DHW_MAX_TEMP): Maximum comfort temperature
 #
-DHW_MIN_TEMP: Final = 40.0  # °C - Minimum safe DHW temperature (user validation)
 DHW_MAX_TEMP: Final = 60.0  # °C - Maximum normal DHW temperature (comfort)
 DHW_MAX_TEMP_VALIDATION: Final = 65.0  # °C - Absolute maximum for validation (near Legionella temp)
 DHW_PREHEAT_TARGET_OFFSET: Final = 5.0  # °C - Extra heating above target for optimal windows
@@ -1396,7 +1379,7 @@ DHW_HEATING_RATE_MAX: Final = 25.0
 
 DHW_AMOUNT_HEATING_BUFFER: Final = 0.5  # Hours buffer for scheduling (arrive early, not late)
 
-# DHW optimal window price optimization (Phase 1 fix - Jan 2026)
+# DHW optimal window price optimization
 # When DHW temp < MIN_DHW_TARGET_TEMP within scheduled window, check if waiting
 # for cheaper optimal window is worth it before heating immediately
 DHW_OPTIMAL_WINDOW_MIN_SAVINGS: Final = 0.15  # 15% minimum price savings to wait for optimal window
@@ -1602,9 +1585,6 @@ BILLABLE_POWER_SOURCES: Final = frozenset({POWER_SOURCE_EXTERNAL_METER})
 PEAK_CONTROL_POWER_SOURCES: Final = frozenset(
     {POWER_SOURCE_EXTERNAL_METER, POWER_SOURCE_NIBE_CURRENTS}
 )
-
-# NIBE Adapter Constants
-NIBE_DEFAULT_SUPPLY_TEMP: Final = 35.0  # °C - Default supply/flow temp when sensor unavailable
 
 # AN IMPLAUSIBLE READING IS NOT A READING.
 #
@@ -2129,15 +2109,6 @@ COMPRESSOR_TEMP_FACTOR_COOL: Final = 1.1
 COMPRESSOR_TEMP_FACTOR_MILD: Final = 1.0
 
 
-class OptimizationMode(StrEnum):
-    """Optimization mode options."""
-
-    BASIC = "basic"
-    PRICE = "price"
-    ADVANCED = "advanced"
-    EXPERT = "expert"
-
-
 class QuarterClassification(StrEnum):
     """Price period classification based on spot prices.
 
@@ -2163,24 +2134,6 @@ class QuarterClassification(StrEnum):
 BENEFICIAL_CLASSIFICATIONS: Final = frozenset(
     [QuarterClassification.VERY_CHEAP, QuarterClassification.CHEAP]
 )
-
-
-class SystemType(StrEnum):
-    """Heat pump system configuration type."""
-
-    OPEN_LOOP = "open_loop"  # Direct UFH, requires Auto pump mode
-    BUFFERED = "buffered"  # Buffer tank, Intermittent mode OK
-    MIXED = "mixed"  # Both direct and buffered zones
-    UNKNOWN = "unknown"
-
-
-class PumpMode(StrEnum):
-    """NIBE pump operation modes."""
-
-    AUTO = "auto"  # Required for open-loop UFH
-    INTERMITTENT = "intermittent"  # OK for buffered only
-    CONTINUOUS = "continuous"
-    UNKNOWN = "unknown"
 
 
 # SOURCED: NIBE F2040-8 compressor peak output, kW. Nominal EN14511 COP loads are separate.

@@ -195,7 +195,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             self.heat_pump_model.model_type,
         )
 
-        # Learning modules (Phase 6)
+        # Learning modules
         self.adaptive_learning = AdaptiveThermalModel()
         self.thermal_predictor = ThermalStatePredictor()
         # Pass climate zone info for seasonal-aware defaults
@@ -248,8 +248,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             )
 
         # Pass climate detector, emergency layer, and price analyzer from decision engine
-        # Phase 10: EmergencyLayer provides consistent thermal debt blocking logic
-        # Phase 11: PriceAnalyzer provides shared price forecast and window search
+        # EmergencyLayer provides consistent thermal debt blocking logic
+        # PriceAnalyzer provides shared price forecast and window search
         self.dhw_optimizer = IntelligentDHWScheduler(
             demand_periods=demand_periods,
             climate_detector=decision_engine.climate_detector,

@@ -64,7 +64,6 @@ F2040_SOURCE = (
 # The nominal COP test loads above are not maximum compressor capacities.
 # The separate peak-output grid is sourced in const.py. Operating limits are unchanged.
 MIN_AIR_TEMP_C = -20.0
-MAX_AIR_TEMP_C = 43.0
 
 
 @HeatPumpModelRegistry.register("nibe_f2040")
