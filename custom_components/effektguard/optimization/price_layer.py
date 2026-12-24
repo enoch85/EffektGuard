@@ -135,7 +135,7 @@ class PriceForecast:
     is_ending_soon: bool  # True if favorable period ending soon (< 3 quarters remain)
 
     # Cluster detection
-    in_peak_cluster: bool  # True when EXPENSIVE sandwiched between PEAKs
+    in_peak_cluster: bool  # True for a short EXPENSIVE or NORMAL run between PEAKs
 
 
 @dataclass
@@ -808,7 +808,7 @@ class PriceAnalyzer:
         current_price = current_period.price
 
         # Forward-looking price analysis - horizon scales with thermal mass
-        # Base 4h × thermal_mass (0.5-2.0) → 2.0-8.0 hour adaptive horizon
+        # Base 5h × thermal_mass (0.5-2.0) → 2.5-10 hour adaptive horizon
         forecast_hours = self.calculate_lookahead_hours("space", thermal_mass=thermal_mass)
 
         # Use shared forecast method for cluster detection and price analysis
@@ -999,7 +999,7 @@ class PriceAnalyzer:
         class_offset = base_offset
         moved = []  # what moved the class's own offset: (what, from, to)
 
-        # PEAK cluster: EXPENSIVE quarters between PEAKs use PEAK offset
+        # PEAK cluster: a short EXPENSIVE or NORMAL run between PEAKs uses the PEAK offset
         if in_peak_cluster:
             moved.append(("between peaks", base_offset, PRICE_OFFSET_PEAK))
             base_offset = PRICE_OFFSET_PEAK

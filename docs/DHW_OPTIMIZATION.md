@@ -127,8 +127,8 @@ and immersion heater), and EffektGuard cannot block it. What EffektGuard does:
 - Records a high-temperature cycle the moment BT7 reaches 55 °C (`DHW_LEGIONELLA_DETECT`), live
   and from 14 days of recorder history at start-up; shown as `last_legionella_boost` on
   `sensor.effektguard_dhw_status`.
-- Warns once in the log if no such cycle is seen for 21 days (`DHW_LEGIONELLA_OVERDUE_DAYS`): check
-  that the periodic increase is still enabled on the pump.
+- Warns once in the log when the last cycle it saw is 21 days old (`DHW_LEGIONELLA_OVERDUE_DAYS`):
+  check that the periodic increase is still enabled on the pump.
 - Rule 2.3 is the fallback until it is: one temporary-lux run in a stable cheap period, then again
   after another 21 days. Lux heats to the pump's luxury stop temperature, not 55 °C - on an F750
   54.3-55.3 °C on BT7 with the immersion heater - so a run counts once it has run its course (the

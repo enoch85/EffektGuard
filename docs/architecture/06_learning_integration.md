@@ -1,8 +1,8 @@
 # Learning
 
-Three learners record data on every control cycle. Little of what they learn steers the pump, and
-what does is listed here. The learned pre-heat raises only on a room forecast that has proven
-itself on later hours.
+Three learners record data: every control cycle, every hour and once a day. Little of what they
+learn steers the pump, and what does is listed here. The learned pre-heat raises only on a room
+forecast that has proven itself on later hours.
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,7 @@ flowchart LR
 |---|---|---|---|
 | `AdaptiveThermalModel` (`adaptive_learning.py`) | room, outdoor and the offset the pump held, once an hour (`LEARNING_OBSERVATION_INTERVAL_MINUTES`), only with a measured room; rolling 672 = 28 days | the room forecast (`thermal_forecast.py`) | the `Learned Pre-heat` layer, once the forecast has proven itself |
 | `ThermalStatePredictor` (`prediction_layer.py`) | indoor, outdoor, offset, flow, DM every cycle, and whether the room was measured; 24 h window | indoor trend from measured rooms only, outdoor trend | trend damping, the `Peak` layer's prediction, `Weather Pre-heat`, airflow |
-| `WeatherPatternLearner` (`weather_learning.py`) | one pattern per day from the first 24 forecast hours, keyed by month and week | typical weather for the date (the zone's seasonal defaults until data exists); `detect_unusual_weather` | an unusually cold forecast adds 0.5-1.5 °C to the `Math WC` safety margin and 0.15 to its weight ([10](10_adaptive_climate_zones.md)) |
+| `WeatherPatternLearner` (`weather_learning.py`) | one pattern per day from the first 24 forecast hours, keyed by month and week | typical weather for the date (the zone's seasonal defaults until data exists); `detect_unusual_weather` | an unusually cold forecast adds 1.0 or 1.5 °C to the `Math WC` safety margin and 0.15 to its weight ([10](10_adaptive_climate_zones.md)) |
 
 The predictor counts its history in control cycles, not samples. A snapshot is dated when the
 pump was read and belongs to the five-minute cycle that read it (cycles start at :00:10, :05:10,
@@ -67,14 +67,14 @@ hours. It raises when all of this holds:
 - the forecast's score is `LEARNING_CONFIDENCE_THRESHOLD` (0.7) or more;
 - the room, the mean forecast temperature and offset 0 are each inside what the fit saw;
 - the room comes out under the target by more than the forecast's largest miss on the later half
-  plus the climate's comfort threshold (0.5, 0.7 or 1.0 °C);
+  plus a comfort threshold for the outdoor temperature (0.5, 0.7 or 1.0 °C);
 - the compressor is not flat out (`CompressorSaturation`'s verdict, or the pump at the maximum
   frequency it publishes): a raise adds no heat there;
 - no thermal-debt recovery tier and no anti-windup is active, and Weather Prediction is on.
 
 The raise is the remaining shortfall divided by the fitted response to a held degree, at most the
-climate's cap (3.0, 2.5 or 2.0 °C) and at most the highest mean offset the fit saw held. It votes
-at weight 0.65, and its vote never lowers the layers' result: when the other layers already
+cap for that temperature (3.0, 2.5 or 2.0 °C) and at most the highest mean offset the fit saw held.
+It votes at weight 0.65, and its vote never lowers the layers' result: when the other layers already
 average to as much, it stands aside instead of pulling the result down.
 
 That is a promise about the vote, not about the register. The steps after the vote treat the
@@ -100,10 +100,12 @@ thermal mass and insulation. Nothing learned changes them.
 
 ## Storage
 
-`Store(hass, 1, "effektguard_learned_data")`: saved at most hourly when something changed, the
-predictor every 5 minutes, and on shutdown. Keys: `version`, `last_updated`, `last_offset`,
-`thermal_model` (the configured calibration and full bounded hourly observation window),
-`thermal_predictor`, `weather_patterns`, `weather_summary`, `dhw_state`.
+`Store(hass, 1, "effektguard_learned_data")`: saved at most hourly when something changed, and on
+shutdown. The predictor and the price-timing comparison also have a save of their own, at most every
+5 minutes. Keys: `version`,
+`last_updated`, `last_offset`, `thermal_model` (the configured calibration and full bounded hourly
+observation window), `thermal_predictor`, `weather_patterns`, `weather_summary`, `dhw_state`,
+`immersion_start`, `price_comparison`.
 
 A restart restores the hourly history and its observation timestamp, the predictor's snapshots
 and the weather patterns. The room forecast is fitted again from the same history; the owner's
