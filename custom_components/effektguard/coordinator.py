@@ -1972,6 +1972,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         """
         # Gather HA-specific data
         target_indoor = self.held_target
+        if nibe_data and not getattr(nibe_data, "indoor_temp_valid", True):
+            # No room to judge: under a target above the placeholder it read as too cold all winter
+            target_indoor = nibe_data.indoor_temp
 
         # Get thermal trend from predictor
         thermal_trend = self.thermal_predictor.get_current_trend() if self.thermal_predictor else {}

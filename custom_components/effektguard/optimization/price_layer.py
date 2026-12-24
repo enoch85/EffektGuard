@@ -1054,9 +1054,13 @@ class PriceAnalyzer:
         # below zero has none to take back. Applied to one, the zero floor RAISED it: in debt
         # (DM < -400) the gate above makes a PEAK quarter's forecast positive, and a warm house's
         # -2 PEAK cut became 0 at weight 1.0, overriding the comfort layer's coast too, in the
-        # dearest quarter of the day.
+        # dearest quarter of the day. Without a room sensor the reading is a placeholder, not a room.
         max_overshoot = mode_config.preheat_overshoot_allowed
-        if forecast_adjustment > 0 and nibe_state.indoor_temp > target_temp:
+        if (
+            forecast_adjustment > 0
+            and getattr(nibe_state, "indoor_temp_valid", True)
+            and nibe_state.indoor_temp > target_temp
+        ):
             overshoot = nibe_state.indoor_temp - target_temp
             if overshoot > max_overshoot and final_offset > 0:
                 trimmed = max(final_offset - (overshoot - max_overshoot), 0)

@@ -40,7 +40,8 @@ A flat day, where P90 minus P10 is under 5 % of the day's price scale
    bought hours early. With DM below -400 a negative adjustment becomes +0.3
    (`PRICE_FORECAST_DM_DEBT_OFFSET`).
 6. **Stored heat**: pre-heating into a room already above target by more than the mode allows
-   (0.3 / 0.5 / 1.0 °C) is trimmed by the excess.
+   (0.3 / 0.5 / 1.0 °C) is trimmed by the excess. Without a room sensor nothing
+   is trimmed.
 7. **No deeper than -2.0** (`PRICE_OFFSET_DEEPEST_CUT`), whatever the class, the slider and the
    mode. A deeper cut stops the compressor instead of slowing it: the slab drains, and the heat
    comes back from the immersion heater or not at all.
