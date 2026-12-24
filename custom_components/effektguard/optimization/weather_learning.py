@@ -5,8 +5,6 @@ Learns historical weather patterns to improve long-term predictions:
 - Seasonal typical weather (percentiles)
 - Unusual weather detection
 - Swedish SMHI climate integration
-
-Based on POST_PHASE_5_ROADMAP.md Phase 6.3 and Swedish_Climate_Adaptations.md.
 """
 
 import logging
@@ -19,19 +17,6 @@ import numpy as np
 from .learning_types import UnusualWeatherAlert, WeatherExpectation, WeatherPattern
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class SeasonalStatisticsDict(TypedDict, total=False):
-    """Statistics for a specific month."""
-
-    month: int
-    patterns: int
-    avg_temp: float | None
-    min_temp: float | None
-    max_temp: float | None
-    years: int
-    avg_range: float
-    volatility: float
 
 
 class PatternDatabaseSummaryDict(TypedDict, total=False):
@@ -345,45 +330,6 @@ class WeatherPatternLearner:
             deviation_from_typical=avg_deviation,
             recommendation=recommendation,
         )
-
-    def get_seasonal_statistics(self, month: int) -> SeasonalStatisticsDict:
-        """Get statistical summary for a specific month.
-
-        Args:
-            month: Month number (1-12)
-
-        Returns:
-            Dictionary with monthly statistics
-        """
-        # Collect all patterns for this month
-        month_patterns = []
-        for week in range(1, 6):  # Up to 5 weeks per month
-            period_key = f"{month}-{week}"
-            month_patterns.extend(self.pattern_db.get(period_key, []))
-
-        if not month_patterns:
-            return {
-                "month": month,
-                "patterns": 0,
-                "avg_temp": None,
-                "min_temp": None,
-                "max_temp": None,
-            }
-
-        avg_temps = [p.avg_temp for p in month_patterns]
-        min_temps = [p.min_temp for p in month_patterns]
-        max_temps = [p.max_temp for p in month_patterns]
-
-        return {
-            "month": month,
-            "patterns": len(month_patterns),
-            "years": len(set(p.year for p in month_patterns)),
-            "avg_temp": float(np.mean(avg_temps)),
-            "min_temp": float(np.min(min_temps)),
-            "max_temp": float(np.max(max_temps)),
-            "avg_range": float(np.mean([p.temp_range for p in month_patterns])),
-            "volatility": float(np.mean([p.volatility for p in month_patterns])),
-        }
 
     def get_pattern_database_summary(self) -> PatternDatabaseSummaryDict:
         """Get summary of pattern database.

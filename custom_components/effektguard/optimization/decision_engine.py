@@ -216,7 +216,7 @@ class DecisionEngine:
     1. Safety layer (always enforced)
     2. Emergency layer (degree minutes critical)
     3. Effect tariff protection
-    4. Prediction layer (Phase 6 - learned pre-heating)
+    4. Prediction layer (learned pre-heating)
     5. Weather compensation layer (NEW - mathematical flow temp optimization)
     6. Weather prediction
     7. Spot price optimization
@@ -229,8 +229,8 @@ class DecisionEngine:
         effect_manager,
         thermal_model,
         config: "EffektGuardConfigDict",
-        thermal_predictor=None,  # Phase 6 - Optional predictor
-        weather_learner=None,  # Phase 6 - Optional weather pattern learner
+        thermal_predictor=None,  # Optional predictor
+        weather_learner=None,  # Optional weather pattern learner
         heat_pump_model=None,  # Heat pump model profile
     ):
         """Initialize decision engine with dependencies.
@@ -240,16 +240,16 @@ class DecisionEngine:
             effect_manager: EffectManager for peak tracking
             thermal_model: ThermalModel for predictions
             config: Configuration options
-            thermal_predictor: Optional ThermalStatePredictor for learned pre-heating (Phase 6)
-            weather_learner: Optional WeatherPatternLearner for unusual weather detection (Phase 6)
+            thermal_predictor: Optional ThermalStatePredictor for learned pre-heating
+            weather_learner: Optional WeatherPatternLearner for unusual weather detection
             heat_pump_model: Optional heat pump model profile for validation and limits
         """
         self.price = price_analyzer
         self.effect = effect_manager
         self.thermal = thermal_model
         self.config = config
-        self.predictor = thermal_predictor  # Phase 6
-        self.weather_learner = weather_learner  # Phase 6
+        self.predictor = thermal_predictor
+        self.weather_learner = weather_learner
         self.heat_pump_model = heat_pump_model  # Model profile
 
         # Configuration with defaults
@@ -366,7 +366,7 @@ class DecisionEngine:
         self._reports = True
         self._cycle = 0
 
-        # Manual override state (Phase 5 service support)
+        # Manual override state
         self._manual_override_offset: float | None = None
         self._manual_override_until: Optional[datetime] = None
         self._manual_override_one_shot = False
@@ -645,7 +645,7 @@ class DecisionEngine:
         """Calculate optimal heating offset using multi-layer approach.
 
         Decision layers (ordered by priority):
-        1. Manual override (if active, Phase 5 services)
+        1. Manual override (if active)
         2. Safety layer: Prevent extreme temperatures
         3. Emergency layer: Respond to critical degree minutes
         4. Effect tariff layer: Peak protection
@@ -687,7 +687,7 @@ class DecisionEngine:
         # Where this pump starts its immersion heater: read every cycle, a manual override included.
         self.immersion_start.update(nibe_state)
 
-        # Check for manual override first (Phase 5 service support).
+        # Check for manual override first.
         #
         # A user command is authoritative, but it is NOT permitted to hold the system
         # below the absolute safety floor. force_offset(-10) held for hours while the
@@ -1027,8 +1027,8 @@ class DecisionEngine:
     def _safety_layer(self, nibe_state) -> LayerDecision:
         """Safety layer: Enforce absolute minimum temperature only.
 
-        Phase 2: Upper temperature limit removed - now handled dynamically by comfort layer
-        based on user's target temperature + tolerance setting.
+        The upper limit is handled dynamically by the comfort layer, based on the user's
+        target temperature + tolerance setting.
 
         This ensures temperature control adapts to user preferences rather
         than using a fixed maximum that may be inappropriate.

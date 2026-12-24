@@ -3,8 +3,6 @@
 Intelligent DHW scheduling that coordinates with space heating to maximize
 efficiency while preventing thermal debt accumulation.
 
-Based on POST_PHASE_5_ROADMAP.md Phase 8 research and Forum_Summary.md findings.
-
 Priority order:
 1. Space heating comfort (indoor temp > target - 0.5°C)
 2. DHW safety minimum (≥30°C for price optimization, ≥20°C critical)
@@ -62,7 +60,6 @@ from ..const import (
     DM_RECOVERY_SAFETY_BUFFER,
     DM_THRESHOLD_START,
     MIN_DHW_TARGET_TEMP,
-    MINUTES_PER_QUARTER,
     QuarterClassification,
     SPACE_HEATING_DEMAND_DROP_HOURS,
     SPACE_HEATING_DEMAND_HIGH_THRESHOLD,
@@ -96,14 +93,6 @@ class DemandPeriodInfoDict(TypedDict):
     within_scheduled_window: (
         bool  # True if within DHW_SCHEDULED_WINDOW_HOURS of target (active scheduling)
     )
-
-
-class DHWScheduleWindowDict(TypedDict):
-    """Recommended DHW heating window."""
-
-    start_time: datetime
-    end_time: datetime
-    reason: str
 
 
 @dataclass
@@ -245,7 +234,7 @@ class IntelligentDHWScheduler:
     Uses ClimateZoneDetector to determine appropriate DM thresholds for current conditions.
     Fallback constants from const.py used only if climate detector unavailable.
 
-    SHARED LAYER REUSE (Phase 10):
+    SHARED LAYER REUSE:
     When emergency_layer is provided, uses EmergencyLayer.should_block_dhw() for
     consistent thermal debt blocking logic with space heating optimization.
     """
@@ -772,7 +761,7 @@ class IntelligentDHWScheduler:
         indoor_deficit = target_indoor_temp - indoor_temp
 
         # Determine DM blocking using shared EmergencyLayer or fallback to local logic
-        # Phase 10: EmergencyLayer provides consistent thermal mass-adjusted thresholds
+        # EmergencyLayer provides consistent thermal mass-adjusted thresholds
         should_block_for_thermal_debt = False
         dm_block_threshold: float
         dm_abort_threshold: float
@@ -2615,32 +2604,3 @@ class IntelligentDHWScheduler:
                 }
 
         return closest_period
-
-    def get_recommended_dhw_schedule(
-        self,
-        price_data,  # Spot price data with 96 quarters
-        weather_data,  # Weather forecast
-        current_dhw_temp: float,
-        thermal_debt_dm: float,
-    ) -> list[DHWScheduleWindowDict]:
-        """Calculate recommended DHW heating schedule for next 24 hours.
-
-        Finds optimal windows based on:
-        - Price (prioritize CHEAP periods)
-        - Thermal debt safety
-        - High demand periods
-        - Weather (avoid heating before cold spells)
-
-        Args:
-            price_data: Spot price data
-            weather_data: Weather forecast
-            current_dhw_temp: Current DHW temperature
-            thermal_debt_dm: Current thermal debt
-
-        Returns:
-            List of recommended heating windows with start/end times
-        """
-        # TODO: Implement smart scheduling
-        # This will analyze next 24 hours and return optimal windows
-        # For now, return empty list (manual control only)
-        return []

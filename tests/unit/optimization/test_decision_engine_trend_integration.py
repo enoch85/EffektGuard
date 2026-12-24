@@ -1,6 +1,5 @@
 """Tests for DecisionEngine indoor temperature trend integration.
 
-Tests Phase 1 trend integration requirements from INDOOR_TEMP_TREND_IMPLEMENTATION.md:
 - Rapid cooling detection for predictive intervention
 - DHW blocking during rapid indoor cooling
 - Overshoot prevention damping during rapid warming

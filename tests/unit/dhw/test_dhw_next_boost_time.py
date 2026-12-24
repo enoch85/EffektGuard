@@ -2,8 +2,6 @@
 
 Verifies that all blocking decisions provide recommended_start_time
 to prevent "Unknown" sensor state.
-
-Phase 1 implementation tests for DHW_NEXT_BOOST_IMPLEMENTATION_PLAN.md
 """
 
 import pytest

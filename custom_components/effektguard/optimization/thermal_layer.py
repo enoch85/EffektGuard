@@ -2,8 +2,8 @@
 
 Models heat storage and loss characteristics for predictive control.
 Enables pre-heating and thermal energy banking strategies.
-Includes emergency thermal debt response layer (Phase 6 refactor).
-Includes proactive debt prevention layer (Phase 7 refactor).
+Includes emergency thermal debt response layer.
+Includes proactive debt prevention layer.
 """
 
 import logging
@@ -44,7 +44,6 @@ from ..const import (
     DM_RATE_WINDOW_MINUTES,
     DM_THERMAL_MASS_BUFFER_TIMBER,
     DM_THRESHOLD_IMMERSION_LIMIT,
-    LAYER_WEIGHT_EMERGENCY,
     LAYER_WEIGHT_PROACTIVE_MIN,
     MIN_OFFSET,
     MULTIPLIER_BOOST_30_PERCENT,

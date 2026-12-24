@@ -548,7 +548,7 @@ class EffectManager:
     def reset_monthly_peaks(self) -> None:
         """Reset all monthly peak tracking.
 
-        Used by reset_peak_tracking service (Phase 5).
+        Used by reset_peak_tracking service.
         Call this at the start of a new billing period.
         """
         _LOGGER.info("Resetting monthly peak tracking")
@@ -695,9 +695,6 @@ class EffectManager:
 
         Returns:
             EffectLayerDecision with predictive peak protection
-
-        References:
-            MASTER_IMPLEMENTATION_PLAN.md: Phase 4 - Predictive Peak Avoidance
         """
         # Check if peak protection is enabled
         if not enable_peak_protection:

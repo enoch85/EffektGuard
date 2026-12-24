@@ -13,11 +13,6 @@ Separation of Concerns:
 - This module: Climate zone detection and DM thresholds
 - weather_compensation.py: Flow temperature calculations
 - decision_engine.py: Uses climate data for emergency layer
-
-References:
-    - IMPLEMENTATION_PLAN/FUTURE/CLIMATE_ZONE_DM_INTEGRATION.md
-    - Swedish_NIBE_Forum_Findings.md - DM -1500 absolute maximum validation
-    - Forum_Summary.md - Real-world thermal debt case studies
 """
 
 import logging

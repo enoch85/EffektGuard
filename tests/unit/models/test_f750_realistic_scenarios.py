@@ -393,7 +393,7 @@ class TestF750RealisticScenarios:
 if __name__ == "__main__":
     """Run tests with detailed output."""
 
-    # Can run with: python -m pytest tests/test_f750_realistic_scenarios.py -v -s
+    # Can run with: python -m pytest tests/unit/models/test_f750_realistic_scenarios.py -v -s
 
     print("\n" + "=" * 80)
     print("NIBE F750 COMPREHENSIVE TEST SUITE")

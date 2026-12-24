@@ -312,8 +312,8 @@ async def _create_coordinator(
         effect_manager=effect_manager,
         thermal_model=thermal_model,
         config=engine_config,
-        thermal_predictor=None,  # Will be set after coordinator is created (Phase 6)
-        weather_learner=None,  # Will be set after coordinator is created (Phase 6)
+        thermal_predictor=None,  # Will be set after coordinator is created
+        weather_learner=None,  # Will be set after coordinator is created
     )
 
     # Load persistent state for effect manager
@@ -330,10 +330,10 @@ async def _create_coordinator(
         entry=entry,
     )
 
-    # Initialize learning modules (Phase 6)
+    # Initialize learning modules
     await coordinator.async_initialize_learning()
 
-    # Connect thermal predictor and weather learner to decision engine (Phase 6)
+    # Connect thermal predictor and weather learner to decision engine
     # CRITICAL: Use adaptive learning model for UFH-specific prediction horizons (enoch85 feedback)
     # It carries the owner's building settings, as the rest of the engine was built from them above
     # and as a hot reload writes them (async_update_config). Swapped in bare, the price layer's
@@ -355,7 +355,6 @@ async def _create_coordinator(
 async def _async_register_services(hass: HomeAssistant) -> None:
     """Register integration services.
 
-    Services implemented in Phase 5:
     - force_offset: Manual heating curve override
     - reset_peak_tracking: Reset monthly peak data
     - reset_price_comparison: Start the monthly price-timing comparison again

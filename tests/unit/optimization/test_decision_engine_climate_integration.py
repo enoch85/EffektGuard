@@ -1,6 +1,5 @@
 """Tests for DecisionEngine climate zone integration.
 
-Tests Phase 5 requirements from CLIMATE_ZONE_DM_INTEGRATION.md:
 - Zone detection for all climate zones
 - DM range calculations across temperatures
 - Arctic scenario: DM -1200 at -30°C = normal
