@@ -386,7 +386,7 @@ class EffectManager:
         # Check if this is a new peak
         is_new_peak = False
         if same_day is not None:
-            # The day's counted peak is its highest hour; this hour outbills it.
+            # The day's counted peak is its highest period; this one outbills it.
             self._monthly_peaks.remove(same_day)
             is_new_peak = True
         elif len(self._monthly_peaks) < 3:
@@ -416,11 +416,11 @@ class EffectManager:
             self._monthly_peaks.sort(key=lambda p: p.effective_power, reverse=True)
 
             _LOGGER.info(
-                "New monthly peak #%d: %.2f kW effective (%.2f kW actual) in hour %02d, %s",
-                len(self._monthly_peaks),
+                "New monthly peak #%d: %.2f kW effective (%.2f kW actual) at %s, %s",
+                self._monthly_peaks.index(peak_event) + 1,
                 effective_power,
                 power_kw,
-                period,
+                timestamp.strftime("%H:%M"),
                 "day" if is_daytime else "night",
             )
 
