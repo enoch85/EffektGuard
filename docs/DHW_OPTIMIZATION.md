@@ -54,7 +54,7 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 | 0 | `DHW_SCHEDULED_PRIORITY_*H` | Otherwise in the window with the tank below 45 °C | Heat now |
 | 0.5 | `DHW_SCHEDULED_RETRY_AFTER_SAFETY` | A window was owed, the house is safe again, and the tank is still where the window would heat it (below 45 °C, short of the target and the amount) | Heat now |
 | 1 | `CRITICAL_THERMAL_DEBT` | DM at or below the block threshold (below) | Block |
-| 2 | `SPACE_HEATING_EMERGENCY` | Indoor below 18 °C, or more than 0.5 °C below target with outdoor below 0 °C | Block, and stop a running boost |
+| 2 | `SPACE_HEATING_EMERGENCY` | Indoor below 18 °C, or more than 0.5 °C below target with outdoor below 0 °C (needs a room sensor) | Block, and stop a running boost |
 | 3 | `DHW_SAFETY_MINIMUM` | Tank below 30 °C | Heat to 30 °C now |
 | 3 | `DHW_SAFETY_WINDOW_Q*` / `DHW_SAFETY_WAITING_WINDOW_IN_*` / `DHW_SAFETY_DEFERRED_PEAK_PRICE` | Tank 20-30 °C at expensive or peak price with DM more than 20 above the block | Heat in the cheapest window instead; wait for it; or just defer |
 | 2.6 | `DHW_PEAK_AVOIDED` | Peak price, tank at least 20 °C | Wait for the next non-peak quarter |
