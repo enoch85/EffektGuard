@@ -324,6 +324,7 @@ class TestTheImmersionHeaterIsAlsoFromTheDatasheet:
             "F750": 3.5,  # "6.5 (3.5) kW" - max 6.5, delivery setting 3.5
             "F730": 3.5,
             "F1155": 7.0,  # additional power 1/2/3/4/5/6/7 kW
+            "F1255": 7.0,
             "S1155": 7.0,
             "F2040": 0.0,  # it has none
             "S735": 9.0,  # "9.0 (9.0) kW" stainless and enamel; copper and 1x230 V "6.5 (6.5)"
