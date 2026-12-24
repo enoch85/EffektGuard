@@ -257,6 +257,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             emergency_layer=decision_engine.emergency_layer,
             price_analyzer=decision_engine.price,
         )
+        self.dhw_optimizer.set_up_at = entry.created_at
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 
         # Descriptive cost comparisons (legacy storage/API names retained)
