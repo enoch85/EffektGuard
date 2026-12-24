@@ -462,8 +462,8 @@ def gate_offset(
       (force_offset, boost), or optimization switched OFF, whose neutral offset must not be
       swapped for the last automatic one behind an OFF display.
     - Four safety paths are recorded without consulting the tracker, because holding them for 45
-      minutes is the harm they exist to stop. An EMERGENCY decision (indoor below MIN_TEMP_LIMIT, or
-      DM past the immersion limit): a held cut leaves DM falling with the immersion heater running.
+      minutes is the harm they exist to stop. An EMERGENCY decision (indoor below the safety floor,
+      or DM past the immersion limit): a held cut leaves DM falling with the immersion heater running.
       An ANTI-WINDUP decision: on 31 January 2026 a blocked reduction 10 -> 3 C held the spiral for
       45 minutes while DM fell from -1566 to -1855. The wear guard's WITHDRAWAL of a raise the
       saturated compressor cannot follow (F-124) - only the withdrawal; the cap stops at the pump's

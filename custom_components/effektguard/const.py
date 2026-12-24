@@ -77,8 +77,8 @@ DEFAULT_DHW_MORNING_HOUR: Final = 7  # Default morning DHW availability hour (07
 DEFAULT_DHW_EVENING_HOUR: Final = 18  # Default evening DHW availability hour (18:00)
 
 # Climate entity temperature limits (displayed in UI).
-# The MINIMUM is MIN_TEMP_LIMIT - the safety floor - not a separate number: a setpoint the
-# safety layer answers with an emergency is not a setpoint (audit F-085).
+# The minimum follows the safety floor (EffektGuardClimate.min_temp): a setpoint the safety layer
+# answers with an emergency is not a setpoint (audit F-085).
 MAX_INDOOR_TEMP: Final = 25.0  # °C - maximum settable temperature
 TEMP_STEP: Final = 0.5  # °C - temperature adjustment step
 
@@ -167,18 +167,9 @@ AWAY_SETBACK: Final = 3.0  # °C the AWAY preset holds below the target
 # Limits
 MIN_OFFSET: Final = -10.0
 MAX_OFFSET: Final = 10.0
-MIN_TEMP_LIMIT: Final = 18.0
-
-# The lowest target the system can actually HOLD, as opposed to the lowest it will not treat as an
-# emergency. The safety layer fires below MIN_TEMP_LIMIT, and the comfort band is target ± tolerance
-# - so a target sitting AT the floor puts the lower half of its own comfort band inside the
-# emergency zone, and ordinary control noise trips a full MAX_OFFSET boost that carries
-# is_emergency=True and bypasses the volatility blocker. A target must sit at least one tolerance
-# above the floor (audit F-085).
-#
-# This is the slider's minimum, computed at the DEFAULT tolerance. The engine enforces the real
-# bound - MIN_TEMP_LIMIT + the tolerance actually configured - and says so if it has to.
-MIN_TARGET_TEMP: Final = MIN_TEMP_LIMIT + DEFAULT_TOLERANCE  # 18.5 °C at the default ±0.5
+CONF_MIN_TEMP_LIMIT: Final = "min_temp_limit"
+MIN_TEMP_LIMIT: Final = 18.0  # °C - the safety floor, unless the owner set a lower one
+MIN_TEMP_LIMIT_LOWEST: Final = 15.0  # °C - the lowest floor the options offer. Policy, not sourced.
 
 # Power-reading plausibility. The margin covers startup/defrost transients above the
 # machine's compressor-plus-immersion ceiling before a reading is called implausible.
@@ -728,12 +719,12 @@ WAIT_CHEAPER_LOOKAHEAD_QUARTERS: Final = 16  # 4 h
 # Policy assumption; uses the existing weather horizon and register minimum, with the same
 # downstream trend, wear, immersion and write guards as every other automatic cut.
 WARM_WEATHER_COAST_FLOOR_MARGIN: Final = 0.1
-# The coast also needs the room this far above MIN_TEMP_LIMIT. With a low target the mode's floor
+# The coast also needs the room this far above the safety floor. With a low target the mode's floor
 # lies under that limit, and a room cut to -10 just above it kept falling after the coast ended.
 # MEASURED 2026-12-05, repository simulator, timber house with radiators, Savings at 18.5 C, seven
 # days from 2026-04-01, outdoor 0 to 16 C: lowest room 17.90 C without this margin (18.46 C with
 # no coast at all), 17.95 C at 0.3, 18.09 C at 0.5, 18.21 C at 0.7 with the lowest cost of the
-# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06).
+# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06). Not measured at a lower safety floor.
 WARM_WEATHER_COAST_SAFETY_MARGIN: Final = 0.7
 # The coast also ends this far under the target. Savings keeps a room a whole degree under its
 # target, and a room cut to -10 that far down kept falling after the coast ended when the forecast

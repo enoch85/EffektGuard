@@ -97,11 +97,13 @@
             "description": "Choose optimization mode and temperature tolerance",
             "data": {
               "optimization_mode": "Mode",
-              "tolerance": "Temperature Tolerance"
+              "tolerance": "Temperature Tolerance",
+              "min_temp_limit": "Safety floor"
             },
             "data_description": {
               "optimization_mode": "Comfort: Minimal price optimization, prioritizes stable heating and comfort\nBalanced: Moderate optimization with slight temperature variations\nSavings: Maximum cost optimization with wider temperature swings",
-              "tolerance": "How much the indoor temperature can vary from target\n(±0.2°C deadzone always maintained).\n\nLower = more stable\nHigher = more aggressive cost optimization."
+              "tolerance": "How much the indoor temperature can vary from target\n(±0.2°C deadzone always maintained).\n\nLower = more stable\nHigher = more aggressive cost optimization.",
+              "min_temp_limit": "Below this room temperature, EffektGuard calls for full heat.\n\nThe lowest target you can set is 0.5°C above it."
             }
           },
           "building_characteristics": {
