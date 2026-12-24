@@ -60,7 +60,7 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 | 2.6 | `DHW_PEAK_AVOIDED` | Peak price, tank at least 20 °C | Wait for the next non-peak quarter |
 | 2.3 | `DHW_HYGIENE_BOOST` | No high-temperature cycle or fallback run for 21 days (or never), stable cheap and cheap for the run | Heat (see Hygiene) |
 | 2.5 | `DHW_COMPLETE_EMERGENCY_HEATING` | Tank 30-45 °C, stable cheap and cheap for the run | Heat to target |
-| 4 | `HIGH_SPACE_HEATING_DEMAND` | Heating demand above 6 kW and DM below −60 | Block |
+| 4 | `HIGH_SPACE_HEATING_DEMAND` | Heating demand above 6 kW and DM below −60. Without a power meter it is estimated from the supply line, and not counted while the pump says it heats hot water | Block |
 | 4.7 | `PEAK_AVOIDANCE_PREHEAT_*H` | Cheap for the run; a peak within 24 h with DM predicted below the block 2 h before it and the tank predicted below 30 °C | Heat now |
 | 5 | `DHW_ADEQUATE_WAITING_CHEAP_*` | Tank at least 45 °C and the price is neither `cheap` nor `very_cheap` | Wait for the next cheap window |
 | 5 | `OPTIMAL_WINDOW_Q*` / `WAITING_OPTIMAL_WINDOW_IN_*` | Tank below target + 5 °C; the cheapest window in the look-ahead starts within 15 min, or later while the tank is at least 45 °C | Heat to target + 5 °C (at most 60 °C); or wait |
