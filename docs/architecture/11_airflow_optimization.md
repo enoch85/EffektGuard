@@ -73,3 +73,5 @@ grace period is over:
   switch already shows the wanted state.
 - Switching `switch.effektguard_enable_optimization` off returns the fan to normal; so does turning
   the airflow switch off.
+- With the airflow switch off, other setting changes leave the fan alone once it has been seen at
+  normal.

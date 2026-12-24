@@ -300,6 +300,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self._airflow_enhance_minutes: int = NIBE_VENTILATION_MIN_ENHANCED_DURATION
         # When the fan last returned to normal, so it cannot be re-enhanced on the very next tick.
         self._airflow_normal_since: datetime | None = None
+        # The optimizer is off and the fan has been seen at normal: a boost is the household's own
+        self._fan_left_alone = False
 
         if demand_periods:
             try:
@@ -1907,6 +1909,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         await self._apply_airflow_decision(airflow_decision)
                 else:
                     _LOGGER.debug("Airflow optimization disabled - not applying control")
+                    if await self.nibe.is_enhanced_ventilation_active() is False:
+                        self._fan_left_alone = True
 
             except (AttributeError, ValueError, TypeError) as err:
                 _LOGGER.warning("Airflow evaluation failed: %s", err)
@@ -2112,6 +2116,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if await self._write_enhanced_ventilation(True):
                 self._airflow_enhance_start = now
                 self._airflow_normal_since = None
+                self._fan_left_alone = False
                 # The optimizer's own recommendation, floored so a decision that carries no
                 # duration still cannot produce a five-minute burst.
                 self._airflow_enhance_minutes = max(
@@ -3021,13 +3026,25 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             airflow_enabled = options[CONF_ENABLE_AIRFLOW_OPTIMIZATION]
             _LOGGER.debug("Updated airflow optimization: %s", airflow_enabled)
 
-            # If disabling, turn off enhanced ventilation if active
-            if not airflow_enabled:
+            # If disabling, turn off enhanced ventilation if active. This runs on every setting
+            # change, so not once the fan is left to the household.
+            if airflow_enabled:
+                self._fan_left_alone = False
+            else:
                 self._airflow_enhance_start = None
                 try:
-                    if await self.nibe.is_enhanced_ventilation_active():
+                    if (
+                        not self._fan_left_alone
+                        and await self.nibe.is_enhanced_ventilation_active()
+                    ):
                         await self._write_enhanced_ventilation(False)
                         _LOGGER.info("Disabled enhanced ventilation on airflow optimizer disable")
+                    # As they are now: either can have changed while the pump answered
+                    if (
+                        not self.entry.data.get(CONF_ENABLE_AIRFLOW_OPTIMIZATION, False)
+                        and await self.nibe.is_enhanced_ventilation_active() is False
+                    ):
+                        self._fan_left_alone = True
                 except (AttributeError, ValueError, OSError) as err:
                     _LOGGER.warning("Failed to disable enhanced ventilation: %s", err)
 
