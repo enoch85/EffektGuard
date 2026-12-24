@@ -1396,6 +1396,36 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # month's peaks as they stand after it.
         await self._update_peak_tracking(nibe_data)
 
+        # Check if DHW is active (EITHER is_hot_water sensor OR temp_lux switch)
+        # When NIBE heats DHW, flow temp reads charging temp (45-60°C), not space heating
+        is_hot_water = nibe_data.is_hot_water if hasattr(nibe_data, "is_hot_water") else False
+        temp_lux_active = False
+        if self.temp_lux_entity:
+            lux_state = self.hass.states.get(self.temp_lux_entity)
+            temp_lux_active = bool(hot_water_boost_is_on(self.temp_lux_entity, lux_state))
+
+        # Unified DHW active state: either source means DHW is heating
+        dhw_is_active = is_hot_water or temp_lux_active
+
+        # Track DHW transition: active → inactive triggers weather layer cooldown
+        # When DHW stops, flow temp remains elevated - needs cooldown period
+        # Uses DHW_WEATHER_COOLDOWN_MINUTES (30 min) before weather comp re-enables
+        # Stamped in UTC: the cooldown and the cycle duration are elapsed times
+        if self.dhw_was_active and not dhw_is_active:
+            self.dhw_heating_end = dt_util.utcnow()
+            _LOGGER.info(
+                "DHW heating stopped - triggering weather layer cooldown (%d min)",
+                DHW_WEATHER_COOLDOWN_MINUTES,
+            )
+        elif not self.dhw_was_active and dhw_is_active:
+            self.dhw_heating_start = dt_util.utcnow()
+            _LOGGER.info(
+                "DHW heating started (is_hot_water=%s, temp_lux=%s)",
+                is_hot_water,
+                temp_lux_active,
+            )
+        self.dhw_was_active = dhw_is_active
+
         # Run optimization decision engine
         is_grace_period = False
 
@@ -1403,6 +1433,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         optimization_enabled = self.entry.data.get("enable_optimization", True)
         if not optimization_enabled:
             _LOGGER.info("Optimization disabled by user - maintaining neutral offset")
+            if price_data:
+                self.engine.price.update_prices(price_data)  # the engine, below, does it otherwise
             decision = OptimizationDecision(
                 offset=0.0,
                 reasoning="Optimization disabled by user",
@@ -1434,38 +1466,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     current_power_for_decision = self._billing_period.projected_period_mean(
                         dt_util.now(), self.current_power_kw
                     )
-
-                # Check if DHW is active (EITHER is_hot_water sensor OR temp_lux switch)
-                # When NIBE heats DHW, flow temp reads charging temp (45-60°C), not space heating
-                is_hot_water = (
-                    nibe_data.is_hot_water if hasattr(nibe_data, "is_hot_water") else False
-                )
-                temp_lux_active = False
-                if self.temp_lux_entity:
-                    lux_state = self.hass.states.get(self.temp_lux_entity)
-                    temp_lux_active = bool(hot_water_boost_is_on(self.temp_lux_entity, lux_state))
-
-                # Unified DHW active state: either source means DHW is heating
-                dhw_is_active = is_hot_water or temp_lux_active
-
-                # Track DHW transition: active → inactive triggers weather layer cooldown
-                # When DHW stops, flow temp remains elevated - needs cooldown period
-                # Uses DHW_WEATHER_COOLDOWN_MINUTES (30 min) before weather comp re-enables
-                # Stamped in UTC: the cooldown and the cycle duration are elapsed times
-                if self.dhw_was_active and not dhw_is_active:
-                    self.dhw_heating_end = dt_util.utcnow()
-                    _LOGGER.info(
-                        "DHW heating stopped - triggering weather layer cooldown (%d min)",
-                        DHW_WEATHER_COOLDOWN_MINUTES,
-                    )
-                elif not self.dhw_was_active and dhw_is_active:
-                    self.dhw_heating_start = dt_util.utcnow()
-                    _LOGGER.info(
-                        "DHW heating started (is_hot_water=%s, temp_lux=%s)",
-                        is_hot_water,
-                        temp_lux_active,
-                    )
-                self.dhw_was_active = dhw_is_active
 
                 if apply:
                     # The pump's own hot-water priority, not the temporary-lux switch: lux is a timed

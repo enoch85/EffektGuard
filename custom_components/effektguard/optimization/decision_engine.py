@@ -687,6 +687,10 @@ class DecisionEngine:
         # Where this pump starts its immersion heater: read every cycle, a manual override included.
         self.immersion_start.update(nibe_state)
 
+        # Classify the day's prices, under a manual override too: hot water still runs on them.
+        if price_data:
+            self.price.update_prices(price_data)
+
         # Check for manual override first.
         #
         # A user command is authoritative, but it is NOT permitted to hold the system
@@ -746,10 +750,6 @@ class DecisionEngine:
                 reasoning=f"Manual override {manual_override:+.1f}",
                 is_manual_override=True,
             )
-
-        # Update price analyzer with latest data
-        if price_data:
-            self.price.update_prices(price_data)
 
         # Validate power consumption if model available. A missing reading (power_kw None: no
         # sensor, and the adapter's own estimate failed) has nothing to validate; compared, it
