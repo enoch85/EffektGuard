@@ -1995,6 +1995,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         space_heating_demand = (
             nibe_data.power_kw if nibe_data and nibe_data.power_kw is not None else 0.0
         )
+        if getattr(nibe_data, "power_is_estimated", False) and nibe_data.is_hot_water:
+            # Estimated from the supply line, which the hot-water charge itself has heated to 50-55
+            # °C. Read as space heating demand it stopped the boost, to start another later.
+            space_heating_demand = 0.0
         outdoor_temp = nibe_data.outdoor_temp if nibe_data else 0.0
         indoor_temp = nibe_data.indoor_temp if nibe_data else DEFAULT_INDOOR_TEMP
 
