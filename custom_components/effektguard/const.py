@@ -238,7 +238,6 @@ REASONING_SEPARATOR: Final = " · "
 # Source: User feedback and optimization tuning (Oct 2025)
 # Philosophy: "Charge heat when cheap, without peaking the peak"
 LAYER_WEIGHT_SAFETY: Final = 1.0  # Absolute priority (temp limits)
-LAYER_WEIGHT_EMERGENCY: Final = 0.8  # High priority (DM beyond expected)
 LAYER_WEIGHT_PRICE: Final = 0.8  # Strong influence - balanced with other layers (Nov 27, 2025)
 LAYER_WEIGHT_PROACTIVE_MIN: Final = 0.3  # Minimum proactive weight
 LAYER_WEIGHT_PREDICTION: Final = 0.65  # Prediction layer weight
