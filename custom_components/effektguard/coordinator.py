@@ -2626,22 +2626,18 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
             # Get current timestamp for peak tracking
             now = dt_util.now()
-            billing_period = get_current_billing_period(now)
 
             # Update daily peak (always track for display, even if estimated)
             if current_power > self.peak_today:
                 self.peak_today = current_power
                 self.peak_today_time = now
                 self.peak_today_source = measurement_source
-                # The billing PERIOD this peak fell in - an hour. The sensor weights it through
-                # effective_tariff_power_kw, which now takes an hour, so it must be given one.
-                self.peak_today_period = billing_period
+                self.peak_today_period = get_current_billing_period(now)
 
                 _LOGGER.info(
-                    "New daily peak: %.2f kW at %s (billing period %d, source: %s)",
+                    "New daily peak: %.2f kW at %s (source: %s)",
                     current_power,
                     now.strftime("%H:%M:%S"),
-                    billing_period,
                     measurement_source,
                 )
 
