@@ -81,7 +81,7 @@ def test_cop_stays_finite_at_the_floor_itself():
 
 
 def test_the_plant_does_not_lie_to_the_decision_engine_below_the_floor():
-    """With the compressor physically stopped, the simulated NibeState must say so.
+    """With the compressor physically stopped, the simulated PumpState must say so.
 
     Zeroing capacity alone leaves `compressor_on` True, so the plant would report
     compressor_hz > 0 and is_heating=True for a machine that is off - and the DecisionEngine
@@ -90,7 +90,7 @@ def test_the_plant_does_not_lie_to_the_decision_engine_below_the_floor():
     """
     assert hasattr(sim_harness, "compressor_available"), (
         "sim_harness must expose compressor_available(house, outdoor_c) - the single rule that "
-        "both the plant physics and the reported NibeState derive from."
+        "both the plant physics and the reported PumpState derive from."
     )
     assert sim_harness.compressor_available(F2040, MIN_AIR_TEMP_C) is True
     assert sim_harness.compressor_available(F2040, MIN_AIR_TEMP_C - 0.1) is False

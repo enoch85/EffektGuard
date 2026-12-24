@@ -16,7 +16,7 @@ from datetime import datetime
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import DM_THRESHOLD_IMMERSION_LIMIT
 from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
 from custom_components.effektguard.optimization.thermal_layer import EmergencyLayer, ProactiveLayer
@@ -26,8 +26,8 @@ LATITUDES = [59.33, 67.86, 55.60]
 OUTDOOR = [-20.0, -10.0, 0.0, 5.0]
 
 
-def _state(degree_minutes: float, outdoor: float) -> NibeState:
-    return NibeState(
+def _state(degree_minutes: float, outdoor: float) -> PumpState:
+    return PumpState(
         outdoor_temp=outdoor,
         indoor_temp=20.5,  # below target, so nothing abstains on comfort grounds
         supply_temp=40.0,

@@ -12,7 +12,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DEFAULT_INDOOR_TEMP,
     DHW_READY_THRESHOLD,
@@ -47,7 +47,7 @@ async def test_only_space_heating_holds_hot_water_back(
     hass.states.async_set("switch.temporary_lux_50004", "on")
     coordinator = await _create_coordinator(hass, entry)
     coordinator.nibe.get_current_state = AsyncMock(
-        return_value=NibeState(
+        return_value=PumpState(
             outdoor_temp=0.0,
             indoor_temp=DEFAULT_INDOOR_TEMP,
             supply_temp=55.0,

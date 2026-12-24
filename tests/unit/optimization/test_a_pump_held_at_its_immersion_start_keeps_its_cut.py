@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DOMAIN,
     MODE_CONFIGS,
@@ -65,7 +65,7 @@ def test_the_cut_stands_after_hours_at_the_immersion_start():
     readings = [(QUIET, RAISE)] * 72 + [(AT_START, RAISE)] * 48 + [(QUIET, CUT)]
     for degree_minutes, ask in readings:
         decision = engine.calculate_decision(
-            nibe_state=NibeState(
+            nibe_state=PumpState(
                 outdoor_temp=OUTDOOR,
                 indoor_temp=ROOM,
                 supply_temp=35.0,

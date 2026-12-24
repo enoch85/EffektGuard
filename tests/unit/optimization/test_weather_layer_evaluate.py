@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from unittest.mock import MagicMock
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.adapters.weather_adapter import WeatherData, WeatherForecastHour
 from custom_components.effektguard.optimization.decision_engine import DecisionEngine
 from custom_components.effektguard.optimization.effect_layer import EffectManager
@@ -396,7 +396,7 @@ def test_the_past_day_is_measured_only_while_readings_cover_it(ages, measured):
     flat = [WeatherForecastHour(datetime=NOW + PERIOD * h, temperature=5.0) for h in range(48)]
 
     decision = engine.calculate_decision(
-        nibe_state=NibeState(
+        nibe_state=PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=30.0,

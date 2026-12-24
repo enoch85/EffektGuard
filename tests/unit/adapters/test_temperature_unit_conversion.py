@@ -1,6 +1,6 @@
 """NIBE temperature readings must be normalised to °C (`_read_temperature`).
 
-NibeState documents every temperature as °C and the optimization stack assumes it.
+PumpState documents every temperature as °C and the optimization stack assumes it.
 Discovery accepts °F entities, and HA presents a temperature sensor in the user's
 preferred unit, so on an imperial install BT1 reading 32 (= 0 °C) and BT25 reading 95
 (= 35 °C) would be taken as +32 °C and a 95 °C flow if passed through as bare floats -

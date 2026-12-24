@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DM_CRITICAL_T1_PEAK_AWARE_OFFSET,
     DM_CRITICAL_T2_OFFSET,
@@ -289,7 +289,7 @@ class TestImmersionLimitEnforcedBeforeEarlyReturns:
 
     @staticmethod
     def _state(degree_minutes: float, indoor_temp: float, current_offset: float = 0.0):
-        return NibeState(
+        return PumpState(
             outdoor_temp=-15.0,
             indoor_temp=indoor_temp,
             supply_temp=35.0,

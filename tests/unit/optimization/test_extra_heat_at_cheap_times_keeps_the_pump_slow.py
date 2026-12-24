@@ -16,7 +16,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     CONF_HEAT_PUMP_MODEL,
     CONF_OPTIMIZATION_MODE,
@@ -55,8 +55,8 @@ def _prices(cheap: float = 20.0) -> PriceData:
     )
 
 
-def _state(now: datetime, degree_minutes: float) -> NibeState:
-    return NibeState(
+def _state(now: datetime, degree_minutes: float) -> PumpState:
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=35.0,

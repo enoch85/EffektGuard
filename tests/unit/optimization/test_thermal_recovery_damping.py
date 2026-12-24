@@ -21,7 +21,7 @@ import pytest
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.optimization.decision_engine import DecisionEngine
 from custom_components.effektguard.optimization.price_layer import PriceAnalyzer
 from custom_components.effektguard.optimization.effect_layer import EffectManager
@@ -89,7 +89,7 @@ class TestDampingConditions:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -126,7 +126,7 @@ class TestDampingConditions:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -166,7 +166,7 @@ class TestDampingConditions:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -204,7 +204,7 @@ class TestDampingConditions:
             "confidence": 0.5,
         }
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -239,7 +239,7 @@ class TestDampingConditions:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -280,7 +280,7 @@ class TestDampingConditions:
             MagicMock(temperature=-8.0),  # -3°C drop!
         ]
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -319,7 +319,7 @@ class TestTierSpecificBehavior:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.8,
             supply_temp=33.0,
@@ -355,7 +355,7 @@ class TestTierSpecificBehavior:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.0,
             supply_temp=38.0,
@@ -400,7 +400,7 @@ class TestRealWorldScenario:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        night_state = NibeState(
+        night_state = PumpState(
             outdoor_temp=-10.0,
             indoor_temp=21.0,
             supply_temp=40.0,
@@ -428,7 +428,7 @@ class TestRealWorldScenario:
             "samples": 16,
         }
 
-        morning_state = NibeState(
+        morning_state = PumpState(
             outdoor_temp=-8.0,
             indoor_temp=21.8,
             supply_temp=38.0,
@@ -480,7 +480,7 @@ class TestEdgeCases:
         )
         # No predictor set
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,
@@ -515,7 +515,7 @@ class TestEdgeCases:
         }
         decision_engine.predictor.get_outdoor_trend.return_value = stable_outdoor_trend
 
-        state = NibeState(
+        state = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.5,
             supply_temp=35.0,

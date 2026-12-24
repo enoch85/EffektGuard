@@ -21,7 +21,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
     WeatherForecastHour,
@@ -56,9 +56,9 @@ CONCRETE_SLAB = 1.8
 START = datetime(2026, 1, 15, 10, 0, tzinfo=timezone.utc)
 
 
-def _sensorless_pump() -> NibeState:
+def _sensorless_pump() -> PumpState:
     """Exactly what the adapter builds when there is no BT50: the placeholder, flagged invalid."""
-    return NibeState(
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=DEFAULT_INDOOR_TEMP,
         supply_temp=42.0,
@@ -72,7 +72,7 @@ def _sensorless_pump() -> NibeState:
     )
 
 
-def _pump_with_a_real_sensor(indoor: float) -> NibeState:
+def _pump_with_a_real_sensor(indoor: float) -> PumpState:
     state = _sensorless_pump()
     state.indoor_temp = indoor
     state.indoor_temp_valid = True

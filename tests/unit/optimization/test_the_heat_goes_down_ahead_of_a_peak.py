@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     MODE_CONFIGS,
     OPTIMIZATION_MODE_BALANCED,
@@ -42,7 +42,7 @@ def _vote(freezer, quarters_ahead: int):
     analyzer = PriceAnalyzer()
     prices = _prices()
     analyzer.update_prices(prices)
-    state = NibeState(
+    state = PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=35.0,

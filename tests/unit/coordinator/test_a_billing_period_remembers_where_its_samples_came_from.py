@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     POWER_SOURCE_EXTERNAL_METER,
     POWER_SOURCE_NIBE_CURRENTS,
@@ -77,8 +77,8 @@ def _coordinator() -> EffektGuardCoordinator:
     return coordinator
 
 
-def _pump(with_currents: bool) -> NibeState:
-    return NibeState(
+def _pump(with_currents: bool) -> PumpState:
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=42.0,

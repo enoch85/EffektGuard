@@ -16,7 +16,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     COMFORT_CORRECTION_MULT,
     DEFAULT_TOLERANCE,
@@ -53,8 +53,8 @@ CASES = [
 ]
 
 
-def _house_at(indoor: float) -> NibeState:
-    return NibeState(
+def _house_at(indoor: float) -> PumpState:
+    return PumpState(
         outdoor_temp=0.0,
         indoor_temp=indoor,
         supply_temp=40.0,

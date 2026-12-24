@@ -118,7 +118,7 @@ def test_the_entity_that_drives_the_pump_takes_one_call_at_a_time():
 
 def _hass_and_entry() -> tuple[MagicMock, MagicMock]:
     """A coordinator that has just made a decision, wired the way the integration wires it."""
-    from custom_components.effektguard.adapters.nibe_adapter import NibeState
+    from custom_components.effektguard.adapters.nibe_adapter import PumpState
     from custom_components.effektguard.const import DOMAIN
     from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
     from custom_components.effektguard.models.nibe import NibeF750Profile
@@ -130,7 +130,7 @@ def _hass_and_entry() -> tuple[MagicMock, MagicMock]:
     from custom_components.effektguard.utils.compressor_monitor import CompressorSaturation
     from custom_components.effektguard.utils.immersion_start import ImmersionStart
 
-    nibe = NibeState(
+    nibe = PumpState(
         outdoor_temp=-5.0,
         indoor_temp=20.8,
         supply_temp=38.0,
@@ -193,7 +193,7 @@ async def test_the_dump_can_actually_be_downloaded():
     """Home Assistant serialises the dump to JSON. If it cannot, the download button 500s.
 
     A datetime, an enum or a dataclass - anything json.dumps refuses - breaks the download.
-    NibeState carries a `timestamp` and the degree-minute range comes back from a detector,
+    PumpState carries a `timestamp` and the degree-minute range comes back from a detector,
     so the risk is real.
     """
     import json

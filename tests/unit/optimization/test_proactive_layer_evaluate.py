@@ -26,7 +26,7 @@ from custom_components.effektguard.optimization.thermal_layer import (
 
 
 @dataclass
-class MockNibeState:
+class MockPumpState:
     """Mock NIBE state for testing."""
 
     degree_minutes: float = 0.0
@@ -115,7 +115,7 @@ class TestProactiveLayerZones:
         Z1 range at 0°C: -162 < dm <= -54
         Test with DM -100 (within Z1 range)
         """
-        nibe_state = MockNibeState(degree_minutes=-100.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-100.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -134,7 +134,7 @@ class TestProactiveLayerZones:
         Z1 lower boundary is -162 (exclusive), so -161 should be in Z1.
         -162 itself is the boundary, included in Z2.
         """
-        nibe_state = MockNibeState(degree_minutes=-161.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-161.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -151,7 +151,7 @@ class TestProactiveLayerZones:
         Z2 range at 0°C: -270 < dm <= -162
         Test with DM -200 (within Z2 range)
         """
-        nibe_state = MockNibeState(degree_minutes=-200.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-200.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -166,7 +166,7 @@ class TestProactiveLayerZones:
 
     def test_zone2_boundary(self, layer):
         """Test Z2 at exact upper boundary (-162 should be in Z2)."""
-        nibe_state = MockNibeState(degree_minutes=-162.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-162.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -183,7 +183,7 @@ class TestProactiveLayerZones:
         Z3 range at 0°C: -405 < dm <= -270
         Test with DM -300 (within Z3 range)
         """
-        nibe_state = MockNibeState(degree_minutes=-300.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-300.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -198,7 +198,7 @@ class TestProactiveLayerZones:
 
     def test_zone3_boundary(self, layer):
         """Test Z3 at exact upper boundary (-270 should be in Z3)."""
-        nibe_state = MockNibeState(degree_minutes=-270.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-270.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -215,7 +215,7 @@ class TestProactiveLayerZones:
         Z4 range at 0°C: -540 < dm <= -405
         Test with DM -450 (within Z4 range)
         """
-        nibe_state = MockNibeState(degree_minutes=-450.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-450.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -230,7 +230,7 @@ class TestProactiveLayerZones:
 
     def test_zone4_boundary(self, layer):
         """Test Z4 at exact upper boundary (-405 should be in Z4)."""
-        nibe_state = MockNibeState(degree_minutes=-405.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-405.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -251,7 +251,7 @@ class TestProactiveLayerZones:
         DM -540 satisfies: -540 < -540 = False, so falls to NONE
         The Z5 code EXISTS but never activates due to climate zone config.
         """
-        nibe_state = MockNibeState(degree_minutes=-540.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-540.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -276,7 +276,7 @@ class TestProactiveLayerZones:
         DM must be above -10 to not trigger Z1.
         """
         # Z1 starts at ~-11 (2% of -540), so -5 is healthier
-        nibe_state = MockNibeState(degree_minutes=-5.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-5.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -300,7 +300,7 @@ class TestProactiveLayerZones:
 
         DM -600 is in T1 territory (between -540 and -740)
         """
-        nibe_state = MockNibeState(degree_minutes=-600.0, outdoor_temp=0.0)
+        nibe_state = MockPumpState(degree_minutes=-600.0, outdoor_temp=0.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -330,7 +330,7 @@ class TestProactiveLayerRapidCooling:
         )
 
         # Cold outdoor, below target (deficit), rapid cooling
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-50.0,  # Healthy DM
             outdoor_temp=-5.0,  # Cold (below threshold)
             indoor_temp=20.0,  # Below target
@@ -369,7 +369,7 @@ class TestProactiveLayerRapidCooling:
             ]
         )
 
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-50.0,
             outdoor_temp=-5.0,  # Will drop to -8
             indoor_temp=20.0,
@@ -399,7 +399,7 @@ class TestProactiveLayerRapidCooling:
         )
 
         # Warm outdoor - rapid cooling not concerning
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-50.0,
             outdoor_temp=10.0,  # Above threshold
             indoor_temp=20.0,
@@ -428,7 +428,7 @@ class TestProactiveLayerRapidCooling:
         )
 
         # Above target - no deficit
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-50.0,
             outdoor_temp=-5.0,
             indoor_temp=22.0,  # Above target
@@ -455,7 +455,7 @@ class TestProactiveLayerClimateAdaptation:
         arctic_layer = ProactiveLayer(climate_detector=arctic_detector)
 
         # At -20°C in Arctic, thresholds should be deeper
-        nibe_state = MockNibeState(degree_minutes=-300.0, outdoor_temp=-20.0)
+        nibe_state = MockPumpState(degree_minutes=-300.0, outdoor_temp=-20.0)
 
         result = arctic_layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -475,7 +475,7 @@ class TestProactiveLayerClimateAdaptation:
         med_layer = ProactiveLayer(climate_detector=med_detector)
 
         # At 10°C in Mediterranean, thresholds should be shallower
-        nibe_state = MockNibeState(degree_minutes=-150.0, outdoor_temp=10.0)
+        nibe_state = MockPumpState(degree_minutes=-150.0, outdoor_temp=10.0)
 
         result = med_layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -548,7 +548,7 @@ class TestProactiveLayerRoomFloor:
     )
     def test_the_room_decides_whether_the_zones_raise(self, indoor, valid, zone):
         layer = ProactiveLayer(climate_detector=ClimateZoneDetector(latitude=59.33))
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-100.0,  # Z1 at 0 °C in Stockholm
             outdoor_temp=0.0,
             indoor_temp=indoor,

@@ -18,7 +18,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DM_RATE_WINDOW_MINUTES,
     DOMAIN,
@@ -83,7 +83,7 @@ class _Pump:
 
     def read(self, degree_minutes, immersion_kw=0.0, *, step=CYCLE, **state):
         decision = self.engine.calculate_decision(
-            nibe_state=NibeState(
+            nibe_state=PumpState(
                 outdoor_temp=-5.0,
                 indoor_temp=ROOM,
                 supply_temp=35.0,

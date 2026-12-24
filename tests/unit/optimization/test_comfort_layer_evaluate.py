@@ -20,7 +20,7 @@ from custom_components.effektguard.optimization.comfort_layer import ComfortLaye
 
 
 @dataclass
-class MockNibeState:
+class MockPumpState:
     """Mock NIBE state for testing."""
 
     indoor_temp: float = 21.0
@@ -58,7 +58,7 @@ class TestComfortLayerAtTarget:
     def test_at_target_no_action(self):
         """Test no action when exactly at target."""
         layer = ComfortLayer(target_temp=21.0, tolerance_range=0.5)
-        nibe_state = MockNibeState(indoor_temp=21.0)
+        nibe_state = MockPumpState(indoor_temp=21.0)
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 
@@ -73,7 +73,7 @@ class TestComfortLayerAtTarget:
             tolerance_range=0.5,
             mode_config=MODE_CONFIGS[OPTIMIZATION_MODE_BALANCED],  # 0.2°C dead zone
         )
-        nibe_state = MockNibeState(indoor_temp=21.1)  # 0.1°C above, within 0.2 dead zone
+        nibe_state = MockPumpState(indoor_temp=21.1)  # 0.1°C above, within 0.2 dead zone
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 
@@ -92,7 +92,7 @@ class TestComfortLayerWithinTolerance:
             mode_config=MODE_CONFIGS[OPTIMIZATION_MODE_BALANCED],
         )
         # 0.25°C above: beyond the 0.2 dead zone, short of OVERSHOOT_PROTECTION_START
-        nibe_state = MockNibeState(indoor_temp=21.25)
+        nibe_state = MockPumpState(indoor_temp=21.25)
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 
@@ -108,7 +108,7 @@ class TestComfortLayerWithinTolerance:
             tolerance_range=0.5,
             mode_config=MODE_CONFIGS[OPTIMIZATION_MODE_BALANCED],
         )
-        nibe_state = MockNibeState(indoor_temp=20.7)  # 0.3°C below, beyond 0.2 dead zone
+        nibe_state = MockPumpState(indoor_temp=20.7)  # 0.3°C below, beyond 0.2 dead zone
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 
@@ -125,7 +125,7 @@ class TestComfortLayerTooCold:
         """Test strong heating increase when too cold."""
         layer = ComfortLayer(target_temp=21.0, tolerance_range=0.5)
         # 1.0°C below tolerance = 1.5°C below target
-        nibe_state = MockNibeState(indoor_temp=19.5)
+        nibe_state = MockPumpState(indoor_temp=19.5)
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 
@@ -144,7 +144,7 @@ class TestComfortLayerModeAdjustment:
             tolerance_range=0.5,
             mode_config=MODE_CONFIGS[OPTIMIZATION_MODE_COMFORT],
         )
-        nibe_state = MockNibeState(indoor_temp=21.3)
+        nibe_state = MockPumpState(indoor_temp=21.3)
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 
@@ -161,7 +161,7 @@ class TestComfortLayerModeAdjustment:
         )
         # Outside the 0.3 savings dead zone, inside the band. Below the target: above it, the dead
         # zone ends where the overshoot ramp starts (OVERSHOOT_PROTECTION_START).
-        nibe_state = MockNibeState(indoor_temp=20.6)
+        nibe_state = MockPumpState(indoor_temp=20.6)
 
         result = layer.evaluate_layer(nibe_state=nibe_state)
 

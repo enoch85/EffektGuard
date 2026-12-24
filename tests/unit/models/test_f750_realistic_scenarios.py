@@ -339,7 +339,7 @@ class TestF750RealisticScenarios:
         class MockThermalModel:
             thermal_mass = 1.0
 
-        class MockNibeState:
+        class MockPumpState:
             def __init__(self, dm, outdoor):
                 self.degree_minutes = dm
                 self.outdoor_temp = outdoor
@@ -373,7 +373,7 @@ class TestF750RealisticScenarios:
         ]
 
         for location, outdoor, dm in test_cases:
-            state = MockNibeState(dm, outdoor)
+            state = MockPumpState(dm, outdoor)
             expected_range = engine.climate_detector.get_expected_dm_range(outdoor)
             expected_dm = expected_range["normal_min"]
             decision = engine.emergency_layer.evaluate_layer(

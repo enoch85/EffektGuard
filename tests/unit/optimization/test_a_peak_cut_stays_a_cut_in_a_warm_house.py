@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.models.nibe import NibeF750Profile
 from custom_components.effektguard.optimization.decision_engine import DecisionEngine
 from custom_components.effektguard.optimization.effect_layer import EffectManager
@@ -59,7 +59,7 @@ def _prices(dearest: float) -> PriceData:
 
 
 def _price_vote(indoor: float, degree_minutes: float, dearest: float = 400.0):
-    state = NibeState(
+    state = PumpState(
         outdoor_temp=-10.0,
         indoor_temp=indoor,
         supply_temp=40.0,

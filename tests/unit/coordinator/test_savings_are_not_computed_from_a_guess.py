@@ -1,6 +1,6 @@
 """A savings figure is money, and must not be computed from an estimated power reading.
 
-`NibeState.power_kw` is filled by `get_power_consumption()`, which falls back to a temperature
+`PumpState.power_kw` is filled by `get_power_consumption()`, which falls back to a temperature
 curve fit when no power sensor is configured - a guess in the same field as a measurement, clamped
 to never read below 1.0 kW even with the compressor off. The coordinator fed that into
 `_daily_spot_savings`, which the owner reads as kronor: a savings report every day derived from a
@@ -19,11 +19,11 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter, NibeState
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter, PumpState
 
 
-def _nibe(power_kw: float, estimated: bool) -> NibeState:
-    return NibeState(
+def _nibe(power_kw: float, estimated: bool) -> PumpState:
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=42.0,

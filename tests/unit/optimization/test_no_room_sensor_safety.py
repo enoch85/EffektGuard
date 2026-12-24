@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DEFAULT_INDOOR_TEMP,
     DM_RECOVERY_TIERS,
@@ -34,9 +34,9 @@ STOCKHOLM_LATITUDE = 59.33
 DEEP_DEBT_DM = -1200.0
 
 
-def sensorless_state(degree_minutes: float = DEEP_DEBT_DM) -> NibeState:
+def sensorless_state(degree_minutes: float = DEEP_DEBT_DM) -> PumpState:
     """Exactly what the adapter produces when there is no room sensor."""
-    return NibeState(
+    return PumpState(
         outdoor_temp=-15.0,
         indoor_temp=DEFAULT_INDOOR_TEMP,  # placeholder, not a measurement
         supply_temp=35.0,
@@ -78,7 +78,7 @@ class TestEmergencyLayerStillProtectsSensorlessSystems:
 
     def test_a_real_room_sensor_at_target_still_suppresses_recovery(self):
         """Do not over-correct: with a MEASURED reading at target, Case 2 must still work."""
-        measured_at_target = NibeState(
+        measured_at_target = PumpState(
             outdoor_temp=-15.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -139,7 +139,7 @@ class TestSafetyLayerAbstainsWithoutAMeasurement:
 
     def test_safety_layer_still_fires_on_a_real_cold_reading(self, engine):
         """Do not over-correct: a MEASURED 17 C must still trigger the floor."""
-        cold = NibeState(
+        cold = PumpState(
             outdoor_temp=-15.0,
             indoor_temp=17.0,
             supply_temp=35.0,

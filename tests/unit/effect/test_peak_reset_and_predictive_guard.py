@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     CONF_POWER_SENSOR_ENTITY,
     DAYTIME_START_HOUR,
@@ -46,8 +46,8 @@ OCTOBER_EVENING_KW = 20.0
 NIGHT_KW = 2.0
 
 
-def _pump(now: datetime) -> NibeState:
-    return NibeState(
+def _pump(now: datetime) -> PumpState:
+    return PumpState(
         outdoor_temp=0.0,
         indoor_temp=21.0,
         supply_temp=35.0,
