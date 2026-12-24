@@ -1744,6 +1744,15 @@ NIBE_OFFSET_CIRCUIT_PATTERN: Final = r"heat(?:ing)?_offset_(?:s|climate_system_)
 # entities AFTER EffektGuard's first discovery pass during HA startup.
 NIBE_DISCOVERY_CORE_KEYS: Final[tuple[str, ...]] = ("outdoor_temp", "indoor_temp", "supply_temp")
 
+# Looked for in the same way, because nibe_heatpump creates most of its entities turned off and the
+# owner may turn these on much later. A look for them alone replaces no entity that is found.
+NIBE_DISCOVERY_LATE_KEYS: Final[tuple[str, ...]] = (
+    "degree_minutes",
+    "dhw_top_temp",
+    "immersion_power",
+    "compressor_hz",
+)
+
 # Re-discover fast for this many attempts, then fall back to a slow retry
 # so a source integration appearing hours after HA start is still picked up
 # without rescanning every cycle forever when a sensor genuinely does not
