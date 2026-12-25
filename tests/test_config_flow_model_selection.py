@@ -8,6 +8,9 @@ Tests the complete configuration flow:
 5. Optional sensors (async_step_optional_sensors)
 """
 
+import json
+from pathlib import Path
+
 import pytest
 from unittest.mock import MagicMock, patch
 from homeassistant.core import HomeAssistant
@@ -15,6 +18,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from conftest import make_mock_async_all
+from custom_components import effektguard
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
@@ -32,6 +36,8 @@ from custom_components.effektguard.const import (
     DOMAIN,
 )
 from custom_components.effektguard.models import HeatPumpModelRegistry
+
+TRANSLATIONS = Path(effektguard.__file__).parent / "translations"
 
 
 @pytest.fixture
@@ -604,6 +610,32 @@ class TestModelStepIntegration:
 
         assert coordinator.nibe.manufacturer == coordinator.heat_pump_model.manufacturer
         await coordinator.async_shutdown()
+
+    @pytest.mark.parametrize(
+        ("model_id", "sensors"),
+        [
+            (DEFAULT_HEAT_PUMP_MODEL, ["BT1", "BT2/BT25/BT63", "BT3", "BT7", "BT6"]),
+            ("ivt_airx_409", ["T1", "T0", "TC0", "TW1", "TW1"]),
+        ],
+        ids=["NIBE", "IVT"],
+    )
+    async def test_the_labels_name_the_sensors_as_the_brand_does(self, hass, model_id, sensors):
+        """A name that the form does not fill in turns the whole label into an error."""
+        data = {CONF_HEAT_PUMP_MODEL: model_id, CONF_NIBE_ENTITY: "", CONF_BASE_ROOM_SETPOINT: 20.0}
+        flow = EffektGuardConfigFlow()
+        flow.hass = hass
+        flow._data.update(data)
+        flow._get_reconfigure_entry = lambda: MockConfigEntry(domain=DOMAIN, data=data)
+
+        for form in (await flow.async_step_optional_sensors(), await flow.async_step_reconfigure()):
+            for file in TRANSLATIONS.glob("*.json"):
+                step = json.loads(file.read_text("utf-8"))["config"]["step"][form["step_id"]]
+                named = [
+                    text.format(**form["description_placeholders"]).rpartition("(")[2].rstrip(")")
+                    for text in step["data"].values()
+                    if "{" in text
+                ]
+                assert named == sensors
 
     @pytest.mark.parametrize(
         "data", [{}, {CONF_HEAT_PUMP_MODEL: "nibe_s1255"}], ids=["no model", "an unknown model"]
