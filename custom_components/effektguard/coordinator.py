@@ -195,7 +195,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             self.heat_pump_model.model_type,
         )
 
-        # Learning modules (Phase 6)
+        # Learning modules
         self.adaptive_learning = AdaptiveThermalModel()
         self.thermal_predictor = ThermalStatePredictor()
         # Pass climate zone info for seasonal-aware defaults
@@ -248,8 +248,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             )
 
         # Pass climate detector, emergency layer, and price analyzer from decision engine
-        # Phase 10: EmergencyLayer provides consistent thermal debt blocking logic
-        # Phase 11: PriceAnalyzer provides shared price forecast and window search
+        # EmergencyLayer provides consistent thermal debt blocking logic
+        # PriceAnalyzer provides shared price forecast and window search
         self.dhw_optimizer = IntelligentDHWScheduler(
             demand_periods=demand_periods,
             climate_detector=decision_engine.climate_detector,
@@ -257,6 +257,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             emergency_layer=decision_engine.emergency_layer,
             price_analyzer=decision_engine.price,
         )
+        self.dhw_optimizer.set_up_at = entry.created_at
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 
         # Descriptive cost comparisons (legacy storage/API names retained)
@@ -300,6 +301,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self._airflow_enhance_minutes: int = NIBE_VENTILATION_MIN_ENHANCED_DURATION
         # When the fan last returned to normal, so it cannot be re-enhanced on the very next tick.
         self._airflow_normal_since: datetime | None = None
+        # The optimizer is off and the fan has been seen at normal: a boost is the household's own
+        self._fan_left_alone = False
 
         if demand_periods:
             try:
@@ -1396,6 +1399,36 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # month's peaks as they stand after it.
         await self._update_peak_tracking(nibe_data)
 
+        # Check if DHW is active (EITHER is_hot_water sensor OR temp_lux switch)
+        # When NIBE heats DHW, flow temp reads charging temp (45-60°C), not space heating
+        is_hot_water = nibe_data.is_hot_water if hasattr(nibe_data, "is_hot_water") else False
+        temp_lux_active = False
+        if self.temp_lux_entity:
+            lux_state = self.hass.states.get(self.temp_lux_entity)
+            temp_lux_active = bool(hot_water_boost_is_on(self.temp_lux_entity, lux_state))
+
+        # Unified DHW active state: either source means DHW is heating
+        dhw_is_active = is_hot_water or temp_lux_active
+
+        # Track DHW transition: active → inactive triggers weather layer cooldown
+        # When DHW stops, flow temp remains elevated - needs cooldown period
+        # Uses DHW_WEATHER_COOLDOWN_MINUTES (30 min) before weather comp re-enables
+        # Stamped in UTC: the cooldown and the cycle duration are elapsed times
+        if self.dhw_was_active and not dhw_is_active:
+            self.dhw_heating_end = dt_util.utcnow()
+            _LOGGER.info(
+                "DHW heating stopped - triggering weather layer cooldown (%d min)",
+                DHW_WEATHER_COOLDOWN_MINUTES,
+            )
+        elif not self.dhw_was_active and dhw_is_active:
+            self.dhw_heating_start = dt_util.utcnow()
+            _LOGGER.info(
+                "DHW heating started (is_hot_water=%s, temp_lux=%s)",
+                is_hot_water,
+                temp_lux_active,
+            )
+        self.dhw_was_active = dhw_is_active
+
         # Run optimization decision engine
         is_grace_period = False
 
@@ -1403,6 +1436,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         optimization_enabled = self.entry.data.get("enable_optimization", True)
         if not optimization_enabled:
             _LOGGER.info("Optimization disabled by user - maintaining neutral offset")
+            if price_data:
+                self.engine.price.update_prices(price_data)  # the engine, below, does it otherwise
             decision = OptimizationDecision(
                 offset=0.0,
                 reasoning="Optimization disabled by user",
@@ -1434,38 +1469,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     current_power_for_decision = self._billing_period.projected_period_mean(
                         dt_util.now(), self.current_power_kw
                     )
-
-                # Check if DHW is active (EITHER is_hot_water sensor OR temp_lux switch)
-                # When NIBE heats DHW, flow temp reads charging temp (45-60°C), not space heating
-                is_hot_water = (
-                    nibe_data.is_hot_water if hasattr(nibe_data, "is_hot_water") else False
-                )
-                temp_lux_active = False
-                if self.temp_lux_entity:
-                    lux_state = self.hass.states.get(self.temp_lux_entity)
-                    temp_lux_active = bool(hot_water_boost_is_on(self.temp_lux_entity, lux_state))
-
-                # Unified DHW active state: either source means DHW is heating
-                dhw_is_active = is_hot_water or temp_lux_active
-
-                # Track DHW transition: active → inactive triggers weather layer cooldown
-                # When DHW stops, flow temp remains elevated - needs cooldown period
-                # Uses DHW_WEATHER_COOLDOWN_MINUTES (30 min) before weather comp re-enables
-                # Stamped in UTC: the cooldown and the cycle duration are elapsed times
-                if self.dhw_was_active and not dhw_is_active:
-                    self.dhw_heating_end = dt_util.utcnow()
-                    _LOGGER.info(
-                        "DHW heating stopped - triggering weather layer cooldown (%d min)",
-                        DHW_WEATHER_COOLDOWN_MINUTES,
-                    )
-                elif not self.dhw_was_active and dhw_is_active:
-                    self.dhw_heating_start = dt_util.utcnow()
-                    _LOGGER.info(
-                        "DHW heating started (is_hot_water=%s, temp_lux=%s)",
-                        is_hot_water,
-                        temp_lux_active,
-                    )
-                self.dhw_was_active = dhw_is_active
 
                 if apply:
                     # The pump's own hot-water priority, not the temporary-lux switch: lux is a timed
@@ -1907,6 +1910,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         await self._apply_airflow_decision(airflow_decision)
                 else:
                     _LOGGER.debug("Airflow optimization disabled - not applying control")
+                    if await self.nibe.is_enhanced_ventilation_active() is False:
+                        self._fan_left_alone = True
 
             except (AttributeError, ValueError, TypeError) as err:
                 _LOGGER.warning("Airflow evaluation failed: %s", err)
@@ -1972,6 +1977,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         """
         # Gather HA-specific data
         target_indoor = self.held_target
+        if nibe_data and not getattr(nibe_data, "indoor_temp_valid", True):
+            # No room to judge: under a target above the placeholder it read as too cold all winter
+            target_indoor = nibe_data.indoor_temp
 
         # Get thermal trend from predictor
         thermal_trend = self.thermal_predictor.get_current_trend() if self.thermal_predictor else {}
@@ -1995,6 +2003,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         space_heating_demand = (
             nibe_data.power_kw if nibe_data and nibe_data.power_kw is not None else 0.0
         )
+        if getattr(nibe_data, "power_is_estimated", False) and nibe_data.is_hot_water:
+            # Estimated from the supply line, which the hot-water charge itself has heated to 50-55
+            # °C. Read as space heating demand it stopped the boost, to start another later.
+            space_heating_demand = 0.0
         outdoor_temp = nibe_data.outdoor_temp if nibe_data else 0.0
         indoor_temp = nibe_data.indoor_temp if nibe_data else DEFAULT_INDOOR_TEMP
 
@@ -2105,6 +2117,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if await self._write_enhanced_ventilation(True):
                 self._airflow_enhance_start = now
                 self._airflow_normal_since = None
+                self._fan_left_alone = False
                 # The optimizer's own recommendation, floored so a decision that carries no
                 # duration still cannot produce a five-minute burst.
                 self._airflow_enhance_minutes = max(
@@ -2614,22 +2627,18 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
             # Get current timestamp for peak tracking
             now = dt_util.now()
-            billing_period = get_current_billing_period(now)
 
             # Update daily peak (always track for display, even if estimated)
             if current_power > self.peak_today:
                 self.peak_today = current_power
                 self.peak_today_time = now
                 self.peak_today_source = measurement_source
-                # The billing PERIOD this peak fell in - an hour. The sensor weights it through
-                # effective_tariff_power_kw, which now takes an hour, so it must be given one.
-                self.peak_today_period = billing_period
+                self.peak_today_period = get_current_billing_period(now)
 
                 _LOGGER.info(
-                    "New daily peak: %.2f kW at %s (billing period %d, source: %s)",
+                    "New daily peak: %.2f kW at %s (source: %s)",
                     current_power,
                     now.strftime("%H:%M:%S"),
-                    billing_period,
                     measurement_source,
                 )
 
@@ -3014,13 +3023,25 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             airflow_enabled = options[CONF_ENABLE_AIRFLOW_OPTIMIZATION]
             _LOGGER.debug("Updated airflow optimization: %s", airflow_enabled)
 
-            # If disabling, turn off enhanced ventilation if active
-            if not airflow_enabled:
+            # If disabling, turn off enhanced ventilation if active. This runs on every setting
+            # change, so not once the fan is left to the household.
+            if airflow_enabled:
+                self._fan_left_alone = False
+            else:
                 self._airflow_enhance_start = None
                 try:
-                    if await self.nibe.is_enhanced_ventilation_active():
+                    if (
+                        not self._fan_left_alone
+                        and await self.nibe.is_enhanced_ventilation_active()
+                    ):
                         await self._write_enhanced_ventilation(False)
                         _LOGGER.info("Disabled enhanced ventilation on airflow optimizer disable")
+                    # As they are now: either can have changed while the pump answered
+                    if (
+                        not self.entry.data.get(CONF_ENABLE_AIRFLOW_OPTIMIZATION, False)
+                        and await self.nibe.is_enhanced_ventilation_active() is False
+                    ):
+                        self._fan_left_alone = True
                 except (AttributeError, ValueError, OSError) as err:
                     _LOGGER.warning("Failed to disable enhanced ventilation: %s", err)
 

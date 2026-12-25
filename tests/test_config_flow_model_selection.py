@@ -224,6 +224,18 @@ class TestConfigFlowGESpotStep:
         assert result["step_id"] == "model"
         assert config_flow._data.get(CONF_GESPOT_ENTITY) is None
 
+    async def test_a_price_sensor_the_user_empties_stays_empty(self, mock_hass):
+        """As a voluptuous default, the auto-detected sensor came back when the field was emptied."""
+        config_flow = EffektGuardConfigFlow()
+        config_flow.hass = mock_hass
+        config_flow._data = {CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
+
+        schema = (await config_flow.async_step_gespot())["data_schema"]
+
+        assert CONF_GESPOT_ENTITY not in schema({})
+        field = next(key for key in schema.schema if key == CONF_GESPOT_ENTITY)
+        assert field.description == {"suggested_value": "sensor.gespot_current_price"}
+
     async def test_gespot_step_invalid_entity(self, mock_hass):
         """Test error when spot price entity doesn't exist."""
         config_flow = EffektGuardConfigFlow()

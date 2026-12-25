@@ -135,7 +135,7 @@ class PriceForecast:
     is_ending_soon: bool  # True if favorable period ending soon (< 3 quarters remain)
 
     # Cluster detection
-    in_peak_cluster: bool  # True when EXPENSIVE sandwiched between PEAKs
+    in_peak_cluster: bool  # True for a short EXPENSIVE or NORMAL run between PEAKs
 
 
 @dataclass
@@ -368,33 +368,6 @@ class PriceAnalyzer:
                     return classifications.get(index, QuarterClassification.NORMAL)
         return QuarterClassification.NORMAL
 
-    def has_tomorrow_prices(self) -> bool:
-        """Check if tomorrow's prices are available."""
-        return len(self._classifications_tomorrow) > 0
-
-    def get_next_cheap_period(self, current_quarter: int) -> int | None:
-        """Find next cheap or very cheap period after current quarter.
-
-        Useful for pre-heating scheduling.
-
-        Args:
-            current_quarter: Current quarter of day (0-95)
-
-        Returns:
-            Quarter number of next cheap/very cheap period, or None if none found
-        """
-        # Search today's periods
-        for quarter in range(current_quarter + 1, len(self._quarterly_periods_today)):
-            if self._classifications_today.get(quarter) in BENEFICIAL_CLASSIFICATIONS:
-                return quarter
-
-        # Search tomorrow's periods if available
-        for quarter in range(len(self._quarterly_periods_tomorrow)):
-            if self._classifications_tomorrow.get(quarter) in BENEFICIAL_CLASSIFICATIONS:
-                return len(self._quarterly_periods_today) + quarter
-
-        return None
-
     def cheaper_hours_ahead(self, price_data: PriceData, now: datetime) -> str | None:
         """Cheaper hours close ahead, as the reasoning says them ("price -15% in 2h"), or None.
 
@@ -419,37 +392,6 @@ class PriceAnalyzer:
             if len(run) == VOLATILE_MIN_DURATION_QUARTERS:
                 percent = round((sum(run) / len(run) / price - 1) * 100)
                 return _price_ahead(percent, index + 2 - len(run))
-        return None
-
-    def get_next_expensive_period(self, current_quarter: int) -> int | None:
-        """Find next expensive/peak period after current quarter.
-
-        Useful for pre-heating before expensive periods.
-
-        Args:
-            current_quarter: Current quarter of day (0-95)
-
-        Returns:
-            Quarter number of next expensive/peak period, or None if none found
-        """
-        # Search today's periods
-        for quarter in range(current_quarter + 1, len(self._quarterly_periods_today)):
-            classification = self._classifications_today.get(quarter)
-            if classification in [
-                QuarterClassification.EXPENSIVE,
-                QuarterClassification.PEAK,
-            ]:
-                return quarter
-
-        # Search tomorrow's periods if available
-        for quarter in range(len(self._quarterly_periods_tomorrow)):
-            classification = self._classifications_tomorrow.get(quarter)
-            if classification in [
-                QuarterClassification.EXPENSIVE,
-                QuarterClassification.PEAK,
-            ]:
-                return len(self._quarterly_periods_today) + quarter
-
         return None
 
     def find_cheapest_window(
@@ -866,7 +808,7 @@ class PriceAnalyzer:
         current_price = current_period.price
 
         # Forward-looking price analysis - horizon scales with thermal mass
-        # Base 4h × thermal_mass (0.5-2.0) → 2.0-8.0 hour adaptive horizon
+        # Base 5h × thermal_mass (0.5-2.0) → 2.5-10 hour adaptive horizon
         forecast_hours = self.calculate_lookahead_hours("space", thermal_mass=thermal_mass)
 
         # Use shared forecast method for cluster detection and price analysis
@@ -1057,7 +999,7 @@ class PriceAnalyzer:
         class_offset = base_offset
         moved = []  # what moved the class's own offset: (what, from, to)
 
-        # PEAK cluster: EXPENSIVE quarters between PEAKs use PEAK offset
+        # PEAK cluster: a short EXPENSIVE or NORMAL run between PEAKs uses the PEAK offset
         if in_peak_cluster:
             moved.append(("between peaks", base_offset, PRICE_OFFSET_PEAK))
             base_offset = PRICE_OFFSET_PEAK
@@ -1112,9 +1054,13 @@ class PriceAnalyzer:
         # below zero has none to take back. Applied to one, the zero floor RAISED it: in debt
         # (DM < -400) the gate above makes a PEAK quarter's forecast positive, and a warm house's
         # -2 PEAK cut became 0 at weight 1.0, overriding the comfort layer's coast too, in the
-        # dearest quarter of the day.
+        # dearest quarter of the day. Without a room sensor the reading is a placeholder, not a room.
         max_overshoot = mode_config.preheat_overshoot_allowed
-        if forecast_adjustment > 0 and nibe_state.indoor_temp > target_temp:
+        if (
+            forecast_adjustment > 0
+            and getattr(nibe_state, "indoor_temp_valid", True)
+            and nibe_state.indoor_temp > target_temp
+        ):
             overshoot = nibe_state.indoor_temp - target_temp
             if overshoot > max_overshoot and final_offset > 0:
                 trimmed = max(final_offset - (overshoot - max_overshoot), 0)

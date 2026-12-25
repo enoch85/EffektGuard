@@ -8,8 +8,10 @@ DHW_LEGIONELLA_OVERDUE_DAYS, and a run that has run its course counts, whatever 
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
@@ -103,3 +105,16 @@ async def test_a_counted_run_is_saved_at_once_with_no_cycle_ever_seen(hass, hass
     after = (await _create_coordinator(hass, entry)).dhw_optimizer  # restart
 
     assert after.last_hygiene_fallback == NOON
+
+
+@pytest.mark.parametrize("days, warned", [(-1, False), (0, True)])
+async def test_a_pump_that_never_ran_a_cycle_is_reported(hass, freezer, caplog, days, warned):
+    """Its periodic increase off from the start, the owner got the fallback and never the warning."""
+    freezer.move_to(NOON - timedelta(days=DHW_LEGIONELLA_OVERDUE_DAYS + days))
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
+    entry.add_to_hass(hass)
+    scheduler = (await _create_coordinator(hass, entry)).dhw_optimizer
+
+    _decide(scheduler, NOON, "normal")
+
+    assert any(r.levelno == logging.WARNING for r in caplog.records) is warned

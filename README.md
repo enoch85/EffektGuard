@@ -3,7 +3,7 @@
 <img src="icons/logo.png" alt="EffektGuard logo" width="160"/>
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-![Version](https://img.shields.io/badge/version-0.12.0-blue)
+![Version](https://img.shields.io/badge/version-0.12.1-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-blue)
 [![Sponsor](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-1f425f?logo=github)](https://github.com/sponsors/enoch85)
 
@@ -72,13 +72,15 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 | Away | Savings, 3 °C below your target, never below 18.5 °C |
 
 > [!NOTE]
-> Wondering why the heat changed? `sensor.effektguard_optimization_reasoning` shows the reason.
+> Wondering why the heat changed? `sensor.effektguard_optimization_reasoning` shows the reason
+> (a new install names it in Home Assistant's language).
 
 ## Safety
 
 - Room below 18 °C: it calls for full heat.
-- Pump far behind on heat: it never runs cooler than normal, unless the room is too warm.
-- If it can't read the pump, it changes nothing.
+- Pump far behind on heat: it never runs cooler than normal, unless the room is already warm enough.
+- If it can't read the pump, it leaves the heating as it is and tries again. If that fails too, it
+  stops its own hot-water boost, if it can still see the boost is on.
 
 ## Documentation
 

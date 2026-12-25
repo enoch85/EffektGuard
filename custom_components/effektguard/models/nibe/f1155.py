@@ -11,7 +11,7 @@ outdoor air. The F1155 and S1155 publish IDENTICAL EN 14511 data at every size (
 
 from dataclasses import dataclass
 
-from ..base import HeatPumpProfile, RatingPoint, ValidationResult, seasonal_cop_proxy
+from ..base import RatingPoint, seasonal_cop_proxy
 from ..registry import HeatPumpModelRegistry
 
 # F1155-12. EN 14511 rating points, VERBATIM.

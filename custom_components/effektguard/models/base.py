@@ -229,14 +229,6 @@ class HeatPumpProfile(ABC):
             )
         return published
 
-    def rating_point_at(self, flow_temp_c: float) -> RatingPoint:
-        """The published point closest to this flow temperature, at the highest output."""
-        candidates = sorted(
-            self.datasheet_points,
-            key=lambda p: (abs(p.flow_temp_c - flow_temp_c), -p.heat_output_kw),
-        )
-        return candidates[0]
-
     @abstractmethod
     def validate_power_consumption(
         self,

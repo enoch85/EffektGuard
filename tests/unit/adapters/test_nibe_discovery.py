@@ -9,6 +9,7 @@ Covers the three real-world entity sources:
   registry (discovery must scan the state machine)
 """
 
+from contextlib import nullcontext
 from unittest.mock import MagicMock
 
 import pytest
@@ -486,6 +487,193 @@ class TestStartupRaces:
 
         assert adapter.entity_cache["outdoor_temp"] == "sensor.bt1_outdoor_temperature_40004_2"
         assert state.outdoor_temp == -3.2
+
+    @pytest.mark.parametrize(
+        "late",
+        [
+            "sensor.degree_minutes_16_bit_43005",
+            "sensor.bt7_hw_top_40013",
+            "sensor.int_el_add_power_43084",
+            "sensor.compressor_frequency_actual_43136",
+        ],
+    )
+    async def test_a_sensor_turned_on_later_is_found(self, monkeypatch, late):
+        """nibe_heatpump creates most of its entities turned off. Once the temperatures were found,
+        one of these that the owner turned on stayed unread until a restart."""
+        states = required_core_states() + [
+            make_state("sensor.bt50_room_temp_s1_40033", "21.3", TEMP_ATTRS),
+            make_state("sensor.bt7_hw_top_40013", "48.0", TEMP_ATTRS),
+            make_state("sensor.int_el_add_power_43084", "0.0", {"unit_of_measurement": "kW"}),
+            make_state(
+                "sensor.compressor_frequency_actual_43136", "55", {"unit_of_measurement": "Hz"}
+            ),
+        ]
+        adapter = NibeAdapter(
+            make_hass([s for s in states if s.entity_id != late], [], monkeypatch), {}
+        )
+        await adapter.discover_entities()
+        assert late not in adapter.entity_cache.values()
+
+        adapter.hass = make_hass(states, [], monkeypatch)
+        await adapter.get_current_state()
+
+        assert late in adapter.entity_cache.values()
+
+    async def test_a_look_for_one_of_those_replaces_nothing(self, monkeypatch):
+        """A home that lacks one is looked through again and again: what it reads stays, and a
+        compressor frequency comes with the priority that says it is hot water."""
+        pump = required_core_states()
+        room = "sensor.bt50_room_temp_s1_40033"
+        adapter = NibeAdapter(
+            make_hass([*pump, make_state(room, "unavailable", TEMP_ATTRS)], [], monkeypatch), {}
+        )
+        await adapter.discover_entities()
+        before = dict(adapter.entity_cache)
+
+        # Registered, so they outrank the pump's own unregistered sensors
+        lookalikes = [
+            make_state("sensor.garden_outdoor_temp", "4.0", TEMP_ATTRS),
+            make_state("sensor.hall_room_temperature", "19.0", TEMP_ATTRS),
+        ]
+        late = [
+            make_state(room, "unavailable", TEMP_ATTRS),  # still
+            make_state("sensor.compressor_frequency_actual_43136", "62"),
+            make_state("sensor.prio_43086", "20"),
+            # What EffektGuard would write to is not taken in by such a look either
+            make_state("number.heat_offset_s1_47011", "0"),
+            make_state("switch.f750_increased_ventilation", "off"),
+        ]
+        adapter.hass = make_hass(
+            [*pump, *lookalikes, *late],
+            [make_registry_entry(state.entity_id) for state in lookalikes],
+            monkeypatch,
+        )
+        state = await adapter.get_current_state()
+
+        assert adapter.entity_cache == before | {
+            "compressor_hz": "sensor.compressor_frequency_actual_43136",
+            "prio": "sensor.prio_43086",
+        }
+        assert (state.is_heating, state.is_hot_water) == (False, True)
+
+        await adapter.discover_entities()  # a full look is as it was
+        assert adapter.entity_cache["outdoor_temp"] == "sensor.garden_outdoor_temp"
+        assert adapter.entity_cache["increased_ventilation"] == "switch.f750_increased_ventilation"
+
+    @pytest.mark.parametrize("others_missing", [True, False])
+    @pytest.mark.parametrize(
+        ("at_start", "later", "stays"),
+        [
+            ("registered", [None], False),
+            ("registered", ["-150", None], True),
+            ("registered", ["unavailable"], True),
+            ("-150", [None], True),
+        ],
+    )
+    async def test_a_look_replaces_only_a_registry_entry_without_a_state(
+        self, monkeypatch, at_start, later, stays, others_missing
+    ):
+        """A second degree minutes sensor turns up."""
+        own, second = "sensor.degree_minutes_16_bit_43005", "sensor.degree_minutes_16_bit_43005_2"
+        entries = [make_registry_entry(own), make_registry_entry(second)]
+        others = [
+            *required_core_states()[:2],
+            make_state("sensor.bt50_room_temp_s1_40033", "21.3", TEMP_ATTRS),
+        ]
+        if not others_missing:
+            others += [
+                make_state("sensor.bt7_hw_top_40013", "48.0", TEMP_ATTRS),
+                make_state("sensor.int_el_add_power_43084", "0.0", {"unit_of_measurement": "kW"}),
+                make_state("sensor.compressor_frequency_actual_43136", "0"),
+            ]
+        hass = (
+            make_hass(others, entries[:1], monkeypatch)
+            if at_start == "registered"
+            else make_hass([*others, make_state(own, at_start)], [], monkeypatch)
+        )
+        adapter = NibeAdapter(hass, {})
+        await adapter.discover_entities()
+        assert adapter.entity_cache["degree_minutes"] == own
+
+        for state in later:
+            states = [make_state(second, "-120")] + ([make_state(own, state)] if state else [])
+            adapter.hass = make_hass(others + states, entries, monkeypatch)
+            away = stays and state != "-150"  # nothing is controlled until it is back
+            with pytest.raises(UpdateFailed) if away else nullcontext():
+                await adapter.get_current_state()
+
+        assert adapter.entity_cache["degree_minutes"] == (own if stays else second)
+
+    async def test_a_look_leaves_a_sensor_picked_by_hand(self, monkeypatch):
+        """Also while it has no value yet."""
+        picked = "sensor.my_own_dhw_top"
+        states = [
+            *required_core_states(),
+            make_state("sensor.bt50_room_temp_s1_40033", "21.3", TEMP_ATTRS),
+        ]
+        adapter = NibeAdapter(make_hass(states, [], monkeypatch), {CONF_DHW_TEMP_ENTITY: picked})
+        await adapter.discover_entities()
+
+        states += [
+            make_state(picked, "unavailable", TEMP_ATTRS),
+            make_state("sensor.bt7_hw_top_40013", "48.0", TEMP_ATTRS),
+        ]
+        adapter.hass = make_hass(states, [], monkeypatch)
+        await adapter.get_current_state()
+
+        assert adapter.entity_cache["dhw_top_temp"] == picked
+
+    async def test_the_priority_comes_with_the_frequency(self, monkeypatch):
+        """Turned on together, and the priority answers later. Without it, a hot-water charge would
+        look like heating. Nothing else is missing, so there is one look only."""
+        states = [
+            *required_core_states(),
+            make_state("sensor.bt50_room_temp_s1_40033", "21.3", TEMP_ATTRS),
+            make_state("sensor.bt7_hw_top_40013", "48.0", TEMP_ATTRS),
+            make_state("sensor.int_el_add_power_43084", "0.0", {"unit_of_measurement": "kW"}),
+        ]
+        adapter = NibeAdapter(make_hass(states, [], monkeypatch), {})
+        await adapter.discover_entities()
+
+        prio = [make_registry_entry("sensor.prio_43086")]
+        states.append(make_state("sensor.compressor_frequency_actual_43136", "62"))
+        adapter.hass = make_hass(states, prio, monkeypatch)
+        await adapter.get_current_state()
+
+        states.append(make_state("sensor.prio_43086", "20"))
+        adapter.hass = make_hass(states, prio, monkeypatch)
+        state = await adapter.get_current_state()
+        assert (state.is_heating, state.is_hot_water) == (False, True)
+
+    async def test_a_late_look_leaves_the_offset_to_the_full_one(self, monkeypatch):
+        """An offset known from the registry comes to life, and is replaced by a second one."""
+        first, second = "number.heat_offset_s1_47011", "number.heat_offset_s1_47011_2"
+        room = make_state("sensor.bt50_room_temp_s1_40033", "21.3", TEMP_ATTRS)
+        pump, entries = [*required_core_states(), room], [make_registry_entry(first)]
+        adapter = NibeAdapter(make_hass(pump, entries, monkeypatch), {})
+        await adapter.discover_entities()
+        assert adapter.entity_cache["offset"] == first
+
+        adapter.hass = make_hass([*pump, make_state(first, "0")], entries, monkeypatch)
+        await adapter.get_current_state()
+
+        adapter.hass = make_hass([*pump, make_state(second, "0")], entries, monkeypatch)
+        await adapter.discover_entities()
+        assert adapter.entity_cache["offset"] == second
+
+    async def test_a_look_for_a_missing_temperature_still_prefers_the_pumps_own(self, monkeypatch):
+        """At a start of Home Assistant a lookalike can be there before the pump's own sensor."""
+        others = required_core_states()[1:]
+        lookalike = make_state("sensor.outdoor_temp_smoothed", "-2.9", TEMP_ATTRS)
+        adapter = NibeAdapter(make_hass([lookalike, *others], [], monkeypatch), {})
+        await adapter.discover_entities()
+
+        bt1 = make_registry_entry("sensor.bt1_outdoor_temperature_40004")
+        states = [lookalike, *others, make_state(bt1.entity_id, "-3.2", TEMP_ATTRS)]
+        adapter.hass = make_hass(states, [bt1], monkeypatch)
+        await adapter.get_current_state()
+
+        assert adapter.entity_cache["outdoor_temp"] == bt1.entity_id
 
     async def test_switch_found_via_registry_before_platform_loads(self, monkeypatch):
         """Ventilation switch registered but without a state yet is found."""

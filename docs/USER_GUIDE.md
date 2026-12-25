@@ -49,13 +49,14 @@ To change something later, go to Settings → Devices & services → EffektGuard
 
 <img src="images/thermostat-and-switches.png" alt="The EffektGuard thermostat and switches" width="520"/>
 
-`climate.effektguard` is the day-to-day control:
+`climate.effektguard` is the day-to-day control. The entity names in these docs are the English
+ones: a new install names them in Home Assistant's language.
 
 | Choose | What happens |
 |---|---|
 | Target | Your room temperature, 18.5-25 °C |
 | Heat | On |
-| Off | Paused: the pump runs its normal curve and EffektGuard does nothing, not even safety |
+| Off | Paused: EffektGuard keeps the heat setting at 0, the pump's normal curve, and does nothing else, not even safety |
 | Preset none, comfort, eco | Balanced, Comfort or Savings [mode](#settings) |
 | Preset away | Savings, 3 °C below your target (never below 18.5 °C). The thermostat keeps showing your target, and hot water is unchanged |
 
@@ -147,7 +148,9 @@ still heats a cold tank by itself.
 - In both cases it stops its own hot-water boosts and starts none.
 - It only sets whole degrees from -10 to +10, within your offset entity's range, and on its own at
   most once every 5 minutes.
-- If it can't read the pump, it changes nothing. `force_offset` can't override any of this.
+- If it can't read the pump, it leaves the heating as it is and tries again. If that fails too, it
+  stops its own hot-water boost, if it can still see the boost is on.
+  `force_offset` can't override any of this.
 
 ## Services
 
@@ -167,8 +170,8 @@ The first three need EffektGuard on, and act at once.
 The monthly price-timing comparison shows what the same metered energy would cost at each day's
 average spot price, projected over 30 days. Positive means cheaper than that reference; negative
 means dearer. It can be positive with EffektGuard off and does not measure energy saved or money
-saved by EffektGuard. Its entity is still `sensor.effektguard_estimated_monthly_savings`, so
-existing dashboards keep working.
+saved by EffektGuard. Its entity is `sensor.effektguard_monthly_price_timing_comparison`; an older
+install keeps `sensor.effektguard_estimated_monthly_savings`, so its dashboards keep working.
 Earlier recorded values used a different formula and are not verified savings either. The
 projection uses every completed day observed so far, kept across restarts, so older months stay in
 the average; missing readings and partial days limit how representative it is.
@@ -194,7 +197,7 @@ The README's chart on your own dashboard, plus the hot-water chart:
 | Heating changes you didn't expect | Turn off the pump's own price control (see [What you need](#what-you-need-and-why)) |
 | Repair: "No electricity price source" | Install GE-Spot, then pick its sensor: ⋮ → Reconfigure |
 | Repair: "No hot-water control entity" | Pick the boost entity: ⋮ → Reconfigure. nibe_heatpump needs an `input_boolean` helper, or on an S-series `number.more_hot_water_40698` |
-| EffektGuard entities unavailable | It can't read the pump (with MyUplink, the cloud may be slow or down). It changes nothing until it can |
+| EffektGuard entities unavailable | It can't read the pump (with MyUplink, the cloud may be slow or down). It leaves the heating as it is until it can |
 | The heat setting doesn't move | Check that the thermostat is on Heat, and read the reasoning sensor. Changes under a whole degree are not sent |
 | Peaks look wrong | Your power meter must go unavailable when it stops updating (MQTT `expire_after`, a template's `availability`) |
 | Anything else | ⋮ → Download diagnostics, then open an [issue](https://github.com/enoch85/EffektGuard/issues) |

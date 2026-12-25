@@ -46,7 +46,7 @@ sooner. `EmergencyLayer` (T1-T3) and `ProactiveLayer` (Z1-Z5) read the result.
 
 **Flow safety margin** (`AdaptiveClimateSystem.get_safety_margin`, `weather_layer.py`): the zone
 base, plus 0.1 °C per degree the outdoor temperature is below the zone's winter average, plus
-0.5-1.5 °C when the weather learner flags the forecast as unusually cold (0.5 + severity, where
+1.0 or 1.5 °C when the weather learner flags the forecast as unusually cold (0.5 + severity, where
 "unusual" is 0.5 and "extreme" 1.0); an unusually warm forecast adds nothing. The weather
 compensation layer treats it as a tolerance band above the flow the emitters need: inside the band
 the curve is left alone, below it the curve is pulled up to the required flow, above it down to the

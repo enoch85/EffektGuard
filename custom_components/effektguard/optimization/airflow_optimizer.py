@@ -479,6 +479,13 @@ class AirflowOptimizer:
         Returns:
             FlowDecision with recommended mode and duration
         """
+        if not getattr(nibe_data, "indoor_temp_valid", True):
+            # A placeholder, not a room: it is not short of heat
+            self.current_decision = FlowDecision(
+                FlowMode.STANDARD, 0, 0.0, "No room reading - no enhancement"
+            )
+            return self.current_decision
+
         # Extract compressor percentage from Hz
         # NIBE inverter compressors run 20-120 Hz
         # Convert to 0-100% capacity for threshold calculations
