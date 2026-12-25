@@ -33,6 +33,7 @@ CONF_ENABLE_WEATHER_PREDICTION: Final = "enable_weather_prediction"
 CONF_ENABLE_HOT_WATER_OPTIMIZATION: Final = "enable_hot_water_optimization"
 CONF_ENABLE_OPTIMIZATION: Final = "enable_optimization"  # Master enable switch
 CONF_TOLERANCE: Final = "tolerance"
+CONF_MIN_TEMP_LIMIT: Final = "min_temp_limit"
 CONF_OPTIMIZATION_MODE: Final = "optimization_mode"
 CONF_THERMAL_MASS: Final = "thermal_mass"
 CONF_INSULATION_QUALITY: Final = "insulation_quality"
@@ -167,7 +168,6 @@ AWAY_SETBACK: Final = 3.0  # °C the AWAY preset holds below the target
 # Limits
 MIN_OFFSET: Final = -10.0
 MAX_OFFSET: Final = 10.0
-CONF_MIN_TEMP_LIMIT: Final = "min_temp_limit"
 MIN_TEMP_LIMIT: Final = 18.0  # °C - the safety floor, unless the owner set a lower one
 MIN_TEMP_LIMIT_LOWEST: Final = 15.0  # °C - the lowest floor the options offer. Policy, not sourced.
 
@@ -723,7 +723,9 @@ WARM_WEATHER_COAST_FLOOR_MARGIN: Final = 0.1
 # MEASURED 2026-12-05, repository simulator, timber house with radiators, Savings at 18.5 C, seven
 # days from 2026-04-01, outdoor 0 to 16 C: lowest room 17.90 C without this margin (18.46 C with
 # no coast at all), 17.95 C at 0.3, 18.09 C at 0.5, 18.21 C at 0.7 with the lowest cost of the
-# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06). Not measured at a lower safety floor.
+# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06). It holds at a lower safety floor: the same
+# week with the floor at 17, 16 and 15 C and the target 0.5 C above it kept the room 0.26, 0.40 and
+# 0.37 C above the floor (2026-12-25).
 WARM_WEATHER_COAST_SAFETY_MARGIN: Final = 0.7
 # The coast also ends this far under the target. Savings keeps a room a whole degree under its
 # target, and a room cut to -10 that far down kept falling after the coast ended when the forecast

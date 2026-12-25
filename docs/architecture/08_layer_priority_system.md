@@ -88,11 +88,11 @@ Still inside `calculate_decision`, in this order:
 - Compressor wear guard (`_limit_for_compressor_wear`): when the compressor is saturated, a raise
   is withheld for a room at the top of its band or above, half of it passes at the target, all of
   it at the bottom of the band. A cooling room earns a share too: none for one sensor tick in the
-  trend's two hours (a steady room), all of it at two. Below the safety floor everything passes. Saturated,
-  the result lands on the nearest whole degree when that is below what the register holds (the
-  register moves only once the ask is a whole degree away). At the maximum frequency the pump
-  publishes, before DM falls enough for the saturated verdict, a raise above the register gets
-  only the room's share and nothing is withdrawn.
+  trend's two hours (a steady room), all of it at two. Below the safety floor everything passes.
+  Saturated, the result lands on the nearest whole degree when that is below what the register holds
+  (the register moves only once the ask is a whole degree away). At the maximum frequency the pump
+  publishes, before DM falls enough for the saturated verdict, a raise above the register gets only
+  the room's share and nothing is withdrawn.
 - Immersion guard (`_limit_for_immersion`): while a measured room is at or above its floor, degree
   minutes may not reach the pump's immersion start - as the pump has shown it
   (`utils/immersion_start.py`, read while the compressor heats the house: the immersion heater's

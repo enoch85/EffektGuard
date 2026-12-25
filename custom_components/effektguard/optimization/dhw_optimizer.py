@@ -2114,8 +2114,8 @@ class IntelligentDHWScheduler:
         """
         if indoor_temp < self.min_temp_limit:
             return (
-                f"indoor {indoor_temp:.1f}°C is below the {self.min_temp_limit:.1f}°C safety floor - "
-                f"the house needs the compressor more than the tank does"
+                f"indoor {indoor_temp:.1f}°C is below the {self.min_temp_limit:.1f}°C safety floor "
+                f"- the house needs the compressor more than the tank does"
             )
 
         if thermal_debt_dm <= DM_THRESHOLD_IMMERSION_LIMIT:

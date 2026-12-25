@@ -97,16 +97,15 @@ on, a lux entity is configured, and not during the start-up grace period.
   window heats it (rule 0, `DHW_SCHEDULED_PRIORITY_*` / `DHW_SCHEDULED_OPTIMAL_*`).
 - **Abort**: while the switch is on, the decision's abort conditions are checked every cycle:
   `thermal_debt <` the abort threshold; rule 4.7 also aborts at `dhw_temp >=` target, after the
-  minimum run; a scheduled
-  cycle aborts only on indoor below the safety floor or DM below −1500. The room itself is rule 2's: the same
-  test refuses a start and, decided again each cycle, stops a run.
+  minimum run; a scheduled cycle aborts only on indoor below the safety floor or DM below −1500. The
+  room itself is rule 2's: the same test refuses a start and, decided again each cycle, stops a run.
 - **Decision flips to "do not heat"**: the switch is turned off, unless a `boost_dhw` service window
   is open or the boost is inside its minimum run.
-- **A `boost_dhw` boost** ends at its duration or at the safety gate (indoor below the safety floor, DM at or
-  below −1500) on every control cycle, whether hot-water optimisation is on or not; the same gate
-  refuses to start it, on the pump as it reads at that moment, and so does a pump that cannot be
-  read. Price and the ordinary thermal-debt block do not end it. While the heat pump cannot be read
-  the duration still ends it. Switching EffektGuard OFF ends it, also while it is
+- **A `boost_dhw` boost** ends at its duration or at the safety gate (indoor below the safety floor,
+  DM at or below −1500) on every control cycle, whether hot-water optimisation is on or not; the
+  same gate refuses to start it, on the pump as it reads at that moment, and so does a pump that
+  cannot be read. Price and the ordinary thermal-debt block do not end it. While the heat pump
+  cannot be read the duration still ends it. Switching EffektGuard OFF ends it, also while it is
   starting.
 - **Starts are rate-limited**: EffektGuard starts a boost at most once per 60 min
   (`DHW_CONTROL_MIN_INTERVAL_MINUTES`), counted from the last start - its own or a `boost_dhw`

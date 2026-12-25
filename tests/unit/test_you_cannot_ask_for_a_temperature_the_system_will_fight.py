@@ -15,14 +15,14 @@ from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.data_entry_flow import InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.effektguard import _create_coordinator
+from custom_components.effektguard import _create_coordinator, async_reload_entry
 from custom_components.effektguard.adapters.nibe_adapter import NibeState
 from custom_components.effektguard.climate import EffektGuardClimate
 from custom_components.effektguard.const import (
     CONF_MIN_TEMP_LIMIT,
-    CONF_TARGET_INDOOR_TEMP,
     DEFAULT_INDOOR_TEMP,
     DEFAULT_TOLERANCE,
     DOMAIN,
@@ -73,49 +73,74 @@ def _state(indoor: float) -> NibeState:
     )
 
 
-async def test_the_floor_the_owner_sets_is_everyones_floor(hass):
-    """The thermostat, the engine and hot water stand on one floor, from setup and when it changes."""
+async def _submit_form(hass, entry, **changed) -> None:
+    """The gear icon: the form as Home Assistant serves and checks it."""
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    sections = {str(section): {} for section in form["data_schema"].schema}
+    sections["optimization_settings"] = changed
+    await hass.config_entries.options.async_configure(form["flow_id"], sections)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    "chosen,floor", [(MIN_TEMP_LIMIT_LOWEST, MIN_TEMP_LIMIT_LOWEST), (16.24, 16.2)]
+)
+async def test_the_floor_the_owner_sets_is_everyones_floor(
+    hass, enable_custom_integrations, chosen, floor
+):
+    """The thermostat, the engine and hot water share one floor as it moves, and from setup."""
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)
-    room = 17.0  # between the lowest floor and the default one
-    running = await _create_coordinator(hass, entry)
+    coordinator = await _create_coordinator(hass, entry)
+    hass.data[DOMAIN] = {entry.entry_id: coordinator}
+    entry.add_update_listener(async_reload_entry)
+    thermostat = EffektGuardClimate(coordinator, entry)
+    thermostat.hass, thermostat.async_write_ha_state = hass, MagicMock()
 
-    async def seen_by(coordinator):
-        engine, hot_water = coordinator.engine, coordinator.dhw_optimizer
-        thermostat = EffektGuardClimate(coordinator, entry)
-        thermostat.hass, thermostat.async_write_ha_state = hass, MagicMock()
-        shown = thermostat.native_target_temperature
-        await thermostat.async_set_temperature(temperature=0.0)
-        return (
-            thermostat.min_temp,
-            entry.options[CONF_TARGET_INDOOR_TEMP],  # what asking for 0 °C stored
-            shown,
-            engine.target_temp,
-            engine.calculate_decision(_state(room), None, None, 0.0, 2.0).is_emergency,
-            hot_water.hot_water_unsafe_reason(-100.0, room) is not None,
-            hot_water.scheduled_dhw_abort_conditions()[-1],
-        )
+    async def everyone_holds(target: float, floor: float) -> None:
+        assert entry.options[CONF_MIN_TEMP_LIMIT] == floor
+        assert thermostat.min_temp == floor + DEFAULT_TOLERANCE
+        assert thermostat.native_target_temperature == target
+        for running in (coordinator, await _create_coordinator(hass, entry)):
+            engine, hot_water = running.engine, running.dhw_optimizer
+            assert engine.target_temp == target
+            for room, cold in ((floor - 0.01, True), (floor, False)):
+                state = _state(room)
+                decision = engine.calculate_decision(state, None, None, 0.0, state.power_kw)
+                assert decision.is_emergency == cold
+                dm, stops = state.degree_minutes, hot_water.scheduled_dhw_abort_conditions()
+                assert (hot_water.hot_water_unsafe_reason(dm, room) is not None) == cold
+                assert hot_water.check_abort_conditions(stops, dm, room, target)[0] == cold
 
-    low = {CONF_TARGET_INDOOR_TEMP: 16.0}  # a target only a lowered floor allows
-    for options, floor in (
-        (low | {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT_LOWEST}, MIN_TEMP_LIMIT_LOWEST),
-        ({}, MIN_TEMP_LIMIT),
-        (low, MIN_TEMP_LIMIT),
-        # What no form offers, but the storage can hold
-        (low | {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT_LOWEST - 1}, MIN_TEMP_LIMIT_LOWEST),
-        (low | {CONF_MIN_TEMP_LIMIT: MIN_TEMP_LIMIT + 1}, MIN_TEMP_LIMIT),
-        (low | {CONF_MIN_TEMP_LIMIT: room + 0.04}, room),
-    ):
-        lowest = floor + DEFAULT_TOLERANCE
-        held = max(options.get(CONF_TARGET_INDOOR_TEMP, DEFAULT_INDOOR_TEMP), lowest)
-        cold = room < floor
-        expected = (lowest, lowest, held, held, cold, cold, f"indoor_temp < {floor}")
-        for changed in (True, False):
-            hass.config_entries.async_update_entry(entry, options=options)
-            if changed:
-                await running.async_update_config(options)
-            coordinator = running if changed else await _create_coordinator(hass, entry)
-            assert await seen_by(coordinator) == expected, (options, changed)
+    await _submit_form(hass, entry)  # saved untouched
+    await everyone_holds(DEFAULT_INDOOR_TEMP, MIN_TEMP_LIMIT)
+
+    await _submit_form(hass, entry, min_temp_limit=chosen)
+    await everyone_holds(DEFAULT_INDOOR_TEMP, floor)
+
+    target = 17.0  # only a lowered floor allows it
+    await thermostat.async_set_temperature(temperature=target)
+    await hass.async_block_till_done()
+    await everyone_holds(target, floor)
+
+    await _submit_form(hass, entry, min_temp_limit=MIN_TEMP_LIMIT)  # raised over the target
+    await everyone_holds(MIN_TEMP_LIMIT + DEFAULT_TOLERANCE, MIN_TEMP_LIMIT)
+
+    await _submit_form(hass, entry, min_temp_limit=chosen)  # and lowered: the target is back
+    await _submit_form(hass, entry)  # another setting saved later
+    await everyone_holds(target, floor)
+
+
+@pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT_LOWEST - 0.1, MIN_TEMP_LIMIT + 0.1])
+async def test_the_form_refuses_a_floor_outside_its_range(hass, enable_custom_integrations, floor):
+    """The engine trusts what is stored, so this is where a floor of 5 °C stops."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    with pytest.raises(InvalidData):
+        await _submit_form(hass, entry, min_temp_limit=floor)
+
+    assert CONF_MIN_TEMP_LIMIT not in entry.options
 
 
 @pytest.mark.parametrize("indoor", [17.9, 16.0, 15.0])

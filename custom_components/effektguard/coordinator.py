@@ -2918,8 +2918,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self.engine.min_temp_limit = safety_floor_of(options)
         self.dhw_optimizer.min_temp_limit = self.engine.min_temp_limit
 
-        self.engine.target_temp = held_target_of(options)
-        _LOGGER.debug("Updated target temperature: %.1f°C", self.engine.target_temp)
+        if CONF_TARGET_INDOOR_TEMP in options or CONF_AWAY in options:
+            self.engine.target_temp = held_target_of(options)
+            _LOGGER.debug("Updated target temperature: %.1f°C", self.engine.target_temp)
 
         if "tolerance" in options:
             self.engine.tolerance = float(options["tolerance"])

@@ -94,7 +94,7 @@
         "sections": {
           "optimization_settings": {
             "name": "Optimointiasetukset",
-            "description": "Valitse optimointitila ja lämpötilan toleranssi",
+            "description": "Valitse optimointitila, lämpötilan toleranssi ja turvaraja",
             "data": {
               "optimization_mode": "Optimointitila",
               "tolerance": "Lämpötilatoleranssi",

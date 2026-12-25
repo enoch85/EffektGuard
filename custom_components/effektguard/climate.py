@@ -29,7 +29,6 @@ from .const import (
     CONF_OPTIMIZATION_MODE,
     CONF_TARGET_INDOOR_TEMP,
     DEFAULT_INDOOR_TEMP,
-    DEFAULT_TOLERANCE,
     DOMAIN,
     MAX_INDOOR_TEMP,
     OPTIMIZATION_MODE_BALANCED,
@@ -38,7 +37,7 @@ from .const import (
     TEMP_STEP,
 )
 from .coordinator import EffektGuardCoordinator
-from .optimization.decision_engine import safety_floor_of
+from .optimization.decision_engine import lowest_target_over, safety_floor_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -123,8 +122,8 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
 
     @property
     def min_temp(self) -> float:
-        """The lowest target the engine holds (DecisionEngine.target_temp says why)."""
-        return safety_floor_of(self._entry.options) + DEFAULT_TOLERANCE
+        """The lowest target the engine holds."""
+        return lowest_target_over(safety_floor_of(self._entry.options))
 
     @property
     def native_target_temperature(self) -> float | None:

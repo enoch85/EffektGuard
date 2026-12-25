@@ -94,11 +94,11 @@
         "sections": {
           "optimization_settings": {
             "name": "Optimeringsindstillinger",
-            "description": "Vælg optimeringstilstand og temperaturtolerance",
+            "description": "Vælg optimeringstilstand, temperaturtolerance og sikkerhedsgulv",
             "data": {
               "optimization_mode": "Optimeringstilstand",
               "tolerance": "Temperaturtolerance",
-              "min_temp_limit": "Sikkerhedsgrænse"
+              "min_temp_limit": "Sikkerhedsgulv"
             },
             "data_description": {
               "optimization_mode": "**Komfort**: Stram temperaturkontrol, minimal prisoptimering, prioriterer stabil opvarmning. **Balanceret**: Moderat optimering der tillader små temperaturvariationer for omkostningsbesparelser. **Besparelser**: Maksimal prisoptimering med større temperaturudsving i billige/dyre perioder",

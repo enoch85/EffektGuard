@@ -85,6 +85,10 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
             validated["dhw_morning_enabled"] = "morning" in schedules
             validated["dhw_evening_enabled"] = "evening" in schedules
 
+        # To the 0.1 °C the thermostat shows: the box beside the slider takes any value in its range
+        if CONF_MIN_TEMP_LIMIT in validated:
+            validated[CONF_MIN_TEMP_LIMIT] = round(validated[CONF_MIN_TEMP_LIMIT], 1)
+
         # Validate DHW target temperature
         if "dhw_target_temp" in validated:
             try:

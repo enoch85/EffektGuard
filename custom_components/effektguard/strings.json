@@ -94,11 +94,11 @@
         "sections": {
           "optimization_settings": {
             "name": "Optimization Settings",
-            "description": "Choose optimization mode and temperature tolerance",
+            "description": "Choose optimization mode, temperature tolerance and safety floor",
             "data": {
               "optimization_mode": "Mode",
               "tolerance": "Temperature Tolerance",
-              "min_temp_limit": "Safety floor"
+              "min_temp_limit": "Safety Floor"
             },
             "data_description": {
               "optimization_mode": "Comfort: Minimal price optimization, prioritizes stable heating and comfort\nBalanced: Moderate optimization with slight temperature variations\nSavings: Maximum cost optimization with wider temperature swings",

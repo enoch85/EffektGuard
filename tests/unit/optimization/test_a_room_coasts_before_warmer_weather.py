@@ -135,7 +135,7 @@ def test_warm_weather_does_not_override_existing_control_guards(freezer, case):
 @pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT, MIN_TEMP_LIMIT_LOWEST])
 @pytest.mark.parametrize("above,coasts", [(0.6, False), (0.7, True)])
 def test_a_low_target_coasts_only_well_above_the_hard_floor(freezer, floor, above, coasts):
-    """Savings at the lowest target keeps a room under the safety floor: its own floor is no margin."""
+    """Savings at the lowest target keeps a room under the safety floor, which is no margin."""
     freezer.move_to(NOW)
     engine, state, weather = _inputs()
     engine.min_temp_limit = floor

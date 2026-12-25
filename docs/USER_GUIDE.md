@@ -41,7 +41,7 @@ To change something later, go to Settings → Devices & services → EffektGuard
 
 | To change | Click |
 |---|---|
-| Mode, tolerance, house, hot water, ventilation | The gear icon (see [Settings](#settings)) |
+| Mode, tolerance, safety floor, house, hot water, ventilation | The gear icon (see [Settings](#settings)) |
 | An entity or the pump model | ⋮ → Reconfigure |
 | Price optimization or peak protection | Their switches on the EffektGuard device |
 
@@ -54,7 +54,7 @@ ones: a new install names them in Home Assistant's language.
 
 | Choose | What happens |
 |---|---|
-| Target | Your room temperature, 18.5-25 °C. The lowest is 0.5 °C above the [safety floor](#settings) |
+| Target | Your room temperature, 18.5-25 °C, or down to 15.5 °C if you lower the [safety floor](#settings) |
 | Heat | On |
 | Off | Paused: EffektGuard keeps the heat setting at 0, the pump's normal curve, and does nothing else, not even safety |
 | Preset none, comfort, eco | Balanced, Comfort or Savings [mode](#settings) |
@@ -75,7 +75,7 @@ Under the gear icon:
 |---|---|---|
 | Mode | Comfort, Balanced, Savings (Balanced) | Comfort keeps the room at your target or above, and follows the price least. Balanced may let it dip about 0.2 °C below your target to save more. Savings may let it dip about 1 °C below, and follows the price most |
 | Tolerance | 0.5-3.0 (0.5) | How far the room may drift to save money: 0.4 × this value, but no more than 0.3 °C above your target. Higher also makes the price steps bigger, from 20 % (0.5) to 100 % (3.0), but a price never takes more than 2 °C off |
-| Safety floor | 15-18 °C (18) | Below it, EffektGuard calls for full heat. Your target can be set down to 0.5 °C above it |
+| Safety floor | 15-18 °C (18) | Below it, EffektGuard calls for full heat. Lower it to keep the house cooler than 18.5 °C: the lowest target is 0.5 °C above it |
 | Thermal mass, insulation | 0.5-2.0 (1.0) | Your house. Thermal mass 1.5 or more is a concrete slab, 1.2 or more timber floor heating |
 | Hot water | Target 45-60 °C (50), amount 1-30 min (5), ready at 07:00 and 18:00 | See [Hot water](#hot-water) |
 | Ventilation | Normal 100-300, boosted 150-400 m³/h (150, 252) | NIBE F750 and F730 only |
@@ -141,9 +141,9 @@ still heats a cold tank by itself.
 
 ## Safety
 
-- Room below the safety floor (18 °C unless you lower it): full heat (+10). If the room is already
-  warming up quickly (over 0.3 °C an hour), it eases to +7.5 so it doesn't overshoot. This needs a
-  room sensor.
+- Room below the safety floor (18 °C unless you lower it): it calls for full heat (+10). If the room
+  is already warming up quickly (over 0.3 °C an hour), it eases to +7.5 so it doesn't overshoot. This
+  needs a room sensor.
 - Pump very far behind (past -1500 degree minutes): it never runs cooler than normal, unless the
   room is at or above the level your mode keeps. It adds no heat just to catch up: the compressor
   is already flat out, so the extra would come from the immersion heater.

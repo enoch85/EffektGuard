@@ -66,7 +66,7 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 
 | Thermostat | What happens |
 |---|---|
-| Target | Your room temperature, 18.5-25 °C. For a lower one, lower the safety floor in the settings |
+| Target | Your room temperature, 18.5-25 °C, or down to 15.5 °C if you lower the safety floor in the settings |
 | Heat or Off | On, or paused with the pump on its normal curve |
 | Preset | Comfort, Balanced (none) or Savings (eco) |
 | Away | Savings, 3 °C below your target, never below the lowest target |

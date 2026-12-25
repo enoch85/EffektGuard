@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import (
     COMPRESSOR_SATURATION_BAND_HZ,
+    CONF_MIN_TEMP_LIMIT,
     WEATHER_DAILY_MEAN_HOURS,
     WEATHER_FORECAST_PERIOD_HOURS,
     WEATHER_FORECAST_HORIZON,
@@ -51,9 +52,7 @@ from ..const import (
     LAYER_WEIGHT_SAFETY,
     MAX_OFFSET,
     MIN_OFFSET,
-    CONF_MIN_TEMP_LIMIT,
     MIN_TEMP_LIMIT,
-    MIN_TEMP_LIMIT_LOWEST,
     POWER_VALIDATION_MARGIN,
     SAFETY_EMERGENCY_OFFSET,
     WEAR_GUARD_COOLING_RATE,
@@ -105,12 +104,13 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def safety_floor_of(config: Mapping[str, Any]) -> float:
-    """The room temperature below which the house gets full heat.
+    """The room temperature below which the safety layer calls for full heat."""
+    return float(config.get(CONF_MIN_TEMP_LIMIT, MIN_TEMP_LIMIT))
 
-    Kept in the range the options offer, and to the 0.1 °C the reasons and abort conditions print.
-    """
-    floor = round(float(config.get(CONF_MIN_TEMP_LIMIT, MIN_TEMP_LIMIT)), 1)
-    return min(max(floor, MIN_TEMP_LIMIT_LOWEST), MIN_TEMP_LIMIT)
+
+def lowest_target_over(floor: float) -> float:
+    """The lowest target held over a safety floor (DecisionEngine.target_temp says why)."""
+    return floor + DEFAULT_TOLERANCE
 
 
 class OutdoorTrendDict(TypedDict):
@@ -628,7 +628,7 @@ class DecisionEngine:
         Assistant keeps the stored value across the upgrade. Stored options, a hot reload, a
         migration, a hand-edited entry: they all assign this attribute, and they are all refused.
         """
-        lowest = self.min_temp_limit + DEFAULT_TOLERANCE
+        lowest = lowest_target_over(self.min_temp_limit)
         if target < lowest:
             _LOGGER.warning(
                 "Target %.1f°C cannot be held - the safety layer treats anything below %.1f°C as an "

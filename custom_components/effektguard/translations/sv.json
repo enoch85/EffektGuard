@@ -94,7 +94,7 @@
         "sections": {
           "optimization_settings": {
             "name": "Optimeringsinställningar",
-            "description": "Välj optimeringsläge och temperaturtolerans",
+            "description": "Välj optimeringsläge, temperaturtolerans och säkerhetsgolv",
             "data": {
               "optimization_mode": "Optimeringsläge",
               "tolerance": "Temperaturtolerans",
