@@ -44,5 +44,5 @@ logger:
     custom_components.effektguard: debug
 ```
 
-The engine logs its verdict at `info` as `Decision: offset ...`. Home Assistant writes to
+The coordinator logs each cycle's decision at `info` as `Decision: offset ...`. Home Assistant writes to
 `home-assistant.log` in its config directory, so from there: `grep "Decision:" home-assistant.log`.

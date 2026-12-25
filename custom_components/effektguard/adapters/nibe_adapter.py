@@ -1481,7 +1481,7 @@ class NibeAdapter:
         # See DEFAULT_INDOOR_TEMP_METHOD: the median followed one sensor at a time and jumped.
         result = combine_room_temperatures(temps, self._indoor_temp_method)
 
-        _LOGGER.info(
+        _LOGGER.debug(
             "Multi-sensor indoor temp: %.1f°C (%s of %d sensors: %s)",
             result,
             self._indoor_temp_method,

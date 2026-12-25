@@ -635,7 +635,7 @@ class EmergencyLayer:
         max_offset = current_offset
 
         if calculated_offset > max_offset:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "%s anti-windup: holding offset at %.2f°C instead of %.2f°C (heat in transit)",
                 tier_name,
                 max_offset,
@@ -748,11 +748,12 @@ class EmergencyLayer:
             # Check causation window - did we raise offset recently?
             if not self._raised_offset_recently(timestamp):
                 # Offset has been stable - this is likely environmental, not self-induced
-                _LOGGER.info(
-                    "Anti-windup skipped: offset stable for >%d min, "
-                    "DM drop (%.0f/h) likely environmental",
+                _LOGGER.debug(
+                    "Anti-windup: DM falling %.0f/h, but the offset was not raised in the last "
+                    "%d min - no reduction, and a recovery tier can ask for %+.1f°C at most",
+                    abs(dm_rate),
                     ANTI_WINDUP_CAUSATION_WINDOW_MINUTES,
-                    dm_rate,
+                    current_offset,
                 )
                 # Continue to tier calculations - allow response to environmental change
             else:
@@ -774,7 +775,7 @@ class EmergencyLayer:
                         current_offset,
                         [change(f"DM falling {abs(dm_rate):.0f}/h after a raise", -reduction)],
                     )
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "Anti-windup REDUCTION: dm_rate=%d/h, reduction=%.1f°C, "
                         "offset %+.1f → %+.1f",
                         dm_rate,
@@ -1085,7 +1086,7 @@ class EmergencyLayer:
                 forecast_drop = min_forecast_temp - current_outdoor_temp
 
                 if forecast_drop < THERMAL_RECOVERY_FORECAST_DROP_THRESHOLD:
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "%s: Cold weather forecast (%.1f°C drop), maintaining full offset %.2f°C",
                         tier_name,
                         abs(forecast_drop),
@@ -1107,7 +1108,7 @@ class EmergencyLayer:
 
             damped_offset = max(base_offset * warming_factor, min_damped_offset)
 
-            _LOGGER.info(
+            _LOGGER.debug(
                 "%s thermal recovery damping: %s, offset %.2f°C → %.2f°C",
                 tier_name,
                 damping_reason,
@@ -1145,7 +1146,7 @@ class EmergencyLayer:
         t2_threshold = warning_threshold - DM_CRITICAL_T2_MARGIN
 
         if degree_minutes <= t2_threshold:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "DHW blocked: DM %.0f at T2 threshold %.0f (outdoor %.1f°C)",
                 degree_minutes,
                 t2_threshold,

@@ -736,7 +736,7 @@ class DecisionEngine:
                     is_emergency=True,
                 )
 
-            _LOGGER.info("Using manual override: %.2f°C", manual_override)
+            _LOGGER.debug("Using manual override: %.2f°C", manual_override)
             return OptimizationDecision(
                 offset=self._clamp_offset(manual_override),
                 layers=[
@@ -997,8 +997,6 @@ class DecisionEngine:
         ]
         reasoning = self._generate_reasoning(layers, notes)
 
-        _LOGGER.info("Decision: offset %.2f°C - %s", final_offset, reasoning)
-
         # Propagate anti-windup flag from emergency layer to final decision (Feb 2026)
         # When anti-windup is active, the coordinator must bypass the volatile blocker
         # to allow the offset reduction to take effect immediately.
@@ -1233,7 +1231,7 @@ class DecisionEngine:
             return offset, ""
 
         state = "at max" if at_max else "saturated"
-        _LOGGER.info(
+        _LOGGER.debug(
             "Compressor %s: offset %.2f°C capped at %.2f°C. A higher setpoint buys no heat "
             "from a compressor with no frequency left - only a deeper DM deficit and immersion heat.",
             state,
@@ -1458,7 +1456,7 @@ class DecisionEngine:
                 # Peak-aware compromise: enough to stop DM worsening, small enough not to
                 # grow the monthly peak. Selected by TIER, so a damped T3 still gets T3's
                 # compromise rather than T1's.
-                _LOGGER.info(
+                _LOGGER.debug(
                     "Peak-aware %s recovery: %.2f°C (critical cost layer active, DM %.0f)",
                     emergency_layer.tier,
                     peak_aware_floor,
