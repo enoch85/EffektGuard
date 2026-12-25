@@ -14,8 +14,7 @@ CAUTION tier.
 
 ### 🥶 Extreme Cold Zone (66.5°N - 90°N)
 
-Kiruna (SWE), Tromsø (NOR), Fairbanks (USA). Average winter low: -20°C. Flow safety margin
-+2.5°C.
+Kiruna (SWE), Tromsø (NOR). Average winter low: -20°C. Flow safety margin +2.5°C.
 
 | Outdoor Temp | Normal DM Range | Warning Threshold |
 |--------------|----------------|-------------------|
@@ -49,8 +48,7 @@ safety margin +1.0°C.
 
 ### 🌡️ Moderate Cold Zone (54.5°N - 56.0°N)
 
-Copenhagen (DEN), Malmö (SWE), Aarhus (DEN), Helsingborg (SWE). Average winter low: -1°C. Flow
-safety margin +0.5°C.
+Copenhagen (DEN), Malmö (SWE). Average winter low: -1°C. Flow safety margin +0.5°C.
 
 | Outdoor Temp | Normal DM Range | Warning Threshold |
 |--------------|----------------|-------------------|

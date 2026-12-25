@@ -735,7 +735,7 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
             if "dhw_planning_summary" in self.coordinator.data:
                 attrs["summary"] = self.coordinator.data["dhw_planning_summary"]
 
-            # Add schedule stability indicator (Phase 2 - Jan 2026)
+            # Add schedule stability indicator
             native_val = self.native_value
             if native_val and isinstance(native_val, datetime):
                 hours_until = seconds_between(dt_util.now(), native_val) / 3600

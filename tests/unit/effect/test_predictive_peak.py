@@ -7,9 +7,6 @@ and avoid peaks proactively.
 Key Innovation:
 - Traditional: Reacts when power is already high
 - Predictive: Sees cooling trend → knows power will increase → acts before spike
-
-References:
-    MASTER_IMPLEMENTATION_PLAN.md: Phase 4 - Predictive Peak Avoidance
 """
 
 from datetime import datetime

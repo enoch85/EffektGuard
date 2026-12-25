@@ -14,8 +14,9 @@ Six services, declared in `services.yaml` and handled in `__init__.py`
 | `effektguard.calculate_optimal_schedule` | none; returns a response | 24 hourly rows from the spot-price layer alone. | none |
 
 Cooldowns, a missing coordinator, EffektGuard switched off, or `boost_dhw` without a temporary-lux
-entity all raise a `ServiceValidationError`, which Home Assistant shows to the caller. The cooldown
-clocks live at module level, so reloading the integration does not reset them.
+entity all raise a `ServiceValidationError`, which Home Assistant shows to the caller
+(`calculate_optimal_schedule` answers with an `error` instead). The cooldown clocks live at module
+level, so reloading the integration does not reset them.
 
 ## Calling them
 

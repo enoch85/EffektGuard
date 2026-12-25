@@ -13,29 +13,40 @@ real reading it still corrects a genuine overshoot or a genuinely cold house.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
+from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
 from custom_components.effektguard.adapters.nibe_adapter import NibeState
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
     WeatherForecastHour,
 )
 from custom_components.effektguard.const import (
+    COMPRESSOR_HZ_MAX,
+    CONF_HEAT_PUMP_MODEL,
     CONF_TARGET_INDOOR_TEMP,
     CONF_THERMAL_MASS,
     DEFAULT_INDOOR_TEMP,
+    DEFAULT_TOLERANCE,
     DOMAIN,
+    MIN_DHW_TARGET_TEMP,
     MIN_TEMP_LIMIT,
+    MINUTES_PER_QUARTER,
+    MODE_CONFIGS,
+    OPTIMIZATION_MODE_COMFORT,
     SAMPLES_PER_HOUR,
     UFH_CONCRETE_PREDICTION_HORIZON,
     UPDATE_INTERVAL_MINUTES,
     WEATHER_DAILY_MEAN_HOURS,
 )
+from custom_components.effektguard.optimization.airflow_optimizer import FlowMode
 from custom_components.effektguard.optimization.comfort_layer import ComfortLayer
+from custom_components.effektguard.optimization.price_layer import PriceAnalyzer
 
 # Targets a real owner can set. All of them sit BELOW the placeholder, which is the whole problem.
 COOL_TARGETS = [20.5, 20.0, 19.0, 18.5]
@@ -122,6 +133,67 @@ async def test_a_day_without_a_room_sensor_teaches_the_learning_no_room(hass, fr
     assert learned.weight == 0.0, f"{learned.offset:+.1f}@{learned.weight} ({learned.reason})"
     assert coordinator.thermal_predictor.get_current_trend()["trend"] == "unknown"
     assert not coordinator.adaptive_learning.observations
+
+
+def _dear_morning() -> PriceData:
+    """A nearly free night and a dear morning, seen from START."""
+    prices = [0.05] * 24 + [2.0] * 24 + [1.0] * 48
+    return PriceData(
+        today=[
+            QuarterPeriod(START + timedelta(minutes=MINUTES_PER_QUARTER * q), price)
+            for q, price in enumerate(prices)
+        ],
+        tomorrow=[],
+        has_tomorrow=False,
+    )
+
+
+@pytest.mark.parametrize("target", COOL_TARGETS)
+def test_the_pre_heat_is_not_cut_for_a_room_nobody_measures(freezer, target):
+    """A target under the placeholder read as a room too warm, and took the pre-heat back."""
+    freezer.move_to(START)
+    prices = _dear_morning()
+    price_layer = PriceAnalyzer()
+    price_layer.update_prices(prices)
+
+    def vote(target_temp):
+        return price_layer.evaluate_layer(
+            _sensorless_pump(),
+            prices,
+            thermal_mass=CONCRETE_SLAB,
+            target_temp=target_temp,
+            tolerance=DEFAULT_TOLERANCE,
+            mode_config=MODE_CONFIGS[OPTIMIZATION_MODE_COMFORT],
+        )
+
+    assert "pre-heat" in vote(target).reason
+    assert vote(target).offset == vote(DEFAULT_INDOOR_TEMP).offset
+
+
+@pytest.mark.parametrize("outdoor", [-3.0, 10.0], ids=["hot water", "fan"])
+async def test_a_warm_target_is_not_a_cold_room_nobody_measures(hass, freezer, outdoor):
+    """A target over the placeholder read as a room too cold: in frost it kept ordinary hot water
+    off, and in mild weather it boosted the ventilation."""
+    freezer.move_to(START)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HEAT_PUMP_MODEL: "nibe_f750"},
+        options={CONF_TARGET_INDOOR_TEMP: WARM_TARGET, "dhw_morning_enabled": False},
+    )
+    entry.add_to_hass(hass)
+    coordinator = await _create_coordinator(hass, entry)
+    state = _sensorless_pump()
+    state.outdoor_temp = outdoor
+    state.dhw_top_temp = MIN_DHW_TARGET_TEMP - 1.0
+    state.compressor_hz = COMPRESSOR_HZ_MAX
+    coordinator.nibe.get_current_state = AsyncMock(return_value=state)
+
+    data = await coordinator._read_and_decide(apply=False)
+    await coordinator.async_shutdown()
+
+    assert data["dhw_planning"]["priority_reason"] != "SPACE_HEATING_EMERGENCY"
+    assert data["airflow_decision"].mode is FlowMode.STANDARD
+    assert coordinator.airflow_optimizer.current_decision is data["airflow_decision"]
 
 
 class TestTheLayerStillWorksWhenItCanSee:

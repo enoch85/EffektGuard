@@ -13,8 +13,8 @@ attribute and the current offset sensor's attributes
 |---|---|---|
 | `Safety` | `decision_engine.py` `_safety_layer` | 1.0 with +10 °C when indoor < the safety floor (`MIN_TEMP_LIMIT`, 18 °C, or the options' 15-18 °C); 0 otherwise; abstains without a room sensor |
 | `Thermal Debt`, `T1`, `T2`, `T3`, `Anti-windup`, `Anti-windup Cooldown` | `thermal_layer.py` `EmergencyLayer` | by tier, table below |
-| `Proactive` | `thermal_layer.py` `ProactiveLayer` | Z1-Z5: 0.3, 0.4, 0.5, 0.55, 0.6 |
-| `Peak` | `effect_layer.py` `EffectManager` | 1.0 at the monthly peak (offset -3); 0.85 predictive (-1.5); 0.75 / 0.65 warning (-1.0 / -0.5); else 0 |
+| `Z1`-`Z5` when it votes, else `Proactive` | `thermal_layer.py` `ProactiveLayer` | Z1-Z5: 0.3, 0.4, 0.5, 0.55, 0.6 |
+| `Peak` | `effect_layer.py` `EffectManager` | 1.0 at the monthly peak (offset -3); 0.85 predictive (-1.5); 0.65 warning (-0.5); else 0 |
 | `Learned Pre-heat` | `prediction_layer.py` | 0.65 on a proven room forecast, and only when it raises the other layers' average; else 0. See [06](06_learning_integration.md) |
 | `Math WC` | `weather_layer.py` `WeatherCompensationLayer` | 0.50-0.95 by outdoor temperature × 0.49, reduced under thermal debt ([10](10_adaptive_climate_zones.md)) |
 | `Weather Pre-heat` | `weather_layer.py` `WeatherPredictionLayer` | 0.85 × thermal mass, capped at 0.99 |

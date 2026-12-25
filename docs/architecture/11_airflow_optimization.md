@@ -24,8 +24,8 @@ is found by name: `switch.*_increased_ventilation`.
 ## The decision
 
 Every cycle `AirflowOptimizer.evaluate_from_nibe` reads outdoor and indoor temperature, the held
-target, the compressor as a share of 20-120 Hz, and the indoor trend. `evaluate_airflow` returns
-`standard` at the first rule that applies:
+target, the compressor as a share of 20-120 Hz, and the indoor trend. Without a room reading it
+returns `standard`. Otherwise `evaluate_airflow` returns `standard` at the first rule that applies:
 
 1. outdoor below -15 °C (`AIRFLOW_OUTDOOR_TEMP_MIN`)
 2. indoor less than 0.2 °C below target (`AIRFLOW_INDOOR_DEFICIT_MIN`)
@@ -73,3 +73,5 @@ grace period is over:
   switch already shows the wanted state.
 - Switching `switch.effektguard_enable_optimization` off returns the fan to normal; so does turning
   the airflow switch off.
+- With the airflow switch off, other setting changes leave the fan alone once it has been seen at
+  normal.

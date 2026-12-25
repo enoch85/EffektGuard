@@ -26,7 +26,7 @@ Each returns an offset, a weight and a reason. The engine runs them in this orde
 | Layer | Code | What it does |
 |---|---|---|
 | Safety | `DecisionEngine._safety_layer` | Room below the safety floor (18 °C by default, 15-18 °C in the options): +10 at full weight. Needs a room reading |
-| Thermal debt | `EmergencyLayer` | T1-T3: raises while the room is below target or power is cheap. Past DM -1500 (EMERGENCY): floors the offset at 0 unless the room is above its band, and raises nothing itself. Anti-windup |
+| Thermal debt | `EmergencyLayer` | T1-T3: raises while the room is below its floor. Past DM -1500 (EMERGENCY): floors the offset at 0 unless the room is above its band, and raises nothing itself. Anti-windup |
 | Proactive | `ProactiveLayer` | Z1-Z5: smaller, earlier raises as degree minutes start to fall |
 | Peak | `EffectManager` | Lowers the offset near a new monthly power peak |
 | Learned pre-heat | `ThermalStatePredictor` | Raises ahead of a room that a forecast proven on later hours puts under its target; silent otherwise |

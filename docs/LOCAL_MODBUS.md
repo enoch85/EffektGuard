@@ -13,12 +13,12 @@ template number so EffektGuard can write it.
   register is not scaled.
 - Names: put the register number in each entity id, for example `sensor.bt1_outdoor_40004`, and
   give temperatures `unit_of_measurement: °C`. Then EffektGuard finds them by itself. Or pick them
-  by hand in the last setup step.
+  by hand in the last setup step, except the compressor frequency, the immersion heater's power and
+  the phase currents: those are only found by their names.
 
 These are the F-series registers. An S-series uses other numbers (offset 40031, degree minutes
 40019, and its 40033 is not the room temperature), so pick its entities by hand in the last
-setup step. The immersion heater's power can't be picked by hand: put its register in the entity
-id (S-series 31028).
+setup step. The immersion heater's power is found by its register in the entity id (S-series 31028).
 
 The offset register, 47011, as a template number:
 

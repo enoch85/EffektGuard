@@ -36,7 +36,7 @@
       },
       "optional_sensors": {
         "title": "Sensors",
-        "description": "Optional sensors and manual overrides. Leave a field empty to use automatic discovery.\n\n{dm_note}\n\nThe override fields at the bottom are for setups where discovery cannot find your sensors (generic Modbus, renamed entities).",
+        "description": "Optional sensors and manual overrides. Leave a field empty to use automatic discovery.\n\nThe override fields at the bottom are for setups where discovery cannot find your sensors (generic Modbus, renamed entities).",
         "data": {
           "degree_minutes_entity": "Degree minutes entity",
           "power_sensor_entity": "Power meter sensor",
@@ -51,10 +51,10 @@
           "dhw_charging_temp_entity": "Override: hot water charging temperature (BT6)"
         },
         "data_description": {
-          "degree_minutes_entity": "Number entity on nibe_heatpump/MyUplink (register 43005/40940), sensor on generic Modbus. Estimated from the thermal model if not set.",
+          "degree_minutes_entity": "Number entity on nibe_heatpump/MyUplink (register 43005/40940), sensor on generic Modbus. Searched for automatically if left empty. EffektGuard cannot run without it.",
           "power_sensor_entity": "Enables accurate peak tracking (estimated from heat pump data if not provided)",
           "nibe_temp_lux_entity": "Enables intelligent DHW scheduling and thermal debt protection",
-          "additional_indoor_sensors": "Extra room sensors for whole-house averaging. Median is recommended (robust to outliers)."
+          "additional_indoor_sensors": "Extra room sensors for whole-house averaging. The interquartile mean is recommended."
         }
       },
       "reconfigure": {

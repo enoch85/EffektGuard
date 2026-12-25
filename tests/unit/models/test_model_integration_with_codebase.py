@@ -474,7 +474,7 @@ class TestRealWorldIntegrationScenarios:
 
 
 if __name__ == "__main__":
-    """Run with: python -m pytest tests/test_model_integration_with_codebase.py -v -s"""
+    """Run with: python -m pytest tests/unit/models/test_model_integration_with_codebase.py -v -s"""
     print("\n" + "=" * 80)
     print("HEAT PUMP MODEL INTEGRATION TEST SUITE")
     print("Tests behavior, not exact specifications")

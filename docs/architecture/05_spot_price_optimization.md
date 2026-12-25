@@ -22,7 +22,8 @@ A flat day, where P90 minus P10 is under 5 % of the day's price scale
 
 ## From base offset to vote
 
-1. **PEAK cluster**: an EXPENSIVE quarter between PEAKs takes the PEAK offset.
+1. **PEAK cluster**: an EXPENSIVE or NORMAL run of under 45 minutes between PEAKs takes the PEAK
+   offset. The PEAK before it must be today's; the one after may be tomorrow's.
 2. **Pre-PEAK**: the 4 quarters before a PEAK (`PRICE_PRE_PEAK_QUARTERS`) are capped at -6.0
    (`PRICE_PRE_PEAK_OFFSET`), so the degree minutes recover and the pump slows down in time.
 3. **Volatile**: a run of the current class shorter than 3 quarters (45 min,
@@ -31,15 +32,16 @@ A flat day, where P90 minus P10 is under 5 % of the day's price scale
 4. **Tolerance**: the 0.5-3.0 slider maps to a factor of 0.2-1.0 (`PRICE_TOLERANCE_FACTOR_*`),
    times the mode multiplier (comfort 0.7, balanced 1.0, savings 1.3).
 5. **Forecast**, not on PEAK: the look-ahead is 5 h times the thermal mass
-   (`PRICE_FORECAST_BASE_HORIZON`, 2.5-10 h, running into tomorrow when published). A run at least
-   3 quarters long and 3 quarters away under 50 % of the current price adds -1.5
-   (`PRICE_FORECAST_REDUCTION_OFFSET`); in a cheap or very cheap quarter, one over 150 % adds +2.0
-   (`PRICE_FORECAST_PREHEAT_OFFSET`). A house below thermal mass 1.5
-   (`THERMAL_MASS_CONCRETE_UFH_THRESHOLD`) adds it in a normal quarter too: it would lose heat
-   bought hours early.
-   With DM below -400 a negative adjustment becomes +0.3 (`PRICE_FORECAST_DM_DEBT_OFFSET`).
+   (`PRICE_FORECAST_BASE_HORIZON`, 2.5-10 h, running into tomorrow when published). A run at least 3
+   quarters long and 3 quarters away under 50 % of the current price adds -1.5
+   (`PRICE_FORECAST_REDUCTION_OFFSET`) in a normal or expensive quarter; in a cheap or very cheap
+   quarter, one over 150 % adds +2.0 (`PRICE_FORECAST_PREHEAT_OFFSET`). A house below thermal mass
+   1.5 (`THERMAL_MASS_CONCRETE_UFH_THRESHOLD`) adds it in a normal quarter too: it would lose heat
+   bought hours early. With DM below -400 a negative adjustment becomes +0.3
+   (`PRICE_FORECAST_DM_DEBT_OFFSET`).
 6. **Stored heat**: pre-heating into a room already above target by more than the mode allows
-   (0.3 / 0.5 / 1.0 °C) is trimmed by the excess.
+   (0.3 / 0.5 / 1.0 °C) is trimmed by the excess. Without a room sensor nothing
+   is trimmed.
 7. **No deeper than -2.0** (`PRICE_OFFSET_DEEPEST_CUT`), whatever the class, the slider and the
    mode. A deeper cut stops the compressor instead of slowing it: the slab drains, and the heat
    comes back from the immersion heater or not at all.

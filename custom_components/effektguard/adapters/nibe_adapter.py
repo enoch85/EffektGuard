@@ -58,6 +58,7 @@ from ..const import (
     NIBE_WATER_PLAUSIBLE_MIN,
     NIBE_COMPRESSOR_ACTIVE_HZ_THRESHOLD,
     NIBE_DISCOVERY_CORE_KEYS,
+    NIBE_DISCOVERY_LATE_KEYS,
     NIBE_DISCOVERY_EXCLUDE,
     NIBE_DISCOVERY_MAX_ATTEMPTS,
     NIBE_DISCOVERY_PATTERNS,
@@ -262,6 +263,9 @@ class NibeAdapter:
             self._entity_ranks[key] = NIBE_DISCOVERY_RANK_MANUAL
         self._discovery_attempts: int = 0
         self._cycles_since_discovery: int = 0
+        # What a look for a late sensor leaves as it is (empty in every other look)
+        self._settled_keys: set[str] = set()
+        self._seen_entities: set[str] = set()  # those that have had a state
         # Fractional accumulator for precise offset tracking
         # NIBE only accepts integers, so we accumulate fractional parts
         # and apply them when they sum to ±1°C
@@ -281,6 +285,14 @@ class NibeAdapter:
     async def discover_entities(self) -> None:
         """Discover NIBE entities (public wrapper)."""
         await self._discover_nibe_entities()
+
+    def _resolved(self, key: str) -> bool:
+        """Whether it has an entity, and not only a registry entry that never had a state."""
+        return key in self._entity_cache and (
+            self._entity_ranks.get(key, NIBE_DISCOVERY_RANK_LIVE)
+            < NIBE_DISCOVERY_RANK_REGISTRY_ONLY
+            or self._entity_cache[key] in self._seen_entities
+        )
 
     async def get_current_state(self) -> NibeState:
         """Read current NIBE heat pump state from entities.
@@ -304,15 +316,27 @@ class NibeAdapter:
             >= NIBE_DISCOVERY_RANK_REGISTRY_ONLY
             for key in NIBE_DISCOVERY_CORE_KEYS
         )
+        self._seen_entities.update(
+            entity_id
+            for entity_id in self._entity_cache.values()
+            if self.hass.states.get(entity_id) is not None
+        )
+        late_unresolved = not all(map(self._resolved, NIBE_DISCOVERY_LATE_KEYS))
         self._cycles_since_discovery += 1
         if not self._entity_cache or (
-            core_unresolved
+            (core_unresolved or late_unresolved)
             and (
                 self._discovery_attempts < NIBE_DISCOVERY_MAX_ATTEMPTS
                 or self._cycles_since_discovery >= NIBE_DISCOVERY_SLOW_RETRY_CYCLES
             )
         ):
-            await self._discover_nibe_entities()
+            if not core_unresolved:  # leave what is found as it is, and what is written to
+                self._settled_keys = {"offset", "increased_ventilation"}
+                self._settled_keys.update(filter(self._resolved, self._entity_cache))
+            try:
+                await self._discover_nibe_entities()
+            finally:
+                self._settled_keys = set()
 
         # --- REQUIRED readings -------------------------------------------------------
         # These three drive every control decision. Never substitute a plausible constant for a
@@ -902,8 +926,10 @@ class NibeAdapter:
         for entity_id in switch_ids:
             entity_id_lower = entity_id.lower()
             for key, patterns_list in NIBE_SWITCH_DISCOVERY_PATTERNS.items():
-                if key not in self._entity_cache and any(
-                    pattern in entity_id_lower for pattern in patterns_list
+                if (
+                    key not in self._settled_keys
+                    and key not in self._entity_cache
+                    and any(pattern in entity_id_lower for pattern in patterns_list)
                 ):
                     self._entity_cache[key] = entity_id
                     _LOGGER.debug("Found NIBE switch %s: %s", key, entity_id)
@@ -994,7 +1020,11 @@ class NibeAdapter:
             # (otherwise it stays displaceable and core_unresolved never
             # settles)
             for key, cached_id in self._entity_cache.items():
-                if cached_id == entity_id and rank < ranks.get(key, rank):
+                if (
+                    key not in self._settled_keys
+                    and cached_id == entity_id
+                    and rank < ranks.get(key, rank)
+                ):
                     ranks[key] = rank
             return
 
@@ -1055,7 +1085,9 @@ class NibeAdapter:
 
             # The entity belongs to this key; cache it only if it outranks the
             # current holder, then stop either way (one key per entity).
-            if key in self._entity_cache and ranks.get(key, NIBE_DISCOVERY_RANK_LIVE) <= rank:
+            if key in self._settled_keys or (
+                key in self._entity_cache and ranks.get(key, NIBE_DISCOVERY_RANK_LIVE) <= rank
+            ):
                 return
 
             previous = self._entity_cache.get(key)

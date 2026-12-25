@@ -30,10 +30,11 @@ and ends the state with ` · …`.
 | `layers` | one line per layer that voted, heaviest first: `{name: "offset@weight (why)"}` |
 
 The layer names are `Safety`, `Thermal Debt` (or `T1`, `T2`, `T3`, `Anti-windup`,
-`Anti-windup Cooldown`, whichever tier is active), `Proactive`, `Peak`, `Learned Pre-heat`,
-`Math WC`, `Weather Pre-heat`, `Spot Price`, `Comfort`. During a service override the only layer
-is `Manual Override`; when the engine fails it is `Safe Mode`. Every layer, voting or not, is an
-attribute of `sensor.effektguard_current_offset` as `{reason, offset, weight}`.
+`Anti-windup Cooldown`, whichever tier is active), `Proactive` (`Z1` to `Z5` when it votes),
+`Peak`, `Learned Pre-heat`, `Math WC`, `Weather Pre-heat`, `Spot Price`, `Comfort`. During a
+service override the only layer is `Manual Override`; when the engine fails it is `Safe Mode`.
+Every layer, voting or not, is an attribute of `sensor.effektguard_current_offset` as
+`{reason, offset, weight}`.
 
 ## Reading it
 

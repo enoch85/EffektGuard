@@ -17,9 +17,7 @@ pytest tests/ -q --cov=custom_components/effektguard --cov-report=term-missing
 The whole suite takes several minutes; `-n 4` helps.
 
 `run_all_tests.sh` takes `-v` (verbose), `-x` (stop at the first failure) and `--tail N` (lines of
-pytest output to show; default 20). Its `-p` and `-c` switches do nothing: the script looks for
-executables named `pytest-xdist` and `pytest-cov`, which do not exist, and falls back to a
-sequential run without coverage. Use the `pytest` commands above for both.
+pytest output to show; default 20), `-p` (in parallel, `-n auto`) and `-c` (coverage).
 
 Categories: `all` (default), `unit`, `validation`, `integration` (`tests/test_*.py`),
 `optimization`, `climate`, `learning`, `models`, `dhw`, `effect` (each `tests/unit/<name>/`), and

@@ -1,6 +1,5 @@
 """Comfort Layer - Reactive adjustment to maintain comfort.
 
-Phase 8 of layer refactoring: Comfort layer extraction.
 Provides gentle steering toward target temperature even within tolerance zone.
 """
 
