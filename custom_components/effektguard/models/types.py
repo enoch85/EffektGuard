@@ -17,6 +17,7 @@ class EffektGuardConfigDict(TypedDict, total=False):
 
     # Entity IDs (from config flow)
     nibe_entity: str
+    base_room_setpoint: float  # IVT only
     gespot_entity: str
     weather_entity: str
     degree_minutes_entity: str
@@ -70,6 +71,7 @@ class AdapterConfigDict(TypedDict, total=False):
 
     # Required entity IDs
     nibe_entity: str
+    base_room_setpoint: float  # IVT only
     gespot_entity: str
     weather_entity: str
 

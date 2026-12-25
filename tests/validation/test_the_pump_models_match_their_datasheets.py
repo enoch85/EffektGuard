@@ -339,6 +339,7 @@ class TestTheImmersionHeaterIsAlsoFromTheDatasheet:
             "S1155": 7.0,
             "F2040": 0.0,  # it has none
             "S735": 9.0,  # "9.0 (9.0) kW" stainless and enamel; copper and 1x230 V "6.5 (6.5)"
+            "AirX 409": 9.0,  # 3/6/9 kW, in its indoor unit AirModule E
         }
 
         assert profile.immersion_heater_kw == published[profile.model_name], (

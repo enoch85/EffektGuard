@@ -1,12 +1,12 @@
 # EffektGuard
 
-Intelligent NIBE heat pump control for Home Assistant, optimizing against Swedish spot prices and
-the effect tariff (*effektavgift*). **Production code running in real homes**: safety and pump
-health first, then savings, down to the room temperature the chosen mode keeps.
+Intelligent NIBE and IVT heat pump control for Home Assistant, optimizing against Swedish spot
+prices and the effect tariff (*effektavgift*). **Production code running in real homes**: safety and
+pump health first, then savings, down to the room temperature the chosen mode keeps.
 
-It controls exactly **one** actuator - the heating-curve offset register (47011) - plus two
-optional switches (DHW temporary lux, increased ventilation). It calls no external API; it reads
-entities other integrations publish.
+It controls exactly **one** actuator - the heating-curve offset register (47011), on an IVT the room
+setting of its manual mode - plus two optional switches (DHW temporary lux, increased ventilation).
+It calls no external API; it reads entities other integrations publish.
 
 ---
 
@@ -31,6 +31,7 @@ entities other integrations publish.
 | [docs/dev/ENVIRONMENT_SETUP.md](docs/dev/ENVIRONMENT_SETUP.md) | First-time setup |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Setup, thermostat, settings, services, troubleshooting (the README is the overview) |
 | [docs/LOCAL_MODBUS.md](docs/LOCAL_MODBUS.md) | The offset entity on a generic Modbus setup |
+| [docs/IVT.md](docs/IVT.md) | An IVT AirX 409: what its owner turns on, the base setting, what is not known yet |
 | [docs/dashboard-charts.yaml](docs/dashboard-charts.yaml) | The README's charts as an apexcharts-card dashboard card |
 
 **Add any new doc to this table.** It is the single index.

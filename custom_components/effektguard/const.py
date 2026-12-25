@@ -8,7 +8,8 @@ from typing import Final
 DOMAIN: Final = "effektguard"
 
 # Configuration keys
-CONF_NIBE_ENTITY: Final = "nibe_entity"
+CONF_NIBE_ENTITY: Final = "nibe_entity"  # The pump's control, whatever its brand
+CONF_BASE_ROOM_SETPOINT: Final = "base_room_setpoint"  # An IVT's room setting at offset 0
 CONF_GESPOT_ENTITY: Final = "gespot_entity"
 CONF_WEATHER_ENTITY: Final = "weather_entity"
 CONF_DEGREE_MINUTES_ENTITY: Final = "degree_minutes_entity"  # Optional: NIBE degree minutes
@@ -1822,6 +1823,91 @@ NIBE_PRIO_OFF_STATES: Final[frozenset[str]] = frozenset({"off", "10", "10.0"})
 # (raw Modbus 43427 is a numeric enum: 20=Stopped 40=Starting 60=Running).
 NIBE_COMPRESSOR_ACTIVE_HZ_THRESHOLD: Final = 1.0  # Hz
 
+# THE IVT (adapters/ivt_adapter.py), as the custom integration bosch_buderus_heating publishes it
+# (read in version 0.9.5 and on an AirX 409). A unique id is "<gateway number>:<path>", with
+# IVT_LOCAL_ONLY before the path while only the pump's local access gives the reading; names and
+# entity ids follow Home Assistant's language. {circuit} is the heating circuit of the room setting
+# that the owner picked, e.g. "heatingCircuits:hc1".
+IVT_PLATFORM: Final = "bosch_buderus_heating"
+IVT_LOCAL_ONLY: Final = "local_only:"
+IVT_ROOM_SETTING_SUFFIX: Final = ":manualRoomSetpoint:control"  # of the number's unique id
+IVT_SENSORS: Final[dict[str, str]] = {
+    "outdoor_temp": "gateway:outdoor_temperature",
+    "supply_temp": "gateway:supply_temperature",
+    "return_temp": "gateway:return_temperature",
+    "supply_setpoint": "heatSources:currentSupplySetpoint",
+    "controller_output": "signals:SRC.SystemPowerSetp",  # turned off by default
+    "dhw_top_temp": "heatSources:dhw:cylinderTemperature",  # turned off by default
+    "status": "heatSources:hs1:refrigerant:status",
+    "heat_demand": "heatSources:actualHeatDemand:values",
+    "compressor_hz": "gateway:modulation",
+    "compressor_power": "heatSources:compressor:powerElecActual",
+    "immersion_power": "heatSources:eHeater:powerElecActual",
+    "indoor_temp": "{circuit}:roomtemperature",  # only with a room unit
+}
+IVT_CONTROLS: Final[dict[str, str]] = {
+    "operating_mode": "{circuit}:operationMode:control",
+    "hot_water_boost": "dhwCircuits:dhw1:charge:control",
+}
+# The setup refuses without these. Nothing is written without one of the first five, nor without the
+# heat demand while the pump heats hot water (IVT_CHANGING_OVER); without the mode nobody knows
+# whether the room setting counts.
+IVT_REQUIRED: Final = (
+    "outdoor_temp",
+    "supply_temp",
+    "supply_setpoint",
+    "controller_output",
+    "status",
+    "heat_demand",
+    "operating_mode",
+)
+IVT_MODE_MANUAL: Final = "manual"  # in "auto" and "off" the pump ignores the room setting
+IVT_SPEED_MAX_PCT: Final = 100  # the compressor's speed is a share of its maximum
+
+# Degree minutes, from the output of the pump's own controller, which holds the same debt:
+# output % = PER_DEGREE * (target supply - supply) + PER_DEGREE_MINUTE * debt. MEASURED on an AirX
+# 409, 24-25 December 2026, one reading a minute: over 569 readings of heating and hot water this
+# stayed within 1.1 points of the output (0.27 on average), but for the minute in which the target
+# changes. The compressor started at 45 % (-235 to -240) and stopped at 2 % (-34 to -43). At 100 %
+# the debt is at least what the output says.
+IVT_OUTPUT_PER_DEGREE: Final = 1.02
+IVT_OUTPUT_PER_DEGREE_MINUTE: Final = 0.150
+# What the status and the heat demand read while the pump changes over from hot water to heating.
+# Its output says nothing about the debt then, and does again once the pump heats. MEASURED on the
+# same pump after two hot-water charges: four minutes at 38 %, after which it had kept its debt, and
+# six at 37 %, after which it had dropped 220 of 480 degree minutes.
+IVT_HOT_WATER: Final = "dhw"  # the status, all through a hot-water charge
+IVT_CHANGING_OVER: Final = (IVT_HOT_WATER, "ch")
+# The integration reads each value once a minute, one after the other. Some read before and some
+# after the pump changed over do not belong together, and the output then gives degree minutes that
+# are far too shallow. So a jump away from the last reading is not believed until it has lasted
+# longer than a round of readings. MEASURED in the same log, at every moment of the cycle: at most
+# 65 in normal running, hot water included; up to 125 after a change-over from the supply alone,
+# which rose 16 C in a minute; 187-255 where the debt had really dropped; and 289-478 where the
+# values did not belong together.
+IVT_JUMP_DM: Final = 150
+IVT_JUMP_LASTS_MINUTES: Final = 2
+
+# One offset step is DEFAULT_CURVE_SENSITIVITY of supply. MEASURED on the same pump at 5 C outdoors:
+# room settings of 20, 21 and 23 C gave a target supply of 37, 39 and 42 C, 1.7 C per degree of
+# room setting, so a step is 0.9 C of it.
+IVT_ROOM_DEGREES_PER_OFFSET: Final = 0.9
+IVT_ROOM_SETTING_MIN: Final = 5.0  # C, the range and step the pump takes
+IVT_ROOM_SETTING_MAX: Final = 30.0
+IVT_ROOM_SETTING_STEP: Final = 0.5
+
+# What the compressor does, by the status words of the integration: (heats the house, heats hot
+# water). A start or a defrost does not say what it serves, nor does a word that is not here.
+IVT_STATUS_ACTIVITY: Final[dict[str, tuple[bool, bool | None]]] = {
+    "heating": (True, False),
+    "dhw": (False, True),
+    **dict.fromkeys(("startup", "defrost", "passive_defrost"), (True, None)),
+    **dict.fromkeys(
+        ("off", "idle", "shutoff", "cooling", "pool", "pool_heat", "alarm", "test_mode"),
+        (False, False),
+    ),
+}
+
 # DHW Recovery Time Estimation
 # DM recovery rates based on heat pump efficiency at different outdoor temperatures
 DM_RECOVERY_RATE_MILD: Final = 40.0  # DM/hour - Mild weather (>5°C), efficient heat pump
@@ -2058,6 +2144,29 @@ S735_BLOCK_FREQ_HZ: Final = (15, 95)
 # compressor" (menu 7.1.10.3). The S735 manual gives both, with the S1155's setting ranges, but no
 # factory value; the S1155's own register export has them: DM_THRESHOLD_START and this one.
 S_SERIES_RELATIVE_DM_START_ADDITIONAL_HEAT: Final = 400
+
+# THE IVT AIRX 409 (models/ivt/airx_409.py). Rating points "enligt EN 14511" from IVT's product
+# sheet "IVT AirX 400", April 2018; the sheet of December 2021 prints the same figures. The
+# condition, outdoor and flow temperature (C), heating output (kW) and COP.
+# https://www.lundgrensvvs.com/wp-content/uploads/2019/03/air-x-.pdf
+# https://ivtcenter.se/wp-content/uploads/2021/12/Produktblad_AirX400400s.pdf
+IVT_AIRX_409_EN14511_POINTS: Final = (
+    ("+7/35, 40% kompressoreffekt", 7.0, 35.0, 3.13, 5.09),
+    ("-7/35, 100% kompressoreffekt", -7.0, 35.0, 7.61, 2.64),
+)
+# Tbiv, average climate at 55 C: Bosch's product data 6720868863 (2020/04) for the CS7000iAW 9
+# OR-S, the same unit under Bosch's name.
+IVT_AIRX_409_TBIV_C: Final = -10.0
+# IVT's service manual 6 720 811 061 (2014/06): "Maxtemperatur på framledning, enbart värmepump"
+# (table 5) and the electric heater of the indoor unit, 3/6/9 kW (table 4).
+IVT_AIRX_409_SUPPLY_MAX_C: Final = 62.0
+IVT_AIRX_409_IMMERSION_HEATER_KW: Final = 9.0
+# IVT publishes no lowest speed: 16 % is the lowest that the measured pump has run at.
+IVT_AIRX_409_SPEED_RANGE_PCT: Final = (16, IVT_SPEED_MAX_PCT)
+# ASSUMED, the end of the controller's scale, 100 %: the pump starts its heater by a count of its
+# own (the manual's table 24: a delay of 0-900 K x min, no factory value), and no start while it
+# heats the house has been seen. After a hot-water charge it held -706 with the heater off.
+IVT_AIRX_409_IMMERSION_START_DM: Final = -100 / IVT_OUTPUT_PER_DEGREE_MINUTE
 
 COMPRESSOR_HZ_MIN: Final = 20  # Minimum operating frequency
 COMPRESSOR_HZ_MAX: Final = 120  # Maximum operating frequency (NIBE F-series inverter)

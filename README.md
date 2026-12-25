@@ -15,7 +15,7 @@ pump's health come first, and the mode you pick decides how warm the house stays
 
 Set it up once in Home Assistant, and it runs on its own.
 
-It works with NIBE heat pumps today. Other brands are welcome, see
+It works with NIBE heat pumps and the IVT AirX 409 today. Other brands are welcome, see
 [contributing](docs/dev/CONTRIBUTION_GUIDE.md).
 
 <img src="docs/images/price-and-offset.png" alt="One day on a real house: EffektGuard's offset goes up when the price is low and down when it is high" width="760"/>
@@ -44,7 +44,7 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 | You need | Details |
 |---|---|
 | Home Assistant | 2026.11 or newer |
-| Heat pump | NIBE F730, F750, F1155, F1255, F2040, S1155 or S735, through MyUplink, nibe_heatpump or [Modbus](docs/LOCAL_MODBUS.md). Another model? [Ask for it](https://github.com/enoch85/EffektGuard/issues/new?labels=enhancement) |
+| Heat pump | NIBE F730, F750, F1155, F1255, F2040, S1155 or S735, through MyUplink, nibe_heatpump or [Modbus](docs/LOCAL_MODBUS.md). Or [IVT AirX 409](docs/IVT.md). Another model? [Ask for it](https://github.com/enoch85/EffektGuard/issues/new?labels=enhancement) |
 | Electricity price | [GE-Spot](https://github.com/enoch85/ge-spot), with prices from Nord Pool, ENTSO-E, Energy-Charts, Energi Data Service, Strømligning, OMIE, AEMO, ComEd or Amber |
 | Weather forecast | Met.no, which comes with Home Assistant. SMHI, OpenWeatherMap, AccuWeather and others with an hourly forecast work too |
 | Power meter | Optional, for peak protection (otherwise the pump's own current readings) |

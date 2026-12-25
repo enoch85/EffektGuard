@@ -11,6 +11,18 @@
           "nibe_entity": "Skrivbar number-entitet til varmekurvens forskydning (register 47011 på F-serien, f.eks. number.heat_offset_s1_47011)"
         }
       },
+      "ivt": {
+        "title": "IVT-varmepumpe",
+        "description": "EffektGuard styrer pumpen med rumindstillingen i dens manuelle drift, gennem den brugerdefinerede integration Bosch/Buderus Home Comfort. Integrationen skal bruge begge sine forbindelser: cloudadgangen ændrer indstillingen, den lokale adgang aflæser pumpen.\n\nNår alt er sat op, flytter EffektGuard indstillingen op og ned, så lad være med at ændre den i pumpens app.\n\nLad gradminutterne stå tomme i sidste trin: EffektGuard beregner dem ud fra pumpens egne målinger.",
+        "data": {
+          "nibe_entity": "Rumindstilling (manuelt sætpunkt)",
+          "base_room_setpoint": "Grundindstilling"
+        },
+        "data_description": {
+          "nibe_entity": "Varmekredsens manuelle sætpunkt",
+          "base_room_setpoint": "Den rumindstilling, der varmer huset rigtigt uden EffektGuard. EffektGuard arbejder omkring den, 0,9 °C for hvert trin i varmekurvens forskydning."
+        }
+      },
       "gespot": {
         "title": "Konfigurer spotpris-integration",
         "description": "Valgfrit konfigurer spotpris til 15-minutters prisoptimering.\n\n{detection_info}\n\n**Anbefalet:** Brug `current_price` sensor til realtids kvarterspriser.",
@@ -62,6 +74,7 @@
         "description": "Ændr entitetsvalg. Tomme felter ryddes (tilbage til automatisk registrering); forskydningsentiteten og varmepumpemodellen beholder deres tidligere værdier hvis de står tomme. Integrationen genindlæses automatisk.",
         "data": {
           "nibe_entity": "NIBE-entitet for varmekurvens forskydning",
+          "base_room_setpoint": "Grundindstilling",
           "heat_pump_model": "Varmepumpemodel",
           "gespot_entity": "Spotpris-sensor (Current Price Anbefalet)",
           "weather_entity": "Vejr-entitet",
@@ -81,9 +94,12 @@
     },
     "error": {
       "nibe_entity_not_found": "NIBE-enhed ikke fundet",
-      "gespot_entity_not_found": "Spotpris-enhed ikke fundet"
+      "gespot_entity_not_found": "Spotpris-enhed ikke fundet",
+      "ivt_not_manual": "Pumpen følger kun sin rumindstilling i manuel drift. Sæt {mode_entity} til Manuel, og prøv igen (nu: {mode}).",
+      "ivt_entities_missing": "Disse entiteter i Bosch/Buderus Home Comfort er slået fra eller mangler: {entities}. Slå dem til, og prøv igen. Med en ny lokal adgang kan der gå mere end en halv time, før de alle er der."
     },
     "abort": {
+      "ivt_not_found": "Der blev ikke fundet et manuelt sætpunkt for en varmekreds. Tilføj den brugerdefinerede integration Bosch/Buderus Home Comfort med dens cloudadgang, vent, til den er indlæst, og begynd forfra.",
       "reconfigure_successful": "Omkonfigurering gennemført"
     }
   },

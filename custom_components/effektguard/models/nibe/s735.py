@@ -7,12 +7,11 @@ see RatingPoint in models/base.py. Every figure is in const.py, with its source.
 
 from dataclasses import dataclass
 
-from ..base import HeatPumpProfile, RatingPoint, ValidationResult, seasonal_cop_proxy
+from ..base import HeatPumpProfile, RatingPoint, seasonal_cop_proxy
 from ..registry import HeatPumpModelRegistry
 from .f750 import NibeF750Profile
 from ...const import (
     DM_THRESHOLD_START,
-    POWER_VALIDATION_MARGIN,
     S735_BLOCK_FREQ_HZ,
     S735_EN14511_POINTS,
     S735_EXTRACT_AIR_C,
@@ -109,27 +108,3 @@ class NibeS735Profile(HeatPumpProfile):
     def __post_init__(self):
         """Display-only seasonal COP proxy, as the F750's (f750.py __post_init__)."""
         self.cop_curve = seasonal_cop_proxy(self.datasheet_points)
-
-    def validate_power_consumption(
-        self, current_power_kw: float, outdoor_temp: float, flow_temp: float
-    ) -> ValidationResult:
-        """A draw the machine cannot make: its compressor's published maximum plus its heater."""
-        ceiling = (self.typical_electrical_range_kw[1] + self.immersion_heater_kw) * (
-            POWER_VALIDATION_MARGIN
-        )
-        if current_power_kw > ceiling:
-            return ValidationResult(
-                valid=False,
-                severity="warning",
-                message=(
-                    f"Power {current_power_kw:.1f} kW is more than an S735 can draw "
-                    f"({ceiling:.1f} kW with its immersion heater)"
-                ),
-                suggestions=["Check the power sensor's unit and scaling"],
-            )
-        return ValidationResult(
-            valid=True,
-            severity="info",
-            message=f"Power {current_power_kw:.1f} kW is within what an S735 can draw",
-            suggestions=[],
-        )

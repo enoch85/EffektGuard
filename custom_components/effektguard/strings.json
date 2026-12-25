@@ -11,6 +11,18 @@
           "nibe_entity": "The writable number entity for the heating curve offset (register 47011 on F-series, e.g. number.heat_offset_s1_47011, or a MyUplink number ending in heating_offset_climate_system_1)"
         }
       },
+      "ivt": {
+        "title": "IVT Heat Pump",
+        "description": "EffektGuard controls the pump by the room setting of its manual mode, through the custom integration Bosch/Buderus Home Comfort. That integration needs both of its connections: the cloud access changes the setting, the local access reads the pump.\n\nOnce set up, EffektGuard moves the setting up and down, so do not change it in the pump's app.\n\nIn the last step, leave the degree minutes empty: EffektGuard computes them from the pump's own readings.",
+        "data": {
+          "nibe_entity": "Room setting (manual setpoint)",
+          "base_room_setpoint": "Base setting"
+        },
+        "data_description": {
+          "nibe_entity": "The manual setpoint of your heating circuit",
+          "base_room_setpoint": "The room setting that heats the house right without EffektGuard. EffektGuard works around it, 0.9 °C for each step of the heating curve offset."
+        }
+      },
       "gespot": {
         "title": "Configure Spot Price Integration",
         "description": "Optionally configure spot price for 15-minute price optimization.\n\n{detection_info}\n\n**Recommended:** Use `current_price` sensor for real-time quarter-hour pricing.",
@@ -62,6 +74,7 @@
         "description": "Change entity selections. Fields left empty are cleared (back to auto-discovery); the offset entity and heat pump model keep their previous values when left empty. The integration reloads automatically.",
         "data": {
           "nibe_entity": "NIBE Heating Curve Offset Entity",
+          "base_room_setpoint": "Base setting",
           "heat_pump_model": "Heat pump model",
           "gespot_entity": "Spot Price Sensor (Current Price Recommended)",
           "weather_entity": "Weather Entity",
@@ -81,9 +94,12 @@
     },
     "error": {
       "nibe_entity_not_found": "NIBE entity not found",
-      "gespot_entity_not_found": "Spot price entity not found"
+      "gespot_entity_not_found": "Spot price entity not found",
+      "ivt_not_manual": "The pump follows its room setting only in manual mode. Set {mode_entity} to Manual and try again (now: {mode}).",
+      "ivt_entities_missing": "These entities of Bosch/Buderus Home Comfort are turned off or missing: {entities}. Turn them on and try again. With a new local access it can take more than half an hour until all of them are there."
     },
     "abort": {
+      "ivt_not_found": "No manual setpoint of a heating circuit was found. Add the custom integration Bosch/Buderus Home Comfort with its cloud access, wait until it has loaded and start again.",
       "reconfigure_successful": "Reconfiguration successful"
     }
   },

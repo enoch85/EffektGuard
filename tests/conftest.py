@@ -110,6 +110,105 @@ def create_mock_pump():
     return pump
 
 
+_CELSIUS = {"unit_of_measurement": "°C"}
+_PERCENT = {"unit_of_measurement": "%"}
+_WATT = {"unit_of_measurement": "W", "device_class": "power"}
+_ROOM_SETTING = _CELSIUS | {"min": 5.0, "max": 30.0, "step": 0.5}
+# An IVT AirX 409 as bosch_buderus_heating publishes it in a Swedish Home Assistant: the unique id
+# after the gateway's number, the entity (its name shortened), what it read on 25 December 2026
+IVT_AIRX_409 = {
+    "outdoor_temp": ("gateway:outdoor_temperature", "sensor.ute", "5.2", _CELSIUS),
+    "supply_temp": ("gateway:supply_temperature", "sensor.framledning", "41.1", _CELSIUS),
+    "return_temp": ("gateway:return_temperature", "sensor.retur", "38.4", _CELSIUS),
+    "supply_setpoint": (
+        "local_only:heatSources:currentSupplySetpoint",
+        "sensor.borvarde",
+        "37.0",
+        _CELSIUS,
+    ),
+    "controller_output": (
+        "local_only:signals:SRC.SystemPowerSetp",
+        "sensor.effekt",
+        "11",
+        _PERCENT,
+    ),
+    "dhw_top_temp": (
+        "local_only:heatSources:dhw:cylinderTemperature",
+        "sensor.beredare",
+        "43.5",
+        _CELSIUS,
+    ),
+    "status": ("local_only:heatSources:hs1:refrigerant:status", "sensor.status", "heating", {}),
+    "heat_demand": ("heatSources:actualHeatDemand:values", "sensor.varmebehov", "ch", {}),
+    "compressor_hz": ("gateway:modulation", "sensor.modulering", "25.0", _PERCENT),
+    "compressor_power": (
+        "local_only:heatSources:compressor:powerElecActual",
+        "sensor.kompressor",
+        "962.0",
+        _WATT,
+    ),
+    "immersion_power": (
+        "local_only:heatSources:eHeater:powerElecActual",
+        "sensor.tillskott",
+        "0.0",
+        _WATT,
+    ),
+    "indoor_temp": (
+        "local_only:heatingCircuits:hc1:roomtemperature",
+        "sensor.rum",
+        "unknown",
+        _CELSIUS,
+    ),
+    "offset": (
+        "heatingCircuits:hc1:manualRoomSetpoint:control",
+        "number.manuellt_borvarde",
+        "20.0",
+        _ROOM_SETTING,
+    ),
+    "operating_mode": (
+        "heatingCircuits:hc1:operationMode:control",
+        "select.driftlage",
+        "manual",
+        {},
+    ),
+    "hot_water_boost": ("dhwCircuits:dhw1:charge:control", "switch.extra_varmvatten", "off", {}),
+}
+
+
+def add_ivt(hass, *, gateway="101", local_only="local_only:", turned_off=(), **readings):
+    """Add the entities of an IVT AirX 409 to Home Assistant.
+
+    Args:
+        hass: Home Assistant
+        gateway: Its gateway's number
+        local_only: What precedes a path that only the local access gives
+        turned_off: The entities that are turned off, by their key in IVT_AIRX_409
+        readings: What an entity reads instead, by the same key
+
+    Returns:
+        The entity ids, by the same key
+    """
+    from homeassistant.helpers import entity_registry as er
+
+    entity_ids = {}
+    for key, (path, entity_id, reads, attributes) in IVT_AIRX_409.items():
+        domain, _, object_id = entity_id.partition(".")
+        entity_ids[key] = (
+            er.async_get(hass)
+            .async_get_or_create(
+                domain,
+                "bosch_buderus_heating",
+                f"{gateway}:{path.replace('local_only:', local_only)}",
+                suggested_object_id=object_id,
+                disabled_by=er.RegistryEntryDisabler.INTEGRATION if key in turned_off else None,
+            )
+            .entity_id
+        )
+        if key not in turned_off:
+            hass.states.async_set(entity_ids[key], readings.get(key, reads), attributes)
+    return entity_ids
+
+
 def create_mock_price_analyzer():
     """Create a mock PriceAnalyzer for DHW optimizer tests.
 
