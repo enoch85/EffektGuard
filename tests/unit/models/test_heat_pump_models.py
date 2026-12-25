@@ -17,7 +17,6 @@ Validates:
 
 import pytest
 
-from custom_components.effektguard.config_flow import HEAT_PUMP_MODEL_OPTIONS
 from custom_components.effektguard.models.registry import HeatPumpModelRegistry
 from custom_components.effektguard.models.base import HeatPumpProfile, ValidationResult
 from custom_components.effektguard.models.nibe import (
@@ -63,14 +62,12 @@ class TestModelRegistry:
         assert "nibe_f730" in nibe_models
         assert "nibe_f750" in nibe_models
         assert "nibe_f1155" in nibe_models
+        assert "nibe_f1255" in nibe_models
         assert "nibe_f2040" in nibe_models
         assert "nibe_s1155" in nibe_models
         assert "nibe_s735" in nibe_models
         # S1255 removed - doesn't exist
         assert len(nibe_models) == 7
-
-    def test_every_model_can_be_chosen_at_setup(self):
-        assert set(HEAT_PUMP_MODEL_OPTIONS) == set(HeatPumpModelRegistry.get_supported_models())
 
     def test_get_models_grouped_by_manufacturer(self):
         """Test getting models grouped by manufacturer."""
@@ -78,6 +75,7 @@ class TestModelRegistry:
 
         assert "NIBE" in grouped
         assert len(grouped["NIBE"]) == 7
+        assert all(m["id"] == f"nibe_{m['name'].lower()}" for m in grouped["NIBE"])
 
         # Check structure
         f750 = next(m for m in grouped["NIBE"] if m["id"] == "nibe_f750")

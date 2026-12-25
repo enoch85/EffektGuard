@@ -9,8 +9,10 @@ from .f1155 import NibeF1155Profile
 @HeatPumpModelRegistry.register("nibe_f1255")
 @dataclass
 class NibeF1255Profile(NibeF1155Profile):
-    """NIBE F1255. Its manual prints the F1155's EN 14511 output data at every size, so every
-    figure is the F1155's."""
+    """NIBE F1255: every figure is the F1155's.
+
+    Its installer manual prints the F1155's EN 14511 output data at every size.
+    """
 
     model_name: str = "F1255"
     datasheet_source: str = (
