@@ -24,7 +24,7 @@ async def test_reconfigure_connects_a_price_source_added_after_setup():
     flow = EffektGuardConfigFlow()
     flow.hass = MagicMock()
     flow._get_reconfigure_entry = MagicMock(return_value=entry)
-    flow.async_update_reload_and_abort = MagicMock(return_value={"type": "abort"})
+    flow.async_update_and_abort = MagicMock(return_value={"type": "abort"})
 
     form = await flow.async_step_reconfigure()
     assert CONF_GESPOT_ENTITY in form["data_schema"].schema, (
@@ -34,7 +34,7 @@ async def test_reconfigure_connects_a_price_source_added_after_setup():
 
     await flow.async_step_reconfigure({CONF_GESPOT_ENTITY: GESPOT_ENTITY})
 
-    stored = flow.async_update_reload_and_abort.call_args.kwargs["data_updates"]
+    stored = flow.async_update_and_abort.call_args.kwargs["data_updates"]
     assert stored.get(CONF_GESPOT_ENTITY) == GESPOT_ENTITY, (
         f"Reconfigure showed the price entity but stored {stored.get(CONF_GESPOT_ENTITY)!r}: "
         f"the adapter is rebuilt from entry.data on reload and would still have no price source."

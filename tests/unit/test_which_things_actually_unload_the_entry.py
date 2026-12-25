@@ -5,7 +5,7 @@ stays loaded, so the shutdown guards must NOT fire on it and the entities must b
 (`async_update_listeners`) since they are views of the entry.
 
 What DOES unload the entry: the reconfigure flow (changing entity selections - power meter, weather,
-pump model), which ends in `async_update_reload_and_abort` and schedules a full reload; plus manual
+pump model), which schedules a full reload; plus manual
 reload and removal. A restart does not - Home Assistant stops without unloading entries - so the
 coordinator's shutdown also runs from a stop listener
 (tests/unit/test_a_restart_runs_the_shutdown_an_unload_runs.py). The reconfigure case is exactly
@@ -15,14 +15,13 @@ close.
 
 from __future__ import annotations
 
-import ast
-import pathlib
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import async_reload_entry
-from custom_components.effektguard.const import DOMAIN
+from custom_components.effektguard.const import CONF_WEATHER_ENTITY, DOMAIN
 
 
 @pytest.mark.asyncio
@@ -79,34 +78,34 @@ async def test_the_entities_are_told_when_the_entry_changes():
     coordinator.async_update_listeners.assert_called_once_with()
 
 
-def test_the_reconfigure_flow_is_the_one_that_reloads():
+async def test_the_reconfigure_flow_is_the_one_that_reloads(hass, caplog):
     """And it is a real user action: swapping the power meter or the weather entity.
 
-    Checked structurally: the reconfigure step ends in `async_update_reload_and_abort`, Home
-    Assistant's "apply these entity selections and reload the entry" - the FULL teardown the
-    shutdown guards exist for.
+    Once, and without Home Assistant asking the user to report a bug: it does when an entry with an
+    update listener is reloaded by `async_update_reload_and_abort`.
     """
-    source = pathlib.Path("custom_components/effektguard/config_flow.py").read_text()
-    tree = ast.parse(source)
 
-    reloaders = [
-        node.name
-        for node in ast.walk(tree)
-        if isinstance(node, ast.AsyncFunctionDef)
-        and any(
-            isinstance(inner, ast.Call)
-            and isinstance(inner.func, ast.Attribute)
-            and inner.func.attr == "async_update_reload_and_abort"
-            for inner in ast.walk(node)
+    set_up_with = []
+
+    async def setup(hass, entry):
+        set_up_with.append(entry.data[CONF_WEATHER_ENTITY])
+        entry.async_on_unload(entry.add_update_listener(AsyncMock()))
+        return True
+
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_WEATHER_ENTITY: "weather.old"})
+    entry.add_to_hass(hass)
+    with (
+        patch("custom_components.effektguard.async_setup_entry", side_effect=setup),
+        patch("custom_components.effektguard.async_unload_entry", return_value=True) as unload,
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        flow = await entry.start_reconfigure_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {CONF_WEATHER_ENTITY: "weather.new"}
         )
-    ]
+        await hass.async_block_till_done()
 
-    assert reloaders, (
-        "no step in the config flow calls `async_update_reload_and_abort`. Something must force a "
-        "full reload when the entity selections change - the adapters are built from entry.data at "
-        "setup and would otherwise keep pointing at the old entities."
-    )
-    assert all("reconfigure" in name for name in reloaders), (
-        f"{reloaders} force a full entry reload. Only the reconfigure step should: it is the one "
-        f"that changes which entities the adapters are built from."
-    )
+    assert result["reason"] == "reconfigure_successful"
+    unload.assert_called_once()
+    assert set_up_with == ["weather.old", "weather.new"]
+    assert "update listener" not in caplog.text

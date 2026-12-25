@@ -108,7 +108,7 @@ async def test_reconfigure_offers_and_stores_the_method():
     flow = EffektGuardConfigFlow()
     flow.hass = MagicMock()
     flow._get_reconfigure_entry = MagicMock(return_value=entry)
-    flow.async_update_reload_and_abort = MagicMock(return_value={"type": "abort"})
+    flow.async_update_and_abort = MagicMock(return_value={"type": "abort"})
 
     form = await flow.async_step_reconfigure()
     fields = [k for k in form["data_schema"].schema if k == CONF_INDOOR_TEMP_METHOD]
@@ -119,5 +119,5 @@ async def test_reconfigure_offers_and_stores_the_method():
 
     await flow.async_step_reconfigure({CONF_INDOOR_TEMP_METHOD: "median"})
 
-    stored = flow.async_update_reload_and_abort.call_args.kwargs["data_updates"]
+    stored = flow.async_update_and_abort.call_args.kwargs["data_updates"]
     assert stored[CONF_INDOOR_TEMP_METHOD] == "median"
