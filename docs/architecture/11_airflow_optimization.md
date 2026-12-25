@@ -70,8 +70,17 @@ grace period is over:
   There is no maximum run time.
 - Once back at normal, it is not enhanced again for 15 min (`NIBE_VENTILATION_MIN_REST_DURATION`).
 - `NibeAdapter.set_enhanced_ventilation` writes at most every 5 min and skips a write when the
-  switch already shows the wanted state.
-- Switching `switch.effektguard_enable_optimization` off returns the fan to normal; so does turning
-  the airflow switch off.
-- With the airflow switch off, other setting changes leave the fan alone once it has been seen at
-  normal.
+  switch already shows the wanted state. The end of EffektGuard's own boost waits for neither.
+
+EffektGuard ends the boost it started and no other (`_end_our_fan_boost`): when the decision returns
+`standard`, when the airflow switch or `switch.effektguard_enable_optimization` is turned off, and
+when it is unloaded or Home Assistant stops. A boost the household turned on is left alone, also
+while the airflow switch is on.
+
+The pump's switch tells the two apart. Once it has read off, a boost is the household's unless
+EffektGuard starts it. When nothing tells whose a running boost is, it is left on, and it can be
+EffektGuard's own:
+
+- after a restart, if the stop never reached the pump: Home Assistant was cut off, or the switch did
+  not answer;
+- if the switch drops out and reads off once more before it has shown EffektGuard's boost.

@@ -726,7 +726,7 @@ class NibeAdapter:
 
         Args:
             enabled: True to enable enhanced ventilation, False for normal
-            force_write: Bypass cooldown when disabling all EffektGuard control.
+            force_write: Bypass cooldown and redundant state check when ending EffektGuard's own boost.
 
         Returns:
             True if ventilation was set, False if skipped/failed
@@ -753,7 +753,7 @@ class NibeAdapter:
 
         # Check if already in desired state (avoid redundant API calls)
         current_is_on = state.state == "on"
-        if current_is_on == enabled:
+        if current_is_on == enabled and not force_write:
             _LOGGER.debug(
                 "Ventilation already %s, skipping redundant call",
                 "ENHANCED" if enabled else "NORMAL",
@@ -793,15 +793,6 @@ class NibeAdapter:
         except (HomeAssistantError, AttributeError, OSError, ValueError, TypeError) as err:
             _LOGGER.error("Failed to set enhanced ventilation: %s", err)
             return False
-
-    @property
-    def has_ventilation_control(self) -> bool:
-        """Whether an increased-ventilation switch is configured or was discovered.
-
-        Distinguishes "this pump has no fan to neutralize" from "the fan's switch is
-        momentarily unavailable" - the OFF transition must refuse the latter, not skip it.
-        """
-        return self._entity_cache.get("increased_ventilation") is not None
 
     async def is_enhanced_ventilation_active(self) -> bool | None:
         """Check if enhanced ventilation is currently active.

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
@@ -294,15 +294,16 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 self.heat_pump_model.model_name,
             )
 
-        # Track airflow enhancement state for minimum duration enforcement
+        # When the fan boost EFFEKTGUARD started began, while it runs. None: the fan is at normal, or
+        # its boost is the household's, which is none of our business - see _end_our_fan_boost
         self._airflow_enhance_start: datetime | None = None
         # How long the airflow optimizer asked this enhancement to run (15-60 min, by deficit).
         # This bounds the fan's minimum run time so a marginal decision cannot cycle it every tick.
         self._airflow_enhance_minutes: int = NIBE_VENTILATION_MIN_ENHANCED_DURATION
         # When the fan last returned to normal, so it cannot be re-enhanced on the very next tick.
         self._airflow_normal_since: datetime | None = None
-        # The optimizer is off and the fan has been seen at normal: a boost is the household's own
-        self._fan_left_alone = False
+        # Unsubscribes the fan switch's off watch - see _watch_the_fan
+        self._fan_listener = None
 
         if demand_periods:
             try:
@@ -1014,6 +1015,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # high-temperature cycle nobody asked for and nobody is left to stop. Only ours - a
             # boost the owner started from the pump panel is none of our business.
             await self._cancel_our_dhw_boost()
+            # And our own fan boost: after a restart nothing can tell whose it is. The switch is watched
+            # until then - the household can take the boost over while the pump answers.
+            await self._end_our_fan_boost()
+            unsub_fan = getattr(self, "_fan_listener", None)
+            if unsub_fan is not None:
+                unsub_fan()
+                self._fan_listener = None
 
             # Save learning state
             if self.adaptive_learning or self.thermal_predictor or self.weather_learner:
@@ -1909,9 +1917,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     else:
                         await self._apply_airflow_decision(airflow_decision)
                 else:
-                    _LOGGER.debug("Airflow optimization disabled - not applying control")
-                    if await self.nibe.is_enhanced_ventilation_active() is False:
-                        self._fan_left_alone = True
+                    _LOGGER.debug("Airflow optimization disabled - starting no boost")
+                    if apply:
+                        # Still ours if the pump refused the stop when the switch was turned off
+                        await self._end_our_fan_boost()
 
             except (AttributeError, ValueError, TypeError) as err:
                 _LOGGER.warning("Airflow evaluation failed: %s", err)
@@ -2115,9 +2124,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     return
 
             if await self._write_enhanced_ventilation(True):
-                self._airflow_enhance_start = now
+                # From the last start, if the first never showed. Not ours any more if it read off.
+                if self._airflow_enhance_start is not None:
+                    self._airflow_enhance_start = now
                 self._airflow_normal_since = None
-                self._fan_left_alone = False
                 # The optimizer's own recommendation, floored so a decision that carries no
                 # duration still cannot produce a five-minute burst.
                 self._airflow_enhance_minutes = max(
@@ -2131,24 +2141,57 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 )
             return
 
-        if not is_enhanced:
-            _LOGGER.debug("Ventilation at normal - %s", decision.reason)
+        if self._airflow_enhance_start is None:
+            _LOGGER.debug(
+                "Ventilation %s - %s",
+                "enhanced, not ours to end" if is_enhanced else "at normal",
+                decision.reason,
+            )
             return
 
-        if self._airflow_enhance_start is not None:
-            elapsed = (now - self._airflow_enhance_start).total_seconds() / 60
-            if elapsed < self._airflow_enhance_minutes:
-                _LOGGER.debug(
-                    "Ventilation: keeping enhanced for %d more min (the optimizer asked for %d)",
-                    int(self._airflow_enhance_minutes - elapsed),
-                    self._airflow_enhance_minutes,
-                )
-                return
+        elapsed = (now - self._airflow_enhance_start).total_seconds() / 60
+        if elapsed < self._airflow_enhance_minutes:
+            _LOGGER.debug(
+                "Ventilation: keeping enhanced for %d more min (the optimizer asked for %d)",
+                int(self._airflow_enhance_minutes - elapsed),
+                self._airflow_enhance_minutes,
+            )
+            return
 
-        if await self._write_enhanced_ventilation(False):
-            self._airflow_enhance_start = None
-            self._airflow_normal_since = now
+        if await self._end_our_fan_boost():
             _LOGGER.info("🌀 Ventilation NORMAL: OFF - %s", decision.reason)
+
+    def _watch_the_fan(self) -> None:
+        """Watch the fan switch for off between control cycles, as setup_lux_listener does the lux.
+
+        An off reading ends our claim: on again after it, the boost is the household's. Unavailable
+        or unknown says nothing - ours may well be running.
+        """
+        if self._fan_listener is not None:
+            return
+
+        @callback
+        def _fan_changed(event) -> None:
+            state = event.data["new_state"]
+            if state is not None and state.state == STATE_OFF:
+                self._airflow_enhance_start = None
+
+        self._fan_listener = async_track_state_change_event(
+            self.hass, [self.nibe.entity_cache["increased_ventilation"]], _fan_changed
+        )
+
+    async def _end_our_fan_boost(self) -> bool:
+        """Return the fan to normal if EffektGuard boosted it. False while its boost may run on.
+
+        The ONE way EffektGuard ends a boost, so that it never ends one the household turned on.
+        """
+        if self._airflow_enhance_start is None:
+            return True
+        if not await self._write_enhanced_ventilation(False):
+            return False
+        self._airflow_enhance_start = None
+        self._airflow_normal_since = dt_util.utcnow()
+        return True
 
     def _is_dhw_start_rate_limited(self, now_time: datetime) -> bool:
         """True if the last hot-water boost started too recently to start another.
@@ -2710,24 +2753,30 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         return await self.nibe.set_curve_offset(offset, force_write=force_write)
 
-    async def _write_enhanced_ventilation(
-        self, enabled: bool, *, force_write: bool = False
-    ) -> bool:
+    async def _write_enhanced_ventilation(self, enabled: bool) -> bool:
         """The ONE way this integration commands the exhaust fan. Returns whether it wrote.
+
+        And the one place that records a boost as ours, before the write: the switch can change again
+        while the pump answers. A start that failed is no new claim.
 
         Same race as the curve offset: written from the control loop, so it rides the same in-flight
         refresh. Worse on a reload - the dead coordinator can switch the fan ON while the new one
-        starts up believing it is off, and nothing is left that will ever turn it off again.
+        starts up believing it is off, and nothing is left that will ever turn it off again. So a
+        shut-down coordinator starts no boost. Stopping is not refused - it is the cleanup.
         """
-        if self._shutdown_requested:
-            _LOGGER.debug(
-                "Coordinator is shut down - refusing to set enhanced ventilation to %s. The entry "
-                "is unloaded; the fan is not its to command.",
-                enabled,
-            )
+        if enabled and self._shutdown_requested:
+            _LOGGER.debug("Coordinator is shut down - refusing to enhance ventilation")
             return False
 
-        return await self.nibe.set_enhanced_ventilation(enabled, force_write=force_write)
+        newly_ours = enabled and self._airflow_enhance_start is None
+        if newly_ours:
+            self._airflow_enhance_start = dt_util.utcnow()
+            self._watch_the_fan()
+        # A stop does not wait for the pause between two writes, or for the switch to show the boost
+        written = await self.nibe.set_enhanced_ventilation(enabled, force_write=not enabled)
+        if newly_ours and not written:
+            self._airflow_enhance_start = None
+        return written
 
     async def async_set_offset(self, offset: float, *, force_write: bool = False) -> int | None:
         """Apply heating curve offset to NIBE system.
@@ -2788,25 +2837,15 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             self.hass.config_entries.async_update_entry(self.entry, data=disabled_data)
 
     async def _put_the_pump_back_on_its_curve(self) -> str | None:
-        """Offset 0, our hot-water boost cancelled, the fan back to normal. Caller holds the lock.
+        """Offset 0, our hot-water boost and our fan boost ended. Caller holds the lock.
 
         Returns what could not be confirmed neutral, or None. Shared by OFF and by unloading the
         integration, so turning it off and disabling or removing it leave the pump the same way.
         """
         applied_offset = await self.async_set_offset(0.0, force_write=True)
         await self._cancel_our_dhw_boost()
-        is_enhanced = await self.nibe.is_enhanced_ventilation_active()
-        if is_enhanced is None and self.nibe.has_ventilation_control:
-            # The fan may be enhanced and the switch cannot say.
-            return (
-                "Cannot confirm the NIBE ventilation is back to normal - "
-                "the ventilation switch is unavailable"
-            )
-        if is_enhanced:
-            if not await self._write_enhanced_ventilation(False, force_write=True):
-                return "Could not return NIBE ventilation to its normal setting"
-            self._airflow_enhance_start = None
-            self._airflow_normal_since = dt_util.utcnow()
+        if not await self._end_our_fan_boost():
+            return "Could not return NIBE ventilation to its normal setting"
         if applied_offset != 0:
             return "Could not reset the NIBE heating offset to neutral"
         return None
@@ -3023,27 +3062,11 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             airflow_enabled = options[CONF_ENABLE_AIRFLOW_OPTIMIZATION]
             _LOGGER.debug("Updated airflow optimization: %s", airflow_enabled)
 
-            # If disabling, turn off enhanced ventilation if active. This runs on every setting
-            # change, so not once the fan is left to the household.
-            if airflow_enabled:
-                self._fan_left_alone = False
-            else:
-                self._airflow_enhance_start = None
-                try:
-                    if (
-                        not self._fan_left_alone
-                        and await self.nibe.is_enhanced_ventilation_active()
-                    ):
-                        await self._write_enhanced_ventilation(False)
-                        _LOGGER.info("Disabled enhanced ventilation on airflow optimizer disable")
-                    # As they are now: either can have changed while the pump answered
-                    if (
-                        not self.entry.data.get(CONF_ENABLE_AIRFLOW_OPTIMIZATION, False)
-                        and await self.nibe.is_enhanced_ventilation_active() is False
-                    ):
-                        self._fan_left_alone = True
-                except (AttributeError, ValueError, OSError) as err:
-                    _LOGGER.warning("Failed to disable enhanced ventilation: %s", err)
+            # Switched off, the boost it started ends with it. Under the control lock: a cycle can be
+            # starting it.
+            if not airflow_enabled and self._airflow_enhance_start is not None:
+                async with self._control_lock:
+                    await self._end_our_fan_boost()
 
         # Update airflow rates if changed
         if self.airflow_optimizer:
