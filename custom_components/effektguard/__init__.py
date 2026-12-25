@@ -26,13 +26,14 @@ from homeassistant.exceptions import (
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .adapters import PUMP_ADAPTERS
 from .adapters.gespot_adapter import GESpotAdapter
-from .adapters.nibe_adapter import NibeAdapter
 from .adapters.weather_adapter import WeatherAdapter
 from .const import (
     CONF_TARGET_INDOOR_TEMP,
     ATTR_DURATION,
     ATTR_OFFSET,
+    CONF_HEAT_PUMP_MODEL,
     CONF_INDOOR_TEMP_METHOD,
     CONF_NIBE_TEMP_LUX_ENTITY,
     CONFIG_ENTRY_MINOR_VERSION,
@@ -55,6 +56,7 @@ from .const import (
     SERVICE_RESET_PRICE_COMPARISON,
 )
 from .coordinator import EffektGuardCoordinator, held_target_of
+from .models import HeatPumpModelRegistry
 from .optimization.decision_engine import DecisionEngine
 from .optimization.effect_layer import EffectManager
 from .optimization.price_layer import PriceAnalyzer
@@ -298,8 +300,9 @@ async def _create_coordinator(
     This factory function creates all dependencies and injects them into
     the coordinator following clean architecture principles.
     """
-    # Create data adapters
-    nibe_adapter = NibeAdapter(hass, entry.data)
+    # Create data adapters: the heat pump's by the manufacturer of its model
+    model = HeatPumpModelRegistry.get_model_or_default(entry.data.get(CONF_HEAT_PUMP_MODEL))
+    nibe_adapter = PUMP_ADAPTERS[model.manufacturer](hass, entry.data)
     gespot_adapter = GESpotAdapter(hass, entry.data)
 
     # weather_entity is written only to entry.data (config and reconfigure flows), never to

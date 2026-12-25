@@ -61,8 +61,9 @@ All paths under `custom_components/effektguard/`.
 
 ## How the pieces are wired
 
-- `__init__.py` builds the adapters, a `PriceAnalyzer`, an `EffectManager`, a `ThermalModel` from
-  the thermal-mass option, and the `DecisionEngine`, which creates its own layers.
+- `__init__.py` builds the adapters (the pump's by the model's manufacturer), a `PriceAnalyzer`, an
+  `EffectManager`, a `ThermalModel` from the thermal-mass option, and the `DecisionEngine`, which
+  creates its own layers.
 - The coordinator creates the learning objects (`ThermalStatePredictor`, `AdaptiveThermalModel`,
   `WeatherPatternLearner`); after that the engine's `thermal` is the `AdaptiveThermalModel`, set
   to the owner's thermal mass. What it learns does not change it.

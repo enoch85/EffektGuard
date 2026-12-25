@@ -95,6 +95,7 @@ class HeatPumpProfile(ABC):
     model_name: str
     manufacturer: str
     model_type: str  # e.g., "F-series ASHP", "S-series GSHP"
+    setup_note: str  # In brackets after the name in the setup's model list, e.g. "GSHP"
 
     # Power characteristics
     rated_power_kw: tuple[float, float]  # (min, max) heat output

@@ -4,6 +4,9 @@ Central registry that manages all supported heat pump models across manufacturer
 Allows lookup by model ID and provides discovery of supported models.
 """
 
+from string import digits
+
+from ..const import DEFAULT_HEAT_PUMP_MODEL
 from .base import HeatPumpProfile
 
 
@@ -47,6 +50,11 @@ class HeatPumpModelRegistry:
         return cls._models[model_id]()
 
     @classmethod
+    def get_model_or_default(cls, model_id: str | None) -> HeatPumpProfile:
+        """Get model profile instance by ID, or the default model's when the ID is unknown."""
+        return cls.get_model(model_id if model_id in cls._models else DEFAULT_HEAT_PUMP_MODEL)
+
+    @classmethod
     def get_supported_models(cls) -> list[str]:
         """Get list of all supported model IDs.
 
@@ -72,23 +80,15 @@ class HeatPumpModelRegistry:
         ]
 
     @classmethod
-    def get_models_grouped_by_manufacturer(cls) -> dict[str, list[dict[str, str]]]:
-        """Get models grouped by manufacturer for UI display.
+    def get_model_labels(cls) -> dict[str, str]:
+        """Get the models as the setup lists them, by brand and series.
 
         Returns:
-            Dict mapping manufacturer to list of {id, name, series} dicts
+            Dict mapping model ID to label, e.g. "NIBE F1155 (GSHP)"
         """
-        grouped: dict[str, list[dict[str, str]]] = {}
-
-        for model_id in cls._models:
-            profile = cls.get_model(model_id)
-            mfr = profile.manufacturer
-
-            if mfr not in grouped:
-                grouped[mfr] = []
-
-            grouped[mfr].append(
-                {"id": model_id, "name": profile.model_name, "model_type": profile.model_type}
+        return {
+            model_id: f"{profile.manufacturer} {profile.model_name} ({profile.setup_note})"
+            for model_id, profile in sorted(
+                cls._models.items(), key=lambda item: item[0].rstrip(digits)
             )
-
-        return grouped
+        }

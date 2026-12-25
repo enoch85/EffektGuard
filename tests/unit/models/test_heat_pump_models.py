@@ -15,8 +15,13 @@ Validates:
 - Power validation logic
 """
 
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
+from custom_components.effektguard import models
 from custom_components.effektguard.models.registry import HeatPumpModelRegistry
 from custom_components.effektguard.models.base import HeatPumpProfile, ValidationResult
 from custom_components.effektguard.models.nibe import (
@@ -68,19 +73,28 @@ class TestModelRegistry:
         assert "nibe_s735" in nibe_models
         # S1255 removed - doesn't exist
         assert len(nibe_models) == 7
+        for model_id in nibe_models:
+            name = HeatPumpModelRegistry.get_model(model_id).model_name
+            assert model_id == f"nibe_{name.lower()}"
 
-    def test_get_models_grouped_by_manufacturer(self):
-        """Test getting models grouped by manufacturer."""
-        grouped = HeatPumpModelRegistry.get_models_grouped_by_manufacturer()
+    def test_the_package_registers_every_profile(self):
+        """In a new interpreter: here, this file's own import of the profiles registers them."""
+        package = Path(models.__file__).parent
+        code = (
+            f"from {models.__name__} import HeatPumpModelRegistry\n"
+            "print(*HeatPumpModelRegistry.get_supported_models())"
+        )
+        registered = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=package.parents[2],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
 
-        assert "NIBE" in grouped
-        assert len(grouped["NIBE"]) == 7
-        assert all(m["id"] == f"nibe_{m['name'].lower()}" for m in grouped["NIBE"])
-
-        # Check structure
-        f750 = next(m for m in grouped["NIBE"] if m["id"] == "nibe_f750")
-        assert f750["name"] == "F750"
-        assert f750["model_type"] == "F-series ASHP"
+        assert sorted(registered) == sorted(
+            f"{profile.parent.name}_{profile.stem}" for profile in package.glob("*/[!_]*.py")
+        )
 
 
 class TestNibeF750Profile:

@@ -57,6 +57,7 @@ class NibeF730Profile(HeatPumpProfile):
     model_name: str = "F730"
     manufacturer: str = "NIBE"
     model_type: str = "F-series ASHP"
+    setup_note: str = "6kW ASHP"
 
     # SOURCED: F730 Installer Manual, menu 4.9.3 "start addition" factory default -700,
     # same additive-heat control as the F750.

@@ -75,7 +75,6 @@ from .const import (
     STARTUP_GRACE_UPDATES,
     UPDATE_INTERVAL_MINUTES,
 )
-from .models.nibe import NibeF750Profile
 from .models.registry import HeatPumpModelRegistry
 from .optimization.adaptive_learning import AdaptiveThermalModel
 from .optimization.airflow_optimizer import AirflowOptimizer
@@ -180,16 +179,14 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # Load heat pump model profile from the single registry
         # (models self-register via decorator in models/nibe/)
         model_key = entry.data.get(CONF_HEAT_PUMP_MODEL, DEFAULT_HEAT_PUMP_MODEL)
-        try:
-            self.heat_pump_model = HeatPumpModelRegistry.get_model(model_key)
-        except ValueError:
+        if model_key not in HeatPumpModelRegistry.get_supported_models():
             _LOGGER.warning(
                 "Unknown heat pump model '%s', falling back to %s - "
                 "check the heat pump model setting",
                 model_key,
                 DEFAULT_HEAT_PUMP_MODEL,
             )
-            self.heat_pump_model = NibeF750Profile()  # type: ignore[call-arg]
+        self.heat_pump_model = HeatPumpModelRegistry.get_model_or_default(model_key)
 
         _LOGGER.info(
             "Loaded heat pump model: %s (%s)",
