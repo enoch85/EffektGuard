@@ -1,14 +1,12 @@
 """The thermostat must not offer a setpoint the safety layer will fight.
 
-The safety floor (MIN_TEMP_LIMIT, 18.0 °C, unless the owner sets it lower in the options) is the
-absolute floor: below it the safety layer fires MAX_OFFSET as an emergency. A settable minimum below
-the floor produces a limit cycle - above the floor the comfort layer reads an overshoot and cuts to
-MIN_OFFSET, below it safety commands MAX_OFFSET, and every safety boost is is_emergency=True so it
-bypasses the volatility blocker.
+The safety floor (18 °C unless the owner lowers it) is absolute: below it the safety layer fires
+MAX_OFFSET as an emergency. A settable minimum below the floor produces a limit cycle - above the
+floor the comfort layer reads an overshoot and cuts to MIN_OFFSET, below it safety commands
+MAX_OFFSET, and every safety boost is is_emergency=True so it bypasses the volatility blocker.
 
-The lowest target is one default tolerance above the safety floor, on the thermostat and in the
-engine, which clamps any stored target below it up to it - stored options, migration or a
-hand-edited entry alike.
+The lowest target is one default tolerance above that floor, and the engine clamps any stored target
+below it up to it - stored options, migration or a hand-edited entry alike.
 """
 
 from __future__ import annotations
@@ -17,12 +15,17 @@ from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.data_entry_flow import InvalidData
+from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.effektguard import _create_coordinator, async_reload_entry
 from custom_components.effektguard.adapters.nibe_adapter import NibeState
 from custom_components.effektguard.climate import EffektGuardClimate
 from custom_components.effektguard.const import (
     CONF_MIN_TEMP_LIMIT,
+    DEFAULT_INDOOR_TEMP,
     DEFAULT_TOLERANCE,
+    DOMAIN,
     MAX_OFFSET,
     MIN_OFFSET,
     MIN_TEMP_LIMIT,
@@ -35,7 +38,7 @@ from custom_components.effektguard.optimization.price_layer import PriceAnalyzer
 from custom_components.effektguard.optimization.thermal_layer import ThermalModel
 
 
-def _engine(target: float, floor: float = MIN_TEMP_LIMIT) -> DecisionEngine:
+def _engine(target: float) -> DecisionEngine:
     return DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
@@ -49,7 +52,6 @@ def _engine(target: float, floor: float = MIN_TEMP_LIMIT) -> DecisionEngine:
             "heat_loss_coefficient": 150.0,
             "thermal_mass": 0.7,
             "insulation_quality": 1.0,
-            CONF_MIN_TEMP_LIMIT: floor,
         },
         heat_pump_model=NibeF750Profile(),
     )
@@ -71,28 +73,74 @@ def _state(indoor: float) -> NibeState:
     )
 
 
-@pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT_LOWEST, 16.5, MIN_TEMP_LIMIT])
-def test_the_thermostat_does_not_offer_a_setpoint_below_the_safety_floor(floor):
-    """The thermostat and the engine must agree on the lowest target, clear of the safety floor."""
-    entry = MagicMock()
-    entry.entry_id = "entry_1"
-    entry.data = {}
-    entry.options = {CONF_MIN_TEMP_LIMIT: floor}
-    offered = EffektGuardClimate(MagicMock(), entry).min_temp
-    held = _engine(target=floor - 3.0, floor=floor).target_temp
+async def _submit_form(hass, entry, **changed) -> None:
+    """The gear icon: the form as Home Assistant serves and checks it."""
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    sections = {str(section): {} for section in form["data_schema"].schema}
+    sections["optimization_settings"] = changed
+    await hass.config_entries.options.async_configure(form["flow_id"], sections)
+    await hass.async_block_till_done()
 
-    # The invariant, not a constant's name: the lowest target must sit far enough above the safety
-    # floor that the comfort band around it clears the floor entirely.
-    assert offered >= floor + DEFAULT_TOLERANCE, (
-        f"With the safety floor at {floor} °C the thermostat offers {offered} °C, which does not "
-        f"clear it by a tolerance ({DEFAULT_TOLERANCE} °C). A target sitting AT the floor puts the "
-        f"lower half of its own comfort band inside the emergency zone: ordinary control noise then "
-        f"trips a full MAX_OFFSET boost that bypasses the volatility blocker."
-    )
-    assert held == offered, (
-        f"With the safety floor at {floor} °C the thermostat offers {offered} °C as the lowest "
-        f"target and the engine holds {held} °C. Two answers to one question."
-    )
+
+@pytest.mark.parametrize(
+    "chosen,floor", [(MIN_TEMP_LIMIT_LOWEST, MIN_TEMP_LIMIT_LOWEST), (16.24, 16.2)]
+)
+async def test_the_floor_the_owner_sets_is_everyones_floor(
+    hass, enable_custom_integrations, chosen, floor
+):
+    """The thermostat, the engine and hot water share one floor as it moves, and from setup."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    coordinator = await _create_coordinator(hass, entry)
+    hass.data[DOMAIN] = {entry.entry_id: coordinator}
+    entry.add_update_listener(async_reload_entry)
+    thermostat = EffektGuardClimate(coordinator, entry)
+    thermostat.hass, thermostat.async_write_ha_state = hass, MagicMock()
+
+    async def everyone_holds(target: float, floor: float) -> None:
+        assert entry.options[CONF_MIN_TEMP_LIMIT] == floor
+        assert thermostat.min_temp == floor + DEFAULT_TOLERANCE
+        assert thermostat.native_target_temperature == target
+        for running in (coordinator, await _create_coordinator(hass, entry)):
+            engine, hot_water = running.engine, running.dhw_optimizer
+            assert engine.target_temp == target
+            for room, cold in ((floor - 0.01, True), (floor, False)):
+                state = _state(room)
+                decision = engine.calculate_decision(state, None, None, 0.0, state.power_kw)
+                assert decision.is_emergency == cold
+                dm, stops = state.degree_minutes, hot_water.scheduled_dhw_abort_conditions()
+                assert (hot_water.hot_water_unsafe_reason(dm, room) is not None) == cold
+                assert hot_water.check_abort_conditions(stops, dm, room, target)[0] == cold
+
+    await _submit_form(hass, entry)  # saved untouched
+    await everyone_holds(DEFAULT_INDOOR_TEMP, MIN_TEMP_LIMIT)
+
+    await _submit_form(hass, entry, min_temp_limit=chosen)
+    await everyone_holds(DEFAULT_INDOOR_TEMP, floor)
+
+    target = 17.0  # only a lowered floor allows it
+    await thermostat.async_set_temperature(temperature=target)
+    await hass.async_block_till_done()
+    await everyone_holds(target, floor)
+
+    await _submit_form(hass, entry, min_temp_limit=MIN_TEMP_LIMIT)  # raised over the target
+    await everyone_holds(MIN_TEMP_LIMIT + DEFAULT_TOLERANCE, MIN_TEMP_LIMIT)
+
+    await _submit_form(hass, entry, min_temp_limit=chosen)  # and lowered: the target is back
+    await _submit_form(hass, entry)  # another setting saved later
+    await everyone_holds(target, floor)
+
+
+@pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT_LOWEST - 0.1, MIN_TEMP_LIMIT + 0.1])
+async def test_the_form_refuses_a_floor_outside_its_range(hass, enable_custom_integrations, floor):
+    """The engine trusts what is stored, so this is where a floor of 5 °C stops."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    with pytest.raises(InvalidData):
+        await _submit_form(hass, entry, min_temp_limit=floor)
+
+    assert CONF_MIN_TEMP_LIMIT not in entry.options
 
 
 @pytest.mark.parametrize("indoor", [17.9, 16.0, 15.0])
@@ -113,41 +161,38 @@ def test_a_setpoint_below_the_floor_is_answered_with_an_emergency(indoor):
     )
 
 
-@pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT_LOWEST, MIN_TEMP_LIMIT])
-def test_the_house_is_not_driven_between_the_two_extremes(floor):
-    """The limit cycle, in one assertion, exercised against a stored target 3 °C under the floor.
+def test_the_house_is_not_driven_between_the_two_extremes():
+    """The limit cycle, in one assertion, exercised against a stored target of 15 °C.
 
-    With a 15 °C target and the floor at 18 °C the comfort layer read 19.0 °C as an overshoot and
-    cut to MIN_OFFSET while safety read 17.9 °C as an emergency and commanded MAX_OFFSET. HA keeps
-    the stored value across the upgrade, so the ENGINE must clamp the target - not just the slider -
-    to protect existing owners. The same holds at a floor the owner set lower.
+    With a 15 °C target the comfort layer read 19.0 °C as an overshoot and cut to MIN_OFFSET while
+    safety read 17.9 °C as an emergency and commanded MAX_OFFSET. HA keeps the stored value across
+    the upgrade, so the ENGINE must clamp the target - not just the slider - to protect existing
+    owners.
     """
-    engine = _engine(target=floor - 3.0, floor=floor)
+    engine = _engine(target=15.0)
 
     hot = engine.calculate_decision(
-        nibe_state=_state(floor + 1.0),
+        nibe_state=_state(19.0),
         price_data=None,
         weather_data=None,
         current_peak=0.0,
         current_power=2.0,
     )
     cold = engine.calculate_decision(
-        nibe_state=_state(floor - 0.1),
+        nibe_state=_state(17.9),
         price_data=None,
         weather_data=None,
         current_peak=0.0,
         current_power=2.0,
     )
 
-    # The defect is the COMFORT end, not the span: safety legitimately commands +10 below the floor,
-    # so a span measured from a quiet baseline is ~10 whether healthy or not. Assert the thing that
-    # broke: the engine must not slam the heat off in a house its own safety layer is about to call
-    # cold.
-    assert cold.is_emergency, f"precondition: {floor - 0.1} °C is below the safety floor"
+    # The defect is the COMFORT end, not the span: safety legitimately commands +10 below 18 °C, so a
+    # span measured from a quiet baseline is ~10 whether healthy or not. Assert the thing that broke:
+    # the engine must not slam the heat off in a house its own safety layer is about to call cold.
     assert hot.offset > MIN_OFFSET / 2, (
-        f"With the floor at {floor} °C, a stored target of {floor - 3.0} °C and the house at "
-        f"{floor + 1.0} °C, the engine commands {hot.offset:+.2f} - it reads the house as badly "
-        f"overheated and slams the heat off. At {floor - 0.1} °C it commands {cold.offset:+.2f}: "
-        f"the safety layer calls the same house an emergency. A target the safety layer will fight "
-        f"is not a target."
+        f"With a stored target of 15 °C and the house at 19.0 °C, the engine commands "
+        f"{hot.offset:+.2f} - it reads the house as badly overheated and slams the heat off. One "
+        f"degree lower, at 17.9 °C, it commands {cold.offset:+.2f}: the safety layer calls the same "
+        f"house an emergency. The pump is driven between the extremes for as long as the setpoint "
+        f"stands. A target the safety layer will fight is not a target."
     )

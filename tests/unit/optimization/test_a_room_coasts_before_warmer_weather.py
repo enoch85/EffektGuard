@@ -6,13 +6,12 @@ from datetime import timedelta
 import pytest
 
 from custom_components.effektguard.const import (
+    DEFAULT_TOLERANCE,
     MIN_OFFSET,
     MIN_TEMP_LIMIT,
     MIN_TEMP_LIMIT_LOWEST,
     SAFETY_EMERGENCY_OFFSET,
-    WARM_WEATHER_COAST_SAFETY_MARGIN,
 )
-from custom_components.effektguard.utils.safety_floor import lowest_target_for
 from tests.unit.optimization.test_a_warm_room_waits_for_cheaper_hours import (
     NOW,
     _engine,
@@ -116,7 +115,7 @@ def test_warm_weather_does_not_override_existing_control_guards(freezer, case):
     elif case == "cold_room":
         state = replace(state, indoor_temp=17.0)
     elif case == "safety_at_savings_floor":
-        engine.target_temp = lowest_target_for(MIN_TEMP_LIMIT)
+        engine.target_temp = MIN_TEMP_LIMIT + DEFAULT_TOLERANCE
         engine.config["optimization_mode"] = "savings"
         engine.update_mode_config()
         state = replace(state, indoor_temp=MIN_TEMP_LIMIT - 0.1)
@@ -133,35 +132,18 @@ def test_warm_weather_does_not_override_existing_control_guards(freezer, case):
         assert decision.offset == _decide(control, state, weather).offset
 
 
-@pytest.mark.parametrize("room,coasts", [(18.6, False), (18.7, True)])
-def test_a_low_target_coasts_only_well_above_the_hard_floor(freezer, room, coasts):
-    """Savings at 18.5 keeps 17.5, under MIN_TEMP_LIMIT: the room's own floor is no margin there."""
+@pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT, MIN_TEMP_LIMIT_LOWEST])
+@pytest.mark.parametrize("above,coasts", [(0.6, False), (0.7, True)])
+def test_a_low_target_coasts_only_well_above_the_hard_floor(freezer, floor, above, coasts):
+    """Savings at the lowest target keeps a room under the safety floor, which is no margin."""
     freezer.move_to(NOW)
     engine, state, weather = _inputs()
-    engine.target_temp = 18.5
+    engine.min_temp_limit = floor
+    engine.target_temp = floor + DEFAULT_TOLERANCE
     engine.config["optimization_mode"] = "savings"
     engine.update_mode_config()
 
-    decision = _decide(engine, replace(state, indoor_temp=room), weather)
-
-    assert (decision.offset == MIN_OFFSET) == coasts, decision.reasoning
-
-
-@pytest.mark.parametrize(
-    "margin,coasts",
-    [(WARM_WEATHER_COAST_SAFETY_MARGIN - 0.1, False), (WARM_WEATHER_COAST_SAFETY_MARGIN, True)],
-)
-def test_the_margin_is_kept_above_the_floor_the_owner_set(freezer, margin, coasts):
-    """The same margin, over a safety floor set lower in the options."""
-    freezer.move_to(NOW)
-    engine, state, weather = _inputs()
-    engine.min_temp_limit = MIN_TEMP_LIMIT_LOWEST
-    engine.target_temp = lowest_target_for(MIN_TEMP_LIMIT_LOWEST)
-    engine.config["optimization_mode"] = "savings"
-    engine.update_mode_config()
-    room = round(MIN_TEMP_LIMIT_LOWEST + margin, 1)
-
-    decision = _decide(engine, replace(state, indoor_temp=room), weather)
+    decision = _decide(engine, replace(state, indoor_temp=floor + above), weather)
 
     assert (decision.offset == MIN_OFFSET) == coasts, decision.reasoning
 

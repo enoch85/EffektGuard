@@ -33,6 +33,7 @@ CONF_ENABLE_WEATHER_PREDICTION: Final = "enable_weather_prediction"
 CONF_ENABLE_HOT_WATER_OPTIMIZATION: Final = "enable_hot_water_optimization"
 CONF_ENABLE_OPTIMIZATION: Final = "enable_optimization"  # Master enable switch
 CONF_TOLERANCE: Final = "tolerance"
+CONF_MIN_TEMP_LIMIT: Final = "min_temp_limit"
 CONF_OPTIMIZATION_MODE: Final = "optimization_mode"
 CONF_THERMAL_MASS: Final = "thermal_mass"
 CONF_INSULATION_QUALITY: Final = "insulation_quality"
@@ -77,8 +78,8 @@ DEFAULT_DHW_MORNING_HOUR: Final = 7  # Default morning DHW availability hour (07
 DEFAULT_DHW_EVENING_HOUR: Final = 18  # Default evening DHW availability hour (18:00)
 
 # Climate entity temperature limits (displayed in UI).
-# The MINIMUM is the safety floor + DEFAULT_TOLERANCE (utils/safety_floor.py), not a separate
-# number: a setpoint the safety layer answers with an emergency is not a setpoint (audit F-085).
+# The minimum follows the safety floor (EffektGuardClimate.min_temp): a setpoint the safety layer
+# answers with an emergency is not a setpoint (audit F-085).
 MAX_INDOOR_TEMP: Final = 25.0  # °C - maximum settable temperature
 TEMP_STEP: Final = 0.5  # °C - temperature adjustment step
 
@@ -167,13 +168,8 @@ AWAY_SETBACK: Final = 3.0  # °C the AWAY preset holds below the target
 # Limits
 MIN_OFFSET: Final = -10.0
 MAX_OFFSET: Final = 10.0
-# The safety floor: a measured room below it gets MAX_OFFSET from the safety layer. MIN_TEMP_LIMIT
-# is the default; the owner can set it in the options, down to MIN_TEMP_LIMIT_LOWEST and no higher
-# than the default (owner's choice, 2026-12-16). utils/safety_floor.py reads and bounds it.
-CONF_MIN_TEMP_LIMIT: Final = "min_temp_limit"
-MIN_TEMP_LIMIT: Final = 18.0
-MIN_TEMP_LIMIT_LOWEST: Final = 15.0
-MIN_TEMP_LIMIT_STEP: Final = 0.5  # the options slider's step
+MIN_TEMP_LIMIT: Final = 18.0  # °C - the safety floor, unless the owner set a lower one
+MIN_TEMP_LIMIT_LOWEST: Final = 15.0  # °C - the lowest floor the options offer. Policy, not sourced.
 
 # Power-reading plausibility. The margin covers startup/defrost transients above the
 # machine's compressor-plus-immersion ceiling before a reading is called implausible.
@@ -727,8 +723,9 @@ WARM_WEATHER_COAST_FLOOR_MARGIN: Final = 0.1
 # MEASURED 2026-12-05, repository simulator, timber house with radiators, Savings at 18.5 C, seven
 # days from 2026-04-01, outdoor 0 to 16 C: lowest room 17.90 C without this margin (18.46 C with
 # no coast at all), 17.95 C at 0.3, 18.09 C at 0.5, 18.21 C at 0.7 with the lowest cost of the
-# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06). Measured at the default 18 C floor
-# only; not measured with a lower floor set in the options.
+# set, 18.45 C at 1.0. The owner chose 0.7 (2026-12-06). It holds at a lower safety floor: the same
+# week with the floor at 17, 16 and 15 C and the target 0.5 C above it kept the room 0.26, 0.40 and
+# 0.37 C above the floor (2026-12-25).
 WARM_WEATHER_COAST_SAFETY_MARGIN: Final = 0.7
 # The coast also ends this far under the target. Savings keeps a room a whole degree under its
 # target, and a room cut to -10 that far down kept falling after the coast ended when the forecast
@@ -1561,7 +1558,7 @@ PEAK_CONTROL_POWER_SOURCES: Final = frozenset(
 #
 # 213 C indoor is not a rounding error. The comfort layer reads a 192 C overshoot and commands
 # -10.0 C at critical weight, forever - maximum heat reduction in a Swedish January - and the
-# safety floor never fires, because the safety layer is reading the same 213 C.
+# 18 C safety floor never fires, because the safety layer is reading the same 213 C.
 #
 # These bands are applied AFTER unit conversion to °C. They are deliberately wide: their job is to
 # catch a value that cannot be a temperature at all, not to second-guess a working sensor.
@@ -1569,7 +1566,7 @@ PEAK_CONTROL_POWER_SOURCES: Final = frozenset(
 # Indoor, the deci-degree mistake goes both ways. A missing scale reads a room ten times too warm,
 # above the maximum; a scale applied twice reads it a tenth, and a room no warmer than the maximum
 # then reads no more than the minimum. Anything between is a room, however cold - and a cold room is
-# the one the safety floor exists for. NIBE's Modbus registers hold tenths of a degree.
+# the one the 18 C safety floor exists for. NIBE's Modbus registers hold tenths of a degree.
 NIBE_DECI_DEGREE_FACTOR: Final = 10
 INDOOR_SENSOR_PLAUSIBLE_MAX: Final = 30.0
 INDOOR_SENSOR_PLAUSIBLE_MIN: Final = INDOOR_SENSOR_PLAUSIBLE_MAX / NIBE_DECI_DEGREE_FACTOR

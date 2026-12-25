@@ -246,7 +246,7 @@ class IntelligentDHWScheduler:
         user_target_temp: float | None = None,  # User-configured DHW target temperature
         emergency_layer=None,  # Optional EmergencyLayer for shared DM blocking logic
         price_analyzer: PriceAnalyzer | None = None,  # Optional for shared price logic
-        min_temp_limit: float = MIN_TEMP_LIMIT,  # The safety floor, as the engine holds it
+        min_temp_limit: float = MIN_TEMP_LIMIT,
     ):
         """Initialize DHW scheduler.
 
@@ -260,11 +260,10 @@ class IntelligentDHWScheduler:
             price_analyzer: Optional PriceAnalyzer for shared price forecast logic.
                 If provided, uses price_analyzer.find_cheapest_window() for consistent
                 window search with space heating optimization.
-            min_temp_limit: The safety floor (utils/safety_floor.py). The coordinator keeps it equal
-                to the engine's.
+            min_temp_limit: The safety floor, as the decision engine holds it (°C)
         """
-        self.demand_periods = demand_periods or []
         self.min_temp_limit = min_temp_limit
+        self.demand_periods = demand_periods or []
         self.climate_detector = climate_detector
         self.emergency_layer = emergency_layer
         self.price_analyzer = price_analyzer
@@ -2103,7 +2102,7 @@ class IntelligentDHWScheduler:
         A scheduled window and a boost_dhw boost outrank thermal debt, space-heating demand and
         price (deliberate priority), but not the two points at which the house is in trouble:
 
-          * indoor below the safety floor - the safety layer already commands maximum heat, which DHW
+          * indoor below min_temp_limit - the safety layer already commands maximum heat, which DHW
             would take the compressor away from;
           * degree minutes at the absolute limit - the immersion heater is engaging.
 
@@ -2115,8 +2114,8 @@ class IntelligentDHWScheduler:
         """
         if indoor_temp < self.min_temp_limit:
             return (
-                f"indoor {indoor_temp:.1f}°C is below the {self.min_temp_limit:.1f}°C safety floor - "
-                f"the house needs the compressor more than the tank does"
+                f"indoor {indoor_temp:.1f}°C is below the {self.min_temp_limit:.1f}°C safety floor "
+                f"- the house needs the compressor more than the tank does"
             )
 
         if thermal_debt_dm <= DM_THRESHOLD_IMMERSION_LIMIT:

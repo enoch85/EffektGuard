@@ -87,8 +87,8 @@ class ComfortLayer:
         # comfort-reasoning layers abstain". This is the comfort-reasoning layer, and it did not.
         #
         # Every deviation computed from that placeholder is fiction. With a target BELOW 21.0 - and
-        # one tolerance above the safety floor is an allowed target - the layer reads a permanent
-        # overshoot that no amount of heating can correct, because nothing is measuring the house:
+        # 18.5 is now an allowed target - the layer reads a permanent overshoot that no amount of
+        # heating can correct, because nothing is measuring the house:
         #
         #     target 19.0  ->  offset -10.00 at weight 1.00, "Overshoot: 2.0C above target"
         #

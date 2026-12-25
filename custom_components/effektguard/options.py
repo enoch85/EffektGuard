@@ -36,13 +36,12 @@ from .const import (
     MIN_DHW_TARGET_TEMP,
     MIN_TEMP_LIMIT,
     MIN_TEMP_LIMIT_LOWEST,
-    MIN_TEMP_LIMIT_STEP,
     OPTIMIZATION_MODE_BALANCED,
     OPTIMIZATION_MODE_COMFORT,
     OPTIMIZATION_MODE_SAVINGS,
+    TEMP_STEP,
 )
 from .models import HeatPumpModelRegistry
-from .utils.safety_floor import lift_target_above_floor, safety_floor_of
 
 if TYPE_CHECKING:
     from .models.types import EffektGuardConfigDict
@@ -85,6 +84,10 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
             schedules = validated.pop("dhw_schedules")
             validated["dhw_morning_enabled"] = "morning" in schedules
             validated["dhw_evening_enabled"] = "evening" in schedules
+
+        # To the 0.1 °C the thermostat shows: the box beside the slider takes any value in its range
+        if CONF_MIN_TEMP_LIMIT in validated:
+            validated[CONF_MIN_TEMP_LIMIT] = round(validated[CONF_MIN_TEMP_LIMIT], 1)
 
         # Validate DHW target temperature
         if "dhw_target_temp" in validated:
@@ -159,7 +162,6 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                     if key not in validated_input:
                         _LOGGER.debug("Preserving option %s = %s", key, value)
                         validated_input[key] = value
-                lift_target_above_floor(validated_input, self.config_entry.data)
 
                 return self.async_create_entry(title="", data=validated_input)
 
@@ -204,14 +206,16 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                         ),
                         vol.Optional(
                             CONF_MIN_TEMP_LIMIT,
-                            default=safety_floor_of(self.config_entry.options),
+                            default=self.config_entry.options.get(
+                                CONF_MIN_TEMP_LIMIT, MIN_TEMP_LIMIT
+                            ),
                         ): selector.NumberSelector(
                             selector.NumberSelectorConfig(
                                 min=MIN_TEMP_LIMIT_LOWEST,
                                 max=MIN_TEMP_LIMIT,
-                                step=MIN_TEMP_LIMIT_STEP,
-                                unit_of_measurement="°C",
+                                step=TEMP_STEP,
                                 mode=selector.NumberSelectorMode.SLIDER,
+                                unit_of_measurement="°C",
                             )
                         ),
                     }

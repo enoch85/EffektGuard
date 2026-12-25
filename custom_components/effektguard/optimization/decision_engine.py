@@ -18,14 +18,16 @@ import copy
 import logging
 import math
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Final, Optional, TypedDict
+from typing import TYPE_CHECKING, Any, Final, Optional, TypedDict
 
 from homeassistant.util import dt as dt_util
 
 from ..const import (
     COMPRESSOR_SATURATION_BAND_HZ,
+    CONF_MIN_TEMP_LIMIT,
     WEATHER_DAILY_MEAN_HOURS,
     WEATHER_FORECAST_PERIOD_HOURS,
     WEATHER_FORECAST_HORIZON,
@@ -50,6 +52,7 @@ from ..const import (
     LAYER_WEIGHT_SAFETY,
     MAX_OFFSET,
     MIN_OFFSET,
+    MIN_TEMP_LIMIT,
     POWER_VALIDATION_MARGIN,
     SAFETY_EMERGENCY_OFFSET,
     WEAR_GUARD_COOLING_RATE,
@@ -74,7 +77,6 @@ from ..const import (
 from ..utils.episode import Episode
 from ..utils.immersion_start import ImmersionStart
 from ..utils.reasons import adjusted
-from ..utils.safety_floor import lowest_target_for, safety_floor_of
 from ..utils.time_utils import seconds_between
 from ..utils.volatile_helpers import get_volatile_info
 from .climate_zones import ClimateZoneDetector
@@ -99,6 +101,16 @@ if TYPE_CHECKING:
     from ..models.types import EffektGuardConfigDict
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def safety_floor_of(config: Mapping[str, Any]) -> float:
+    """The room temperature below which the safety layer calls for full heat."""
+    return float(config.get(CONF_MIN_TEMP_LIMIT, MIN_TEMP_LIMIT))
+
+
+def lowest_target_over(floor: float) -> float:
+    """The lowest target held over a safety floor (DecisionEngine.target_temp says why)."""
+    return floor + DEFAULT_TOLERANCE
 
 
 class OutdoorTrendDict(TypedDict):
@@ -251,7 +263,7 @@ class DecisionEngine:
         self.weather_learner = weather_learner
         self.heat_pump_model = heat_pump_model  # Model profile
 
-        # Configuration with defaults. The floor first: the target is held above it.
+        # Configuration with defaults. The safety floor first: the target may not go below it.
         self.min_temp_limit = safety_floor_of(config)
         self.target_temp = config.get("target_indoor_temp", DEFAULT_TARGET_TEMP)
         self.tolerance = config.get("tolerance", DEFAULT_TOLERANCE)
@@ -502,8 +514,7 @@ class DecisionEngine:
         """Lowest offset the system may apply regardless of user intent or cost.
 
         These are the two conditions the project treats as non-negotiable:
-          - indoor below the safety floor (min_temp_limit): the house is getting dangerously cold -
-            maximum heat.
+          - indoor below min_temp_limit: the house is getting dangerously cold - maximum heat.
           - degree minutes at or past DM_THRESHOLD_IMMERSION_LIMIT: the compressor is flat out and
             the immersion heater is running. A cut here deepens a real shortfall, so the offset may
             not go below 0 (a raise would only buy immersion heat, F-124).
@@ -513,7 +524,7 @@ class DecisionEngine:
         system below the safety floor is raised to it.
 
         The indoor check is skipped when the reading is not a measurement (no room
-        sensor): DEFAULT_INDOOR_TEMP sits above the safety floor, so trusting it would
+        sensor): DEFAULT_INDOOR_TEMP sits above min_temp_limit, so trusting it would
         mean the floor could never engage on such a system. DM still protects it.
 
         Returns:
@@ -601,7 +612,7 @@ class DecisionEngine:
     def target_temp(self, target: float) -> None:
         """Refuse a target the safety layer would answer with an emergency.
 
-        Below the safety floor the safety layer commands MAX_OFFSET. The comfort layer drives TOWARD
+        Below min_temp_limit the safety layer commands MAX_OFFSET. The comfort layer drives TOWARD
         the target - so a target below the floor means comfort pulls the house down into the
         emergency zone and safety hauls it back out, MIN_OFFSET to MAX_OFFSET, on a real compressor,
         for as long as the setpoint stands. And the safety boost carries is_emergency=True, so it
@@ -610,14 +621,14 @@ class DecisionEngine:
 
         Even AT the floor it is wrong: the house would sit at its target with the emergency trigger
         0.0 °C below it, and ordinary control noise would fire a full boost. So the lowest target
-        this system can hold is one default tolerance clear of the floor (lowest_target_for).
+        this system can hold is one default tolerance clear of the floor.
 
         Enforced in the setter, not in the callers. The climate entity no longer OFFERS a lower
         target - and that does nothing for the owner who set one before this landed, because Home
         Assistant keeps the stored value across the upgrade. Stored options, a hot reload, a
         migration, a hand-edited entry: they all assign this attribute, and they are all refused.
         """
-        lowest = lowest_target_for(self.min_temp_limit)
+        lowest = lowest_target_over(self.min_temp_limit)
         if target < lowest:
             _LOGGER.warning(
                 "Target %.1f°C cannot be held - the safety layer treats anything below %.1f°C as an "
@@ -1034,7 +1045,7 @@ class DecisionEngine:
         This ensures temperature control adapts to user preferences rather
         than using a fixed maximum that may be inappropriate.
 
-        Hard limit: the safety floor (min_temp_limit, utils/safety_floor.py)
+        Hard limit: min_temp_limit, 18 °C unless the owner set a lower one
         This layer always has maximum weight.
 
         Args:
@@ -1046,7 +1057,7 @@ class DecisionEngine:
         indoor_temp = nibe_state.indoor_temp
 
         # Abstain when the indoor reading is a placeholder rather than a measurement.
-        # DEFAULT_INDOOR_TEMP (21.0) is above the safety floor (at most 18.0), so a system with no
+        # DEFAULT_INDOOR_TEMP (21.0) is above the safety floor, so a system with no
         # room sensor would otherwise report "OK" forever and this layer could never fire.
         # Such systems are protected by the degree-minute path instead.
         if not getattr(nibe_state, "indoor_temp_valid", True):
@@ -1137,7 +1148,7 @@ class DecisionEngine:
         register guards still decide what reaches the pump. The early full cut is limited to
         radiators: on underfloor heating it added cold time in two of the simulator's three
         underfloor houses in the May replay (125 to 170 and 135 to 220 minutes below the band).
-        The room must also stand WARM_WEATHER_COAST_SAFETY_MARGIN above the safety floor: with a low
+        The room must also stand WARM_WEATHER_COAST_SAFETY_MARGIN above min_temp_limit: with a low
         target the mode's floor is under that limit. And it must be no more than
         WARM_WEATHER_COAST_BELOW_TARGET under the target: ending the cut does not bring back the
         heat it withheld, and a room coasted down to Savings' floor went under it when the
@@ -1191,7 +1202,7 @@ class DecisionEngine:
         WEAR_GUARD_STEADY_ROOM_RATE instead of switching on the slope's sign: a steady room read to
         0.1 °C has a two-hour slope that flips between -0.05 and +0.05 °C/h, and a sign test moved
         a saturated compressor's whole raise on and off the register with it. A cut stands, and the absolute safety floor bounds the cap: below
-        the safety floor the house gets everything.
+        min_temp_limit the house gets everything.
 
         The register holds whole degrees and moves only once the ask is a whole degree away from
         it, so two more rules make the cap reach the pump (closed loop, owner's F750 + slab, six
@@ -1405,7 +1416,7 @@ class DecisionEngine:
             the thermal-debt layer is actively recovering.
 
         Priority order:
-            1. Safety layer            - indoor below the safety floor. Absolute.
+            1. Safety layer            - indoor below min_temp_limit. Absolute.
             2. EMERGENCY tier - DM past DM_THRESHOLD_IMMERSION_LIMIT: the rest, floored at 0.
             3. Recovery tiers T1/T2/T3 - cost layers may MODERATE the response down to
                                          the tier's peak-aware offset, never reverse it.

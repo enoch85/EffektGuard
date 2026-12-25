@@ -46,7 +46,7 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 
 | Rule | `priority_reason` | When | Result |
 |---|---|---|---|
-| 0 | `DHW_SCHEDULED_BLOCKED_BY_SAFETY` | In the window; indoor below the safety floor (18 °C by default) or DM at or below −1500 | Wait; the window is owed |
+| 0 | `DHW_SCHEDULED_BLOCKED_BY_SAFETY` | In the window; indoor below the safety floor or DM at or below −1500 | Wait; the window is owed |
 | 0 | `DHW_SCHEDULED_TARGET_REACHED_TEMP_*C` / `_*MIN` | In the window; tank at target, or amount at the minimum | Stop |
 | 0 | - | In the window; tank at or above 45 °C | Fall through to rules 1-8 |
 | 0 | `DHW_SCHEDULED_OPTIMAL_Q*` / `DHW_SCHEDULED_WAITING_OPTIMAL_*` | In the window; tank below 45 °C; a window at least 15 % cheaper that still finishes in time | Heat when it starts; wait until then |
@@ -81,7 +81,7 @@ Every "wait" or "block" carries a `recommended_start_time`, shown by
 - Without a climate detector the fallbacks are −340 and −500 (`DM_DHW_BLOCK_FALLBACK`,
   `DM_DHW_ABORT_FALLBACK`).
 - The scheduled window (rules 0 and 0.5) outranks the block but not the safety gate: indoor below
-  the safety floor (`MIN_TEMP_LIMIT`, 18 °C, unless set lower in the options) or DM at or below −1500.
+  the safety floor (`min_temp_limit`, 18 °C by default) or DM at or below −1500.
 
 ## When a running boost stops
 
@@ -97,16 +97,15 @@ on, a lux entity is configured, and not during the start-up grace period.
   window heats it (rule 0, `DHW_SCHEDULED_PRIORITY_*` / `DHW_SCHEDULED_OPTIMAL_*`).
 - **Abort**: while the switch is on, the decision's abort conditions are checked every cycle:
   `thermal_debt <` the abort threshold; rule 4.7 also aborts at `dhw_temp >=` target, after the
-  minimum run; a scheduled
-  cycle aborts only on indoor below the safety floor or DM below −1500. The room itself is rule 2's: the same
-  test refuses a start and, decided again each cycle, stops a run.
+  minimum run; a scheduled cycle aborts only on indoor below the safety floor or DM below −1500. The
+  room itself is rule 2's: the same test refuses a start and, decided again each cycle, stops a run.
 - **Decision flips to "do not heat"**: the switch is turned off, unless a `boost_dhw` service window
   is open or the boost is inside its minimum run.
-- **A `boost_dhw` boost** ends at its duration or at the safety gate (indoor below the safety floor, DM at or
-  below −1500) on every control cycle, whether hot-water optimisation is on or not; the same gate
-  refuses to start it, on the pump as it reads at that moment, and so does a pump that cannot be
-  read. Price and the ordinary thermal-debt block do not end it. While the heat pump cannot be read
-  the duration still ends it. Switching EffektGuard OFF ends it, also while it is
+- **A `boost_dhw` boost** ends at its duration or at the safety gate (indoor below the safety floor,
+  DM at or below −1500) on every control cycle, whether hot-water optimisation is on or not; the
+  same gate refuses to start it, on the pump as it reads at that moment, and so does a pump that
+  cannot be read. Price and the ordinary thermal-debt block do not end it. While the heat pump
+  cannot be read the duration still ends it. Switching EffektGuard OFF ends it, also while it is
   starting.
 - **Starts are rate-limited**: EffektGuard starts a boost at most once per 60 min
   (`DHW_CONTROL_MIN_INTERVAL_MINUTES`), counted from the last start - its own or a `boost_dhw`

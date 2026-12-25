@@ -37,7 +37,7 @@ from .const import (
     TEMP_STEP,
 )
 from .coordinator import EffektGuardCoordinator
-from .utils.safety_floor import lowest_target_for, safety_floor_of_entry
+from .optimization.decision_engine import lowest_target_over, safety_floor_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,18 +99,6 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
         self._attr_preset_mode = PRESET_NONE
 
     @property
-    def min_temp(self) -> float:
-        """The lowest target: one tolerance above the safety floor set in the options.
-
-        The settable minimum must not sit below the safety floor. A settable 15 C with the floor at
-        18 C put the setpoint three degrees under it, so the comfort layer cut the offset to
-        MIN_OFFSET above the floor while the safety layer boosted MAX_OFFSET below it - a limit
-        cycle on a real compressor. Read from the entry each time, so a changed floor applies here
-        without a reload. See tests/unit/test_you_cannot_ask_for_a_temperature_the_system_will_fight.py.
-        """
-        return lowest_target_for(safety_floor_of_entry(self._entry))
-
-    @property
     def hvac_mode(self) -> HVACMode:
         """HEAT when the optimiser is running, OFF when it is not - a VIEW of the config entry.
 
@@ -133,14 +121,19 @@ class EffektGuardClimate(CoordinatorEntity[EffektGuardCoordinator], ClimateEntit
         return None
 
     @property
+    def min_temp(self) -> float:
+        """The lowest target the engine holds."""
+        return lowest_target_over(safety_floor_of(self._entry.options))
+
+    @property
     def native_target_temperature(self) -> float | None:
-        """Return the target from the config options, held as the engine holds it: above the floor."""
+        """The configured target, or the lowest one once the safety floor is set above it."""
         # Check options first (preferred), fall back to data for migration
-        stored = self._entry.options.get(
+        target = self._entry.options.get(
             CONF_TARGET_INDOOR_TEMP,
             self._entry.data.get(CONF_TARGET_INDOOR_TEMP, DEFAULT_INDOOR_TEMP),
         )
-        return max(float(stored), self.min_temp)
+        return max(target, self.min_temp)
 
     @property
     def preset_mode(self) -> str:
