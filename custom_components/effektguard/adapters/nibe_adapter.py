@@ -726,7 +726,7 @@ class NibeAdapter:
 
         Args:
             enabled: True to enable enhanced ventilation, False for normal
-            force_write: Bypass cooldown when disabling all EffektGuard control.
+            force_write: Bypass cooldown when EffektGuard gives the fan back.
 
         Returns:
             True if ventilation was set, False if skipped/failed

@@ -72,6 +72,6 @@ grace period is over:
 - `NibeAdapter.set_enhanced_ventilation` writes at most every 5 min and skips a write when the
   switch already shows the wanted state.
 - Switching `switch.effektguard_enable_optimization` off returns the fan to normal; so does turning
-  the airflow switch off.
+  the airflow switch off, inside those 5 min too while the boost is EffektGuard's own.
 - With the airflow switch off, other setting changes leave the fan alone once it has been seen at
   normal.

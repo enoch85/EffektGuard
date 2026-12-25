@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
@@ -303,6 +303,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self._airflow_normal_since: datetime | None = None
         # The optimizer is off and the fan has been seen at normal: a boost is the household's own
         self._fan_left_alone = False
+        # The boost that runs is EffektGuard's own: the switch has not left "on" since it started it
+        self._own_fan_boost = False
+        self._fan_listener = None  # Unsubscribes the watch on the fan switch - see _watch_the_fan
 
         if demand_periods:
             try:
@@ -1008,6 +1011,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if unsub_lux is not None:
                 unsub_lux()
                 self._lux_listener = None
+            unsub_fan = getattr(self, "_fan_listener", None)
+            if unsub_fan is not None:
+                unsub_fan()
+                self._fan_listener = None
 
             # Cancel OUR OWN DHW boost on unload. Nothing else does: a reload or restart mid-boost
             # otherwise leaves the temporary-lux switch ON until NIBE's timeout, running a
@@ -2727,7 +2734,32 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             )
             return False
 
-        return await self.nibe.set_enhanced_ventilation(enabled, force_write=force_write)
+        # Before the write: the switch can change again while the pump answers
+        self._own_fan_boost = enabled
+        if enabled:
+            self._watch_the_fan()
+        written = await self.nibe.set_enhanced_ventilation(enabled, force_write=force_write)
+        if enabled and not written:
+            self._own_fan_boost = False
+        return written
+
+    def _watch_the_fan(self) -> None:
+        """Watch the fan switch between control cycles, as setup_lux_listener does the lux switch.
+
+        Off and on again in between, a boost of the household's own is not taken for EffektGuard's.
+        """
+        if self._fan_listener is not None:
+            return
+
+        @callback
+        def _fan_changed(event) -> None:
+            state = event.data["new_state"]
+            if state is None or state.state != STATE_ON:
+                self._own_fan_boost = False
+
+        self._fan_listener = async_track_state_change_event(
+            self.hass, [self.nibe.entity_cache["increased_ventilation"]], _fan_changed
+        )
 
     async def async_set_offset(self, offset: float, *, force_write: bool = False) -> int | None:
         """Apply heating curve offset to NIBE system.
@@ -3034,7 +3066,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         not self._fan_left_alone
                         and await self.nibe.is_enhanced_ventilation_active()
                     ):
-                        await self._write_enhanced_ventilation(False)
+                        # Its own boost ends inside the pause between two writes too
+                        await self._write_enhanced_ventilation(
+                            False, force_write=self._own_fan_boost
+                        )
                         _LOGGER.info("Disabled enhanced ventilation on airflow optimizer disable")
                     # As they are now: either can have changed while the pump answered
                     if (
