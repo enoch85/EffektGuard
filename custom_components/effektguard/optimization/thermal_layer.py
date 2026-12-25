@@ -203,7 +203,7 @@ def get_thermal_debt_status(thermal_debt: float, dm_thresholds: dict) -> str:
     if thermal_debt < abort_threshold:
         margin = abs(thermal_debt - abort_threshold)
         return f"CRITICAL - {margin:.0f} DM past abort threshold"
-    elif thermal_debt < block_threshold:
+    elif thermal_debt <= block_threshold:
         margin = abs(thermal_debt - block_threshold)
         return f"WARNING - {margin:.0f} DM from block threshold"
     else:

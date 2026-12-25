@@ -54,13 +54,13 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 | 0 | `DHW_SCHEDULED_PRIORITY_*H` | Otherwise in the window with the tank below 45 °C | Heat now |
 | 0.5 | `DHW_SCHEDULED_RETRY_AFTER_SAFETY` | A window was owed, the house is safe again, and the tank is still where the window would heat it (below 45 °C, short of the target and the amount) | Heat now |
 | 1 | `CRITICAL_THERMAL_DEBT` | DM at or below the block threshold (below) | Block |
-| 2 | `SPACE_HEATING_EMERGENCY` | Indoor below the safety floor, or more than 0.5 °C below target with outdoor below 0 °C | Block, and stop a running boost |
+| 2 | `SPACE_HEATING_EMERGENCY` | Indoor below the safety floor, or more than 0.5 °C below target with outdoor below 0 °C (needs a room sensor) | Block, and stop a running boost |
 | 3 | `DHW_SAFETY_MINIMUM` | Tank below 30 °C | Heat to 30 °C now |
 | 3 | `DHW_SAFETY_WINDOW_Q*` / `DHW_SAFETY_WAITING_WINDOW_IN_*` / `DHW_SAFETY_DEFERRED_PEAK_PRICE` | Tank 20-30 °C at expensive or peak price with DM more than 20 above the block | Heat in the cheapest window instead; wait for it; or just defer |
 | 2.6 | `DHW_PEAK_AVOIDED` | Peak price, tank at least 20 °C | Wait for the next non-peak quarter |
 | 2.3 | `DHW_HYGIENE_BOOST` | No high-temperature cycle or fallback run for 21 days (or never), stable cheap and cheap for the run | Heat (see Hygiene) |
 | 2.5 | `DHW_COMPLETE_EMERGENCY_HEATING` | Tank 30-45 °C, stable cheap and cheap for the run | Heat to target |
-| 4 | `HIGH_SPACE_HEATING_DEMAND` | Heating demand above 6 kW and DM below −60 | Block |
+| 4 | `HIGH_SPACE_HEATING_DEMAND` | Heating demand above 6 kW and DM below −60. Without a power meter it is estimated from the supply line, and not counted while the pump says it heats hot water | Block |
 | 4.7 | `PEAK_AVOIDANCE_PREHEAT_*H` | Cheap for the run; a peak within 24 h with DM predicted below the block 2 h before it and the tank predicted below 30 °C | Heat now |
 | 5 | `DHW_ADEQUATE_WAITING_CHEAP_*` | Tank at least 45 °C and the price is neither `cheap` nor `very_cheap` | Wait for the next cheap window |
 | 5 | `OPTIMAL_WINDOW_Q*` / `WAITING_OPTIMAL_WINDOW_IN_*` | Tank below target + 5 °C; the cheapest window in the look-ahead starts within 15 min, or later while the tank is at least 45 °C | Heat to target + 5 °C (at most 60 °C); or wait |
@@ -127,8 +127,9 @@ and immersion heater), and EffektGuard cannot block it. What EffektGuard does:
 - Records a high-temperature cycle the moment BT7 reaches 55 °C (`DHW_LEGIONELLA_DETECT`), live
   and from 14 days of recorder history at start-up; shown as `last_legionella_boost` on
   `sensor.effektguard_dhw_status`.
-- Warns once in the log when the last cycle it saw is 21 days old (`DHW_LEGIONELLA_OVERDUE_DAYS`):
-  check that the periodic increase is still enabled on the pump.
+- Warns in the log when the last cycle it saw is 21 days old (`DHW_LEGIONELLA_OVERDUE_DAYS`), or when
+  it has seen none for 21 days after setup: check that the periodic increase is still enabled on the
+  pump. Once until it sees a cycle, and again after a restart.
 - Rule 2.3 is the fallback until it is: one temporary-lux run in a stable cheap period, then again
   after another 21 days. Lux heats to the pump's luxury stop temperature, not 55 °C - on an F750
   54.3-55.3 °C on BT7 with the immersion heater - so a run counts once it has run its course (the
