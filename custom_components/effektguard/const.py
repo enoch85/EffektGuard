@@ -238,7 +238,6 @@ REASONING_SEPARATOR: Final = " · "
 # Source: User feedback and optimization tuning (Oct 2025)
 # Philosophy: "Charge heat when cheap, without peaking the peak"
 LAYER_WEIGHT_SAFETY: Final = 1.0  # Absolute priority (temp limits)
-LAYER_WEIGHT_EMERGENCY: Final = 0.8  # High priority (DM beyond expected)
 LAYER_WEIGHT_PRICE: Final = 0.8  # Strong influence - balanced with other layers (Nov 27, 2025)
 LAYER_WEIGHT_PROACTIVE_MIN: Final = 0.3  # Minimum proactive weight
 LAYER_WEIGHT_PREDICTION: Final = 0.65  # Prediction layer weight
@@ -1744,6 +1743,15 @@ NIBE_OFFSET_CIRCUIT_PATTERN: Final = r"heat(?:ing)?_offset_(?:s|climate_system_)
 # Source integrations (modbus, nibe_heatpump, myuplink) may create their
 # entities AFTER EffektGuard's first discovery pass during HA startup.
 NIBE_DISCOVERY_CORE_KEYS: Final[tuple[str, ...]] = ("outdoor_temp", "indoor_temp", "supply_temp")
+
+# Looked for in the same way, because nibe_heatpump creates most of its entities turned off and the
+# owner may turn these on much later. A look for them alone replaces no entity that is found.
+NIBE_DISCOVERY_LATE_KEYS: Final[tuple[str, ...]] = (
+    "degree_minutes",
+    "dhw_top_temp",
+    "immersion_power",
+    "compressor_hz",
+)
 
 # Re-discover fast for this many attempts, then fall back to a slow retry
 # so a source integration appearing hours after HA start is still picked up

@@ -191,23 +191,14 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         gespot_entities = self._discover_gespot_entities()
         auto_detected_gespot = gespot_entities[0] if gespot_entities else None
 
-        # Build schema with auto-detected default
         schema_dict: dict[Any, Any] = {}
 
-        if auto_detected_gespot:
-            schema_dict[vol.Optional(CONF_GESPOT_ENTITY, default=auto_detected_gespot)] = (
-                selector.EntitySelector(
-                    selector.EntitySelectorConfig(
-                        domain="sensor",
-                    )
-                )
-            )
-        else:
-            schema_dict[vol.Optional(CONF_GESPOT_ENTITY)] = selector.EntitySelector(
-                selector.EntitySelectorConfig(
-                    domain="sensor",
-                )
-            )
+        _optional_entity_field(
+            schema_dict,
+            CONF_GESPOT_ENTITY,
+            selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            auto_detected_gespot,
+        )
 
         schema_dict[vol.Optional(CONF_ENABLE_PRICE_OPTIMIZATION, default=True)] = (
             selector.BooleanSelector()
@@ -388,10 +379,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "temp_lux_detected": (
                     "✓ Auto-detected" if auto_detected_temp_lux else "❌ Not found"
                 ),
-                "dm_note": "Degree minutes sensor improves thermal debt tracking (estimated if not provided)",
                 "power_note": "Power meter enables accurate peak tracking (estimated from heat pump data if not provided)",
                 "temp_lux_note": "Temporary lux switch enables intelligent DHW scheduling and thermal debt protection (DHW optimization disabled if not provided)",
-                "temp_sensors_note": "Add extra temperature sensors (living room, bedroom, etc.) for whole-house averaging. Median recommended (more robust to outliers).",
             },
         )
 

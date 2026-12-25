@@ -36,7 +36,7 @@
       },
       "optional_sensors": {
         "title": "Sensorer",
-        "description": "Valgfrie sensorer og manuelle overstyringer. La et felt stå tomt for automatisk oppdaging.\n\n{dm_note}\n\nOverstyringsfeltene nederst er for oppsett der oppdagingen ikke finner sensorene dine (generisk Modbus, omdøpte entiteter).",
+        "description": "Valgfrie sensorer og manuelle overstyringer. La et felt stå tomt for automatisk oppdaging.\n\nOverstyringsfeltene nederst er for oppsett der oppdagingen ikke finner sensorene dine (generisk Modbus, omdøpte entiteter).",
         "data": {
           "degree_minutes_entity": "Gradminutt-entitet",
           "power_sensor_entity": "Effektmålersensor",
@@ -51,10 +51,10 @@
           "dhw_charging_temp_entity": "Overstyr: varmtvann lading (BT6)"
         },
         "data_description": {
-          "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Estimeres fra termisk modell hvis ikke angitt.",
+          "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Søkes automatisk hvis feltet står tomt. EffektGuard kan ikke kjøre uten den.",
           "power_sensor_entity": "Gir nøyaktig toppmåling (estimeres fra varmepumpedata hvis ikke angitt)",
           "nibe_temp_lux_entity": "Muliggjør intelligent varmtvannsplanlegging og beskyttelse mot termisk gjeld",
-          "additional_indoor_sensors": "Ekstra romsensorer for gjennomsnitt i hele huset. Median anbefales (robust mot avvik)."
+          "additional_indoor_sensors": "Ekstra romsensorer for gjennomsnitt i hele huset. Interkvartilt gjennomsnitt anbefales."
         }
       },
       "reconfigure": {
@@ -123,15 +123,15 @@
               "dhw_target_temp": "Varmtvann måltemperatur",
               "dhw_min_amount": "Minste mengde varmtvann til planlagt tid",
               "dhw_schedules": "Aktiver/deaktiver",
-              "dhw_morning_hour": "Morgen starttid",
-              "dhw_evening_hour": "Kveld starttid"
+              "dhw_morning_hour": "Varmtvann klart om morgenen",
+              "dhw_evening_hour": "Varmtvann klart om kvelden"
             },
             "data_description": {
               "dhw_target_temp": "Måltemperatur for varmtvann (45-60°C)",
               "dhw_min_amount": "Antall minutter med varmtvann som skal være tilgjengelig til planlagt tid.\n\nEffektGuard varmer i de billigste timene for å sikre at mengden er klar når du trenger den.",
               "dhw_schedules": "Velg hvilke oppvarmingsperioder som skal være aktive. Fjern haken for å slå av oppvarming i perioden.",
-              "dhw_morning_hour": "Morgenbehovsperiode starttid",
-              "dhw_evening_hour": "Kveldsbehovsperiode starttid"
+              "dhw_morning_hour": "Timen da varmtvannet skal være KLART (f.eks. 7 = klart kl. 07:00).\n\nOppvarmingen starter i billigere timer, slik at vannet er klart i tide.",
+              "dhw_evening_hour": "Timen da varmtvannet skal være KLART (f.eks. 18 = klart kl. 18:00).\n\nOppvarmingen starter i billigere timer, slik at vannet er klart i tide."
             }
           },
           "airflow_optimization": {

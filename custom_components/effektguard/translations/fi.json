@@ -36,7 +36,7 @@
       },
       "optional_sensors": {
         "title": "Anturit",
-        "description": "Valinnaiset anturit ja manuaaliset ohitukset. Jätä kenttä tyhjäksi automaattista tunnistusta varten.\n\n{dm_note}\n\nAlimmat ohituskentät ovat kokoonpanoille joissa tunnistus ei löydä antureitasi (yleinen Modbus, uudelleennimetyt entiteetit).",
+        "description": "Valinnaiset anturit ja manuaaliset ohitukset. Jätä kenttä tyhjäksi automaattista tunnistusta varten.\n\nAlimmat ohituskentät ovat kokoonpanoille joissa tunnistus ei löydä antureitasi (yleinen Modbus, uudelleennimetyt entiteetit).",
         "data": {
           "degree_minutes_entity": "Asteminuutti-entiteetti",
           "power_sensor_entity": "Tehomittarianturi",
@@ -51,10 +51,10 @@
           "dhw_charging_temp_entity": "Ohita: lämmin vesi lataus (BT6)"
         },
         "data_description": {
-          "degree_minutes_entity": "Number-entiteetti nibe_heatpumpissa/MyUplinkissä (rekisteri 43005/40940), sensor yleisessä Modbusissa. Arvioidaan lämpömallista jos ei asetettu.",
+          "degree_minutes_entity": "Number-entiteetti nibe_heatpumpissa/MyUplinkissä (rekisteri 43005/40940), sensor yleisessä Modbusissa. Etsitään automaattisesti, jos kenttä jätetään tyhjäksi. EffektGuard ei toimi ilman sitä.",
           "power_sensor_entity": "Mahdollistaa tarkan huipputehon seurannan (arvioidaan lämpöpumpun tiedoista jos ei asetettu)",
           "nibe_temp_lux_entity": "Mahdollistaa älykkään käyttöveden aikataulutuksen ja lämpövelkasuojan",
-          "additional_indoor_sensors": "Lisähuoneanturit koko talon keskiarvoa varten. Mediaani suositeltu (kestää poikkeamat)."
+          "additional_indoor_sensors": "Lisähuoneanturit koko talon keskiarvoa varten. Kvartiilivälin keskiarvo suositeltu."
         }
       },
       "reconfigure": {
@@ -123,15 +123,15 @@
               "dhw_target_temp": "Lämpimän veden tavoitelämpötila",
               "dhw_min_amount": "Vähimmäismäärä lämmintä vettä ajoitettuna ajankohtana",
               "dhw_schedules": "Ota käyttöön / poista käytöstä",
-              "dhw_morning_hour": "Aamun aloitusaika",
-              "dhw_evening_hour": "Illan aloitusaika"
+              "dhw_morning_hour": "Lämmin vesi valmiina aamulla",
+              "dhw_evening_hour": "Lämmin vesi valmiina illalla"
             },
             "data_description": {
               "dhw_target_temp": "Tavoitelämpötila lämpimälle vedelle (45-60°C)",
               "dhw_min_amount": "Lämpimän veden minuuttimäärä, jonka tulee olla käytettävissä ajoitettuna ajankohtana.\n\nEffektGuard lämmittää halvimpien tuntien aikana varmistaakseen, että määrä on valmiina kun tarvitset sitä.",
               "dhw_schedules": "Valitse mitkä lämmitysjaksot ovat käytössä. Poista valinta kytkeäksesi lämmityksen pois kyseiseltä jaksolta.",
-              "dhw_morning_hour": "Aamun kysyntäjakson aloitusaika",
-              "dhw_evening_hour": "Illan kysyntäjakson aloitusaika"
+              "dhw_morning_hour": "Tunti, jolloin lämpimän veden tulee olla VALMIINA (esim. 7 = valmiina klo 07:00).\n\nLämmitys alkaa halvempien tuntien aikana, jotta vesi on valmiina ajoissa.",
+              "dhw_evening_hour": "Tunti, jolloin lämpimän veden tulee olla VALMIINA (esim. 18 = valmiina klo 18:00).\n\nLämmitys alkaa halvempien tuntien aikana, jotta vesi on valmiina ajoissa."
             }
           },
           "airflow_optimization": {

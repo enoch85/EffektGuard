@@ -265,6 +265,7 @@ class IntelligentDHWScheduler:
         self.emergency_layer = emergency_layer
         self.price_analyzer = price_analyzer
         self.last_legionella_boost: datetime | None = None
+        self.set_up_at: datetime | None = None  # when the owner set EffektGuard up
         # A scheduled window that SAFETY refused. The owner asked for hot water and safety said not
         # yet - which is a debt to be settled the moment the house is out of danger, not a shower
         # silently cancelled. Cleared when the tank is where the window itself stops forcing heat.
@@ -1371,11 +1372,10 @@ class IntelligentDHWScheduler:
         # control sensor), with the immersion heater. A run that has run its course counts, also
         # below DHW_LEGIONELLA_DETECT (_follow_the_hygiene_run): due after 14 days and never seen to
         # finish, it ran in ~120 cheap periods April-October 2026, ~90 kWh of electric heat.
-        days_since_legionella = None
-        if self.last_legionella_boost:
-            days_since_legionella = (
-                seconds_between(self.last_legionella_boost, current_time) / 86400.0
-            )
+        # A cycle never seen has been missing since EffektGuard was set up.
+        days_unseen = None
+        if unseen_since := self.last_legionella_boost or self.set_up_at:
+            days_unseen = seconds_between(unseen_since, current_time) / 86400.0
         last_hygiene = max(
             (t for t in (self.last_legionella_boost, self.last_hygiene_fallback) if t), default=None
         )
@@ -1383,10 +1383,7 @@ class IntelligentDHWScheduler:
             seconds_between(last_hygiene, current_time) / 86400.0 >= DHW_LEGIONELLA_OVERDUE_DAYS
         )
 
-        if (
-            days_since_legionella is not None
-            and days_since_legionella >= DHW_LEGIONELLA_OVERDUE_DAYS
-        ):
+        if days_unseen is not None and days_unseen >= DHW_LEGIONELLA_OVERDUE_DAYS:
             (_LOGGER.debug if self._reported_hygiene_overdue else _LOGGER.warning)(
                 "No hot-water temperature above %.0f C observed for %.0f days. NIBE's periodic "
                 "increase (menu 2.9.1 on F-series, 2.4 on S-series) normally runs every %.0f days "
@@ -1394,7 +1391,7 @@ class IntelligentDHWScheduler:
                 "Until it runs, EffektGuard heats the tank with temporary lux in a stable cheap "
                 "period every %.0f days, to the pump's luxury stop temperature.",
                 DHW_LEGIONELLA_DETECT,
-                days_since_legionella,
+                days_unseen,
                 DHW_LEGIONELLA_MAX_DAYS,
                 DHW_LEGIONELLA_OVERDUE_DAYS,
             )
@@ -1405,11 +1402,7 @@ class IntelligentDHWScheduler:
                 _LOGGER.info(
                     "DHW hygiene fallback: no high-temperature cycle for %s days (overdue at %.0f), "
                     "stable cheap period - temporary lux to the pump's luxury stop",
-                    (
-                        f"{days_since_legionella:.1f}"
-                        if days_since_legionella is not None
-                        else "unknown"
-                    ),
+                    f"{days_unseen:.1f}" if self.last_legionella_boost else "unknown",
                     DHW_LEGIONELLA_OVERDUE_DAYS,
                 )
                 self._hygiene_run = True
@@ -2075,7 +2068,7 @@ class IntelligentDHWScheduler:
         # Thermal debt status
         if thermal_debt < dm_thresholds.get("abort", DM_DHW_ABORT_FALLBACK):
             status_text = f"CRITICAL (DM {thermal_debt:.0f})"
-        elif thermal_debt < dm_thresholds.get("block", DM_DHW_BLOCK_FALLBACK):
+        elif thermal_debt <= dm_thresholds.get("block", DM_DHW_BLOCK_FALLBACK):
             status_text = f"WARNING (DM {thermal_debt:.0f})"
         else:
             status_text = f"OK (DM {thermal_debt:.0f})"
@@ -2325,20 +2318,13 @@ class IntelligentDHWScheduler:
 
         indoor_deficit = max(0.0, target_indoor - indoor_temp)
 
-        # Get DM thresholds from climate detector or use fallback
-        if self.climate_detector:
-            dm_range = self.climate_detector.get_expected_dm_range(outdoor_temp)
-            dm_thresholds = {
-                "block": dm_range["warning"],
-                "abort": dm_range["critical"],
-            }
-            zone_name = climate_zone_name or self.climate_detector.zone_info.name
-        else:
-            dm_thresholds = {
-                "block": DM_DHW_BLOCK_FALLBACK,
-                "abort": DM_DHW_ABORT_FALLBACK,
-            }
-            zone_name = climate_zone_name or "Unknown"
+        # The limits hot water is held to, not the climate zone's own band; the abort as the
+        # abort conditions name it, in whole degree minutes
+        block, abort = self.get_dm_block_and_abort_thresholds(outdoor_temp)
+        dm_thresholds = {"block": block, "abort": round(abort, 0)}
+        zone_name = climate_zone_name or (
+            self.climate_detector.zone_info.name if self.climate_detector else "Unknown"
+        )
 
         # Block DHW if indoor cooling rapidly AND below target
         if (
@@ -2459,7 +2445,8 @@ class IntelligentDHWScheduler:
             "current_temperature": current_dhw_temp,
             "target_temperature": decision.target_temp,
             "thermal_debt": thermal_debt,
-            "thermal_debt_threshold_block": dm_thresholds["block"],
+            # The first whole degree minute that holds hot water back
+            "thermal_debt_threshold_block": math.floor(dm_thresholds["block"]),
             "thermal_debt_threshold_abort": dm_thresholds["abort"],
             "thermal_debt_status": get_thermal_debt_status(thermal_debt, dm_thresholds),
             "space_heating_demand_kw": round(space_heating_demand, 2),
