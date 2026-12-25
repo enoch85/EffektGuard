@@ -20,6 +20,7 @@ import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
 
 from custom_components.effektguard import _async_register_services, _service_last_called
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import CONF_NIBE_TEMP_LUX_ENTITY, DOMAIN
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
@@ -45,7 +46,7 @@ def _hass_and_coordinator() -> tuple[MagicMock, EffektGuardCoordinator, dict]:
     entry.data = {CONF_NIBE_TEMP_LUX_ENTITY: LUX}
     entry.options = {}
 
-    nibe = MagicMock()
+    nibe = NibeAdapter(hass, {})
     nibe.get_current_state = AsyncMock(return_value=SAFE_READING)
     coordinator = EffektGuardCoordinator(
         hass, nibe, MagicMock(), MagicMock(), MagicMock(), EffectManager(hass), entry
@@ -200,7 +201,10 @@ def test_there_is_exactly_one_door_to_the_hot_water_switch():
         Scoped to the lux entity because the NIBE adapter also drives a different `switch` (the
         enhanced-ventilation one), which has its own guard.
         """
-        if not (isinstance(call.func, ast.Attribute) and call.func.attr == "async_call"):
+        if not (
+            isinstance(call.func, ast.Attribute)
+            and call.func.attr in ("async_call", "switch_hot_water_boost")
+        ):
             return False
         return any("temp_lux_entity" in ast.dump(argument) for argument in call.args)
 

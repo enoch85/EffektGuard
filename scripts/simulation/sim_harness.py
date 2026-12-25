@@ -68,7 +68,7 @@ from custom_components.effektguard.utils.volatile_helpers import (
     gate_offset,
 )
 from custom_components.effektguard.utils.time_utils import QUARTERS_PER_HOUR, seconds_between
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
     WeatherForecastHour,

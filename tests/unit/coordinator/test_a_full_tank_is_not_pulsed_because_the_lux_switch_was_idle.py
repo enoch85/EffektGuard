@@ -21,6 +21,7 @@ from freezegun import freeze_time
 
 from homeassistant.const import STATE_OFF, STATE_ON
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
@@ -48,6 +49,7 @@ def _coordinator(lux: dict) -> EffektGuardCoordinator:
         lux["changed"] = datetime.now(timezone.utc)
 
     coordinator.hass.services.async_call = AsyncMock(side_effect=switch)
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     coordinator.entry = MagicMock(data={"target_indoor_temp": 21.0}, options={})
     coordinator.data = {}
     coordinator.last_update_success = True

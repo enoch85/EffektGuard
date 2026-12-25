@@ -21,8 +21,9 @@ custom_components/effektguard/
 ├── coordinator.py       the control loop; the only place that writes to the pump
 ├── climate.py, sensor.py, switch.py, diagnostics.py
 ├── const.py             every numeric value, with its source
-├── adapters/            nibe_adapter (MyUplink, nibe_heatpump or Modbus entities),
-│                        gespot_adapter (prices), weather_adapter
+├── adapters/            base (what every pump adapter shares), nibe_adapter (MyUplink,
+│                        nibe_heatpump or Modbus entities), gespot_adapter (prices),
+│                        weather_adapter
 ├── models/              heat pump profiles (nibe/f730, f750, f1155, f1255, f2040, s1155, s735), registry
 ├── optimization/        decision_engine, the *_layer.py modules, climate_zones,
 │                        dhw_optimizer, airflow_optimizer, adaptive_learning, savings_calculator

@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import DHW_CONTROL_MIN_INTERVAL_MINUTES
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
@@ -59,6 +60,7 @@ def make_coordinator(lux_is_on: bool, last_control_time: datetime | None):
     lux_state.state = "on" if lux_is_on else "off"
     coordinator.hass.states.get.return_value = lux_state
     coordinator.hass.services.async_call = AsyncMock()
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
 
     # Bind the real rate-limit helper so the test exercises production logic.
     coordinator._is_dhw_start_rate_limited = (

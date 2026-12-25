@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
     MODE_CONFIGS,
     OPTIMIZATION_MODE_BALANCED,

@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
     MODE_CONFIGS,
     OPTIMIZATION_MODE_BALANCED,

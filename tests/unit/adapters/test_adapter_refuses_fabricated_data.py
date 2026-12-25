@@ -60,7 +60,7 @@ def build_adapter(cache: dict[str, str], readings: dict[str, str]) -> NibeAdapte
     adapter = NibeAdapter(hass, {"nibe_entity": OFFSET})
     adapter._entity_cache = dict(cache)
     # Pin discovery: the cache above IS the discovered set for this test.
-    adapter._discover_nibe_entities = _noop
+    adapter.discover_entities = _noop
     return adapter
 
 

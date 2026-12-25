@@ -9,7 +9,7 @@ Based on European 3-phase electrical standards:
 - All NIBE heat pumps in Sweden are 3-phase
 - Power factor 0.95 (conservative for inverter compressor)
 
-NIBE_VOLTAGE_PER_PHASE must stay 230 V, not the legacy 240 V: at 240 V every power figure
+PUMP_VOLTAGE_PER_PHASE must stay 230 V, not the legacy 240 V: at 240 V every power figure
 derived from BE1/BE2/BE3 comes out ~4.3 % high, into the monthly peak history that drives
 peak protection.
 """
@@ -17,8 +17,8 @@ peak protection.
 import pytest
 
 from custom_components.effektguard.const import (
-    NIBE_POWER_FACTOR,
-    NIBE_VOLTAGE_PER_PHASE,
+    PUMP_POWER_FACTOR,
+    PUMP_VOLTAGE_PER_PHASE,
 )
 
 
@@ -36,7 +36,7 @@ class TestNibePowerCalculationBasics:
 
         # P = V × I × PF / 1000
         # 230V × 1.0A × 0.95 = 218.5W = 0.2185 kW
-        expected = (NIBE_VOLTAGE_PER_PHASE * 1.0 * NIBE_POWER_FACTOR) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * 1.0 * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
     def test_all_three_phases_active(self, nibe_adapter):
@@ -51,7 +51,7 @@ class TestNibePowerCalculationBasics:
         # Total current: 10 + 8 + 9 = 27A
         # P = 230V × 27A × 0.95 / 1000 = 5.900 kW
         total_amps = 10.0 + 8.0 + 9.0
-        expected = (NIBE_VOLTAGE_PER_PHASE * total_amps * NIBE_POWER_FACTOR) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * total_amps * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
     def test_no_current_data_returns_none(self, nibe_adapter):
@@ -72,7 +72,7 @@ class TestNibePowerCalculationBasics:
         )
 
         # Should calculate with only phase1
-        expected = (NIBE_VOLTAGE_PER_PHASE * 5.0 * NIBE_POWER_FACTOR) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * 5.0 * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
 
@@ -87,11 +87,11 @@ class TestNibePowerCalculationSwedishStandards:
             phase3_amps=0.0,
         )
 
-        expected = (NIBE_VOLTAGE_PER_PHASE * 1.0 * NIBE_POWER_FACTOR) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * 1.0 * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
-        assert NIBE_VOLTAGE_PER_PHASE == 230.0, (
-            f"NIBE_VOLTAGE_PER_PHASE is {NIBE_VOLTAGE_PER_PHASE} V. IEC 60038 and EN 50160 declare "
+        assert PUMP_VOLTAGE_PER_PHASE == 230.0, (
+            f"PUMP_VOLTAGE_PER_PHASE is {PUMP_VOLTAGE_PER_PHASE} V. IEC 60038 and EN 50160 declare "
             f"the European supply as 230/400 V, and 400 / sqrt(3) = 230.94 - so a 400 V "
             f"line-to-line system CANNOT have 240 V phase-to-neutral. 240 V is the legacy UK/US "
             f"figure, and at that value every power reading derived from BE1/BE2/BE3 comes out "
@@ -108,9 +108,9 @@ class TestNibePowerCalculationSwedishStandards:
 
         # Power factor should be 0.95 (conservative for inverter compressors)
         # Real NIBE power factor likely 0.96-0.98, but 0.95 is safe
-        expected = (NIBE_VOLTAGE_PER_PHASE * 30.0 * NIBE_POWER_FACTOR) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * 30.0 * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
-        assert NIBE_POWER_FACTOR == 0.95  # Verify constant
+        assert PUMP_POWER_FACTOR == 0.95  # Verify constant
 
 
 class TestNibePowerCalculationRealScenarios:
@@ -208,7 +208,7 @@ class TestNibePowerCalculationEdgeCases:
 
         # Should handle fractional values precisely
         total_amps = 7.3 + 6.8 + 7.1
-        expected = (NIBE_VOLTAGE_PER_PHASE * total_amps * NIBE_POWER_FACTOR) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * total_amps * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
     def test_negative_current_treated_as_absolute(self, nibe_adapter):
@@ -240,7 +240,7 @@ class TestNibePowerCalculationCustomParameters:
         )
 
         # P = 230V × 30A × 0.95 / 1000 = 6.555 kW
-        expected = (230.0 * 30.0 * NIBE_POWER_FACTOR) / 1000
+        expected = (230.0 * 30.0 * PUMP_POWER_FACTOR) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
     def test_custom_power_factor(self, nibe_adapter):
@@ -254,7 +254,7 @@ class TestNibePowerCalculationCustomParameters:
         )
 
         # P = 230V × 30A × 0.98 / 1000 = 6.762 kW
-        expected = (NIBE_VOLTAGE_PER_PHASE * 30.0 * 0.98) / 1000
+        expected = (PUMP_VOLTAGE_PER_PHASE * 30.0 * 0.98) / 1000
         assert power == pytest.approx(expected, rel=1e-3)
 
     def test_both_custom_parameters(self, nibe_adapter):

@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
     DM_CRITICAL_T1_PEAK_AWARE_OFFSET,
     DM_CRITICAL_T2_OFFSET,

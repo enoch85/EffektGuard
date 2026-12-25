@@ -17,6 +17,7 @@ import pytest
 
 from homeassistant.const import STATE_ON
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import (
     DHW_TREND_DEFICIT_THRESHOLD,
     DHW_TREND_RATE_THRESHOLD,
@@ -64,6 +65,7 @@ def _coordinator_with_our_boost_running():
     lux.state = STATE_ON
     coordinator.hass.states.get.return_value = lux
     coordinator.hass.services.async_call = AsyncMock()
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     coordinator._shutdown_requested = False
     coordinator._service_boost_until = None
     coordinator._lux_boost_is_ours = True

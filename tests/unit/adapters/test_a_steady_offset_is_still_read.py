@@ -19,10 +19,10 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
-from custom_components.effektguard.const import NIBE_READING_MAX_AGE_MINUTES
+from custom_components.effektguard.const import PUMP_READING_MAX_AGE_MINUTES
 
 FRESH = timedelta(minutes=1)
-STEADY = timedelta(minutes=NIBE_READING_MAX_AGE_MINUTES + 60)
+STEADY = timedelta(minutes=PUMP_READING_MAX_AGE_MINUTES + 60)
 
 
 def _adapter(states: dict[str, tuple[str, timedelta]]) -> NibeAdapter:

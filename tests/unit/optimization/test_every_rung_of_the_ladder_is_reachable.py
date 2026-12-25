@@ -16,7 +16,7 @@ from datetime import datetime
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import DM_THRESHOLD_IMMERSION_LIMIT
 from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
 from custom_components.effektguard.optimization.thermal_layer import EmergencyLayer, ProactiveLayer

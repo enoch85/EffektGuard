@@ -1147,7 +1147,7 @@ NATIVE_DAY_QUARTER_COUNTS: Final = (92, 96, 100)
 # integration reads nothing and controls nothing.
 #
 # At UPDATE_INTERVAL_MINUTES this is a generous margin over any plausible MyUplink start-up.
-# How old a NIBE reading may be before it stops being a reading and becomes a memory.
+# How old a reading of the pump may be before it stops being a reading and becomes a memory.
 #
 # The adapter rejects `unavailable` and `unknown`, so an upstream integration that DIES is caught -
 # MyUplink and nibe_heatpump use a coordinator, and their entities go unavailable when polling
@@ -1160,7 +1160,7 @@ NATIVE_DAY_QUARTER_COUNTS: Final = (92, 96, 100)
 # less often than this cannot support five-minute heat-pump control anyway. (Audit F-015.) It
 # guards the readings that drive the pump. The room thermometers and the offset register are read
 # without it: they report only when their value changes, so silence there is a steady value.
-NIBE_READING_MAX_AGE_MINUTES: Final = 30
+PUMP_READING_MAX_AGE_MINUTES: Final = 30
 
 STARTUP_MAX_GRACE_ATTEMPTS: Final = 12  # cycles (~1 hour) before a missing pump is an error
 
@@ -1363,7 +1363,7 @@ DHW_NORMAL_RUNTIME_MINUTES: Final = 45  # Normal DHW heating window
 DHW_EXTENDED_RUNTIME_MINUTES: Final = 60  # High demand period heating
 DHW_URGENT_RUNTIME_MINUTES: Final = 90  # Urgent pre-demand heating
 
-# NIBE Power Calculation Constants (Swedish 3-phase standard)
+# Power Calculation Constants (Swedish 3-phase standard)
 # All NIBE heat pumps in Sweden are 3-phase systems.
 #
 # This was 240.0 V, and its own comment gave the reason it could not be: "400V between phases,
@@ -1374,8 +1374,8 @@ DHW_URGENT_RUNTIME_MINUTES: Final = 90  # Urgent pre-demand heating
 # 230 V phase-to-neutral. At 240 V every power figure derived from NIBE's BE1/BE2/BE3 phase
 # currents came out 4.3 % HIGH - and those figures now feed the monthly peak history that drives
 # peak protection, so the bias is not cosmetic.
-NIBE_VOLTAGE_PER_PHASE: Final = 230.0  # V - IEC 60038: 230/400 V, phase-to-neutral
-NIBE_POWER_FACTOR: Final = 0.95  # Conservative for inverter compressor (real likely 0.96-0.98)
+PUMP_VOLTAGE_PER_PHASE: Final = 230.0  # V - IEC 60038: 230/400 V, phase-to-neutral
+PUMP_POWER_FACTOR: Final = 0.95  # Conservative for inverter compressor (real likely 0.96-0.98)
 
 # ============================================================================
 # Airflow Optimizer Constants (Exhaust Air Heat Pump)
@@ -1573,12 +1573,12 @@ INDOOR_SENSOR_PLAUSIBLE_MIN: Final = INDOOR_SENSOR_PLAUSIBLE_MAX / NIBE_DECI_DEG
 # habitable summer. A mis-scaled BT1 reading -105 C demands a 96.8 C flow temperature and pushes the
 # degree-minute warning threshold to -1450 - fifty short of the immersion limit - so the immersion
 # heater engages with no warning at all.
-NIBE_OUTDOOR_PLAUSIBLE_MIN: Final = -50.0
-NIBE_OUTDOOR_PLAUSIBLE_MAX: Final = 50.0
+PUMP_OUTDOOR_PLAUSIBLE_MIN: Final = -50.0
+PUMP_OUTDOOR_PLAUSIBLE_MAX: Final = 50.0
 
 # Heating water (BT25/BT63 supply, BT3 return). It cannot freeze and it cannot boil.
-NIBE_WATER_PLAUSIBLE_MIN: Final = 0.0
-NIBE_WATER_PLAUSIBLE_MAX: Final = 100.0
+PUMP_WATER_PLAUSIBLE_MIN: Final = 0.0
+PUMP_WATER_PLAUSIBLE_MAX: Final = 100.0
 NIBE_FRACTIONAL_ACCUMULATOR_THRESHOLD: Final = (
     1.0  # °C - Write to NIBE when accumulator crosses ±1.0
 )
@@ -1748,11 +1748,11 @@ NIBE_DISCOVERY_LATE_KEYS: Final[tuple[str, ...]] = (
 # so a source integration appearing hours after HA start is still picked up
 # without rescanning every cycle forever when a sensor genuinely does not
 # exist (e.g. no BT50 room sensor - a legitimate configuration).
-NIBE_DISCOVERY_MAX_ATTEMPTS: Final = 12
-NIBE_DISCOVERY_SLOW_RETRY_CYCLES: Final = 6  # every 6th update cycle (~30 min)
+PUMP_DISCOVERY_MAX_ATTEMPTS: Final = 12
+PUMP_DISCOVERY_SLOW_RETRY_CYCLES: Final = 6  # every 6th update cycle (~30 min)
 
 # Cache keys that must be temperature sensors (validated by device_class/unit)
-NIBE_TEMPERATURE_KEYS: Final[frozenset[str]] = frozenset(
+PUMP_TEMPERATURE_KEYS: Final[frozenset[str]] = frozenset(
     {
         "outdoor_temp",
         "indoor_temp",
@@ -1768,10 +1768,10 @@ NIBE_TEMPERATURE_KEYS: Final[frozenset[str]] = frozenset(
 # entity without a registry entry (template/MQTT/modbus YAML lookalikes),
 # which beats a registry entry without a state yet (stale/still-loading
 # entries otherwise win by iteration order and read as defaults forever).
-NIBE_DISCOVERY_RANK_MANUAL: Final = -1
-NIBE_DISCOVERY_RANK_LIVE: Final = 0
-NIBE_DISCOVERY_RANK_LIVE_UNREGISTERED: Final = 1
-NIBE_DISCOVERY_RANK_REGISTRY_ONLY: Final = 2
+PUMP_DISCOVERY_RANK_MANUAL: Final = -1
+PUMP_DISCOVERY_RANK_LIVE: Final = 0
+PUMP_DISCOVERY_RANK_LIVE_UNREGISTERED: Final = 1
+PUMP_DISCOVERY_RANK_REGISTRY_ONLY: Final = 2
 
 # Switch entity discovery (separate domain scan)
 NIBE_SWITCH_DISCOVERY_PATTERNS: Final[dict[str, list[str]]] = {
@@ -1780,7 +1780,7 @@ NIBE_SWITCH_DISCOVERY_PATTERNS: Final[dict[str, list[str]]] = {
 
 # Cache keys that hold manual config-flow overrides (override beats discovery)
 # Maps discovery cache key -> CONF_* config key
-NIBE_MANUAL_OVERRIDE_KEYS: Final[dict[str, str]] = {
+PUMP_MANUAL_OVERRIDE_KEYS: Final[dict[str, str]] = {
     "outdoor_temp": CONF_OUTDOOR_TEMP_ENTITY,
     "indoor_temp": CONF_INDOOR_TEMP_ENTITY,
     "supply_temp": CONF_SUPPLY_TEMP_ENTITY,
@@ -1792,11 +1792,11 @@ NIBE_MANUAL_OVERRIDE_KEYS: Final[dict[str, str]] = {
 # Sensor states that mean "no valid reading": -32768 is the s16 unknown-value
 # marker (MyUplink API and disconnected Modbus sensors); -3276.8 is the same
 # marker after the common x10 scale factor. Treated as unavailable.
-NIBE_UNKNOWN_VALUE_MARKERS: Final[frozenset[float]] = frozenset({-32768.0, -3276.8})
+PUMP_UNKNOWN_VALUE_MARKERS: Final[frozenset[float]] = frozenset({-32768.0, -3276.8})
 
 # Re-sync the tracked offset from the entity when it disagrees and no
 # write happened within this window (external change or failed write)
-NIBE_OFFSET_RESYNC_MINUTES: Final = 15
+PUMP_OFFSET_RESYNC_MINUTES: Final = 15
 
 # States treated as "active" when reading status entities.
 # Covers on/off style states plus nibe_heatpump mapped coil states

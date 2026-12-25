@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE
+from homeassistant.const import STATE_OFF
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
@@ -28,7 +28,6 @@ from homeassistant.helpers.issue_registry import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .adapters.nibe_adapter import hot_water_boost_call, hot_water_boost_is_on
 from .const import (
     DHW_CONTROL_ISSUE_ID,
     PRICE_SOURCE_ISSUE_ID,
@@ -609,22 +608,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if learned_data:
                 # Restore last_applied_offset - try NIBE entity first (source of truth),
                 # fall back to stored value if entity not available during startup
-                offset_synced = False
-                offset_entity = self.nibe.entity_cache.get("offset")
-                if offset_entity:
-                    state = self.hass.states.get(offset_entity)
-                    if state and state.state not in ["unavailable", "unknown"]:
-                        try:
-                            self.last_applied_offset = float(int(float(state.state)))
-                            _LOGGER.info(
-                                "Synced with NIBE offset: %d°C", int(self.last_applied_offset)
-                            )
-                            offset_synced = True
-                        except (ValueError, TypeError, OverflowError):  # int() of "inf"
-                            pass
+                held_offset = self.nibe.held_offset()
+                if held_offset is not None:
+                    self.last_applied_offset = float(held_offset)
+                    _LOGGER.info("Synced with NIBE offset: %d°C", held_offset)
 
                 # Fall back to stored value if NIBE entity wasn't available
-                if not offset_synced and "last_offset" in learned_data:
+                elif "last_offset" in learned_data:
                     stored = learned_data["last_offset"].get("value")
                     if stored is not None:
                         self.last_applied_offset = float(int(stored))
@@ -794,26 +784,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             )
             return False
 
-        # Home Assistant skips a missing or unavailable entity with a log line and returns, so the
-        # call below would report a switch it never reached as switched.
-        state = self.hass.states.get(self.temp_lux_entity)
-        if state is None or state.state == STATE_UNAVAILABLE:
-            _LOGGER.warning(
-                "Temporary lux %s is %s - not switching it %s",
-                self.temp_lux_entity,
-                "missing" if state is None else "unavailable",
-                "on" if on else "off",
-            )
-            return False
-
-        try:
-            # Whatever the entity is - a lux switch, a helper, an S-series' number - its call
-            # goes through this same one door.
-            await self.hass.services.async_call(
-                *hot_water_boost_call(self.temp_lux_entity, on), blocking=True
-            )
-        except (HomeAssistantError, AttributeError, OSError, ValueError) as err:
-            _LOGGER.error("Failed to set temporary lux to %s: %s", on, err)
+        if not await self.nibe.switch_hot_water_boost(self.temp_lux_entity, on):
             return False
 
         if on and self._shutdown_requested:
@@ -857,7 +828,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         @callback
         def _lux_changed(event) -> None:
-            if hot_water_boost_is_on(self.temp_lux_entity, event.data["new_state"]) is False:
+            if (
+                self.nibe.hot_water_boost_is_on(self.temp_lux_entity, event.data["new_state"])
+                is False
+            ):
                 self._lux_turned_off()
 
         self._lux_listener = async_track_state_change_event(
@@ -875,7 +849,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         state = self.hass.states.get(self.temp_lux_entity)
-        if not hot_water_boost_is_on(self.temp_lux_entity, state):
+        if not self.nibe.hot_water_boost_is_on(self.temp_lux_entity, state):
             self._lux_boost_is_ours = False
             return
 
@@ -904,7 +878,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         state = self.hass.states.get(self.temp_lux_entity) if self.temp_lux_entity else None
-        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, state)
+        is_lux_on = self.nibe.hot_water_boost_is_on(self.temp_lux_entity, state)
         if is_lux_on is False:
             # NIBE's own lux timeout, or the household, ended it first.
             self._lux_turned_off()
@@ -945,7 +919,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         ):
             return
         state = self.hass.states.get(self.temp_lux_entity)
-        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, state)
+        is_lux_on = self.nibe.hot_water_boost_is_on(self.temp_lux_entity, state)
         if is_lux_on is False:
             self._lux_turned_off()
             return
@@ -1417,7 +1391,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         temp_lux_active = False
         if self.temp_lux_entity:
             lux_state = self.hass.states.get(self.temp_lux_entity)
-            temp_lux_active = bool(hot_water_boost_is_on(self.temp_lux_entity, lux_state))
+            temp_lux_active = bool(self.nibe.hot_water_boost_is_on(self.temp_lux_entity, lux_state))
 
         # Unified DHW active state: either source means DHW is heating
         dhw_is_active = is_hot_water or temp_lux_active
@@ -1601,7 +1575,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         # Apply offset to the NIBE heating curve offset number entity
         # (register 47011 on F-series; MyUplink, nibe_heatpump, or template number)
-        # Rate limiting (5 min) handled in nibe_adapter to prevent excessive API calls
+        # Rate limiting (5 min) handled in the adapter to prevent excessive API calls
         #
         # Accumulation logic: We track fractional offsets but only write to NIBE when
         # the integer part changes. This prevents oscillation when calculated offsets
@@ -2246,7 +2220,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         if not temp_lux_state:
             _LOGGER.warning("Temporary lux entity %s not found", self.temp_lux_entity)
             return
-        is_lux_on = hot_water_boost_is_on(self.temp_lux_entity, temp_lux_state)
+        is_lux_on = self.nibe.hot_water_boost_is_on(self.temp_lux_entity, temp_lux_state)
         if is_lux_on is None:
             # Unavailable or unknown says nothing about the boost: it keeps its owner, and nothing
             # is started or stopped on it. The next reading decides.

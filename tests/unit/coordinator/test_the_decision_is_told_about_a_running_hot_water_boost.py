@@ -12,7 +12,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
 
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import CONF_NIBE_TEMP_LUX_ENTITY, UPDATE_INTERVAL_MINUTES
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
@@ -52,7 +53,7 @@ async def test_the_decision_is_told_while_the_boost_is_on_and_when_it_went_off(
         is_hot_water=False,
         timestamp=START,
     )
-    nibe = MagicMock(power_sensor_entity=None, _power_sensor_entity=None)
+    nibe = NibeAdapter(hass, {})
     nibe.get_current_state = AsyncMock(return_value=pump)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=None)
     engine = MagicMock()

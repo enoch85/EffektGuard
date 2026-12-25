@@ -17,6 +17,7 @@ import pytest
 
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
 
@@ -41,6 +42,7 @@ def _coordinator(lux: dict, *, ours: bool) -> EffektGuardCoordinator:
         lux["s"] = STATE_ON if service == "turn_on" else STATE_OFF
 
     coordinator.hass.services.async_call = AsyncMock(side_effect=switch)
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     coordinator.entry = MagicMock(data={"target_indoor_temp": 21.0}, options={})
     coordinator.data = {"dhw_planning": {"thermal_debt": -400.0, "indoor_temperature": 21.0}}
     coordinator.last_update_success = True

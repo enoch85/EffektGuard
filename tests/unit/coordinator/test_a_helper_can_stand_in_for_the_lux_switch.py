@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 
 
@@ -18,6 +19,7 @@ def _coordinator(lux_entity: str) -> EffektGuardCoordinator:
     coordinator = EffektGuardCoordinator.__new__(EffektGuardCoordinator)
     coordinator.hass = MagicMock()
     coordinator.hass.services.async_call = AsyncMock()
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     coordinator.temp_lux_entity = lux_entity
     coordinator._shutdown_requested = False
     coordinator._lux_boost_is_ours = False

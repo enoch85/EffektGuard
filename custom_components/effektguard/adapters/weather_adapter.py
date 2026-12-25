@@ -126,7 +126,7 @@ class WeatherAdapter:
         # A weather entity reports temperatures in the user's configured unit and declares which in
         # `temperature_unit`; convert to Celsius. Without this, an imperial install feeds +23 where
         # -5 C was meant (a 28-degree error) and withdraws the pre-heat exactly when it is needed,
-        # disagreeing with nibe_adapter, which does convert via the same TemperatureConverter.
+        # disagreeing with the pump adapter, which does convert via the same TemperatureConverter.
         source_unit = state.attributes.get("temperature_unit") or UnitOfTemperature.CELSIUS
 
         def to_celsius(value: float) -> float:

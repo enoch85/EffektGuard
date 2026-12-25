@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import DHW_CONTROL_ISSUE_ID, DOMAIN
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
@@ -26,6 +27,7 @@ def _coordinator(lux_entity: str | None) -> EffektGuardCoordinator:
     coordinator = EffektGuardCoordinator.__new__(EffektGuardCoordinator)
     coordinator.hass = MagicMock()
     coordinator.hass.services.async_call = AsyncMock()
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     coordinator.temp_lux_entity = lux_entity
     coordinator._dhw_issue_active = False
     coordinator._lux_boost_is_ours = False

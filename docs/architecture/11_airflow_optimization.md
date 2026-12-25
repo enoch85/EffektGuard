@@ -69,7 +69,7 @@ grace period is over:
   (`NIBE_VENTILATION_MIN_ENHANCED_DURATION`), and after that until the decision returns `standard`.
   There is no maximum run time.
 - Once back at normal, it is not enhanced again for 15 min (`NIBE_VENTILATION_MIN_REST_DURATION`).
-- `NibeAdapter.set_enhanced_ventilation` writes at most every 5 min and skips a write when the
+- `PumpAdapter.set_enhanced_ventilation` writes at most every 5 min and skips a write when the
   switch already shows the wanted state. The end of EffektGuard's own boost waits for neither.
 
 EffektGuard ends the boost it started and no other (`_end_our_fan_boost`): when the decision returns
