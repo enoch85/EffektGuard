@@ -127,12 +127,7 @@ class TestEveryNumberHasASource:
         )
 
     def test_the_f1255_heats_as_the_f1155_it_is(self):
-        """The F1255 is an F1155 with a water heater built in. Its manual prints the same numbers.
-
-        IHB EN 2008-5/331335: EN 14511 F1255-12 column (p.71) identical to the F1155-12's, PH 3-12
-        kW (p.71), Pdesignh 12 kW (p.75), additional power 1-7 kW (p.70), compressor supply up to
-        65 C (p.73). Only the name and the source may differ.
-        """
+        """The F1255 is an F1155 with a water heater built in. Its manual prints the same numbers."""
         f1255, f1155 = NibeF1255Profile(), NibeF1155Profile()
         differ = {f.name for f in fields(f1255) if getattr(f1255, f.name) != getattr(f1155, f.name)}
 
@@ -340,7 +335,7 @@ class TestTheImmersionHeaterIsAlsoFromTheDatasheet:
             "F750": 3.5,  # "6.5 (3.5) kW" - max 6.5, delivery setting 3.5
             "F730": 3.5,
             "F1155": 7.0,  # additional power 1/2/3/4/5/6/7 kW
-            "F1255": 7.0,  # F1255-12 1x230V, same steps (IHB EN 2008-5/331335 p.70)
+            "F1255": 7.0,
             "S1155": 7.0,
             "F2040": 0.0,  # it has none
             "S735": 9.0,  # "9.0 (9.0) kW" stainless and enamel; copper and 1x230 V "6.5 (6.5)"

@@ -33,10 +33,9 @@ class RatingPoint:
     condition, not a fitted curve. `condition` is the datasheet's own string, and
     test_the_pump_models_match_their_datasheets reproduces the COP at every point.
 
-    NOTE `source_temp_c` is the HEAT SOURCE temperature, which is NOT outdoor air for five of the
-    six machines: A20(12) is 20 C extract air (exhaust-air pump), B0 is 0 C brine (ground-source),
-    A7 is 7 C outdoor. Only an air/water pump like the F2040 has outdoor air as its source, so only
-    for it is an outdoor-keyed curve meaningful.
+    NOTE `source_temp_c` is the HEAT SOURCE temperature: A20(12) is 20 C extract air (exhaust-air
+    pump), B0 is 0 C brine (ground-source), A7 is 7 C outdoor. Only an air/water pump like the F2040
+    has outdoor air as its source, so only for it is an outdoor-keyed curve meaningful.
     """
 
     condition: str  # verbatim from the datasheet, e.g. "A20(12)W35, 252 m3/h, min compressor freq"
@@ -57,8 +56,7 @@ def seasonal_cop_proxy(
     """A DISPLAY-ONLY seasonal COP curve, interpolated between a machine's published extremes.
 
     NOTHING COMPUTES FROM THIS - it is a dashboard proxy. The simulator takes COP from
-    `datasheet_points` via the exergy model, which uses SOURCE and FLOW temperatures, never the
-    weather (five of the six machines do not have outdoor air as their heat source).
+    `datasheet_points` via the exergy model, which uses SOURCE and FLOW temperatures.
 
     `source_temp_c` filters to one source condition (how a brine machine is anchored on its two
     published W35/W45 COPs at 0 C). Left None, every published point is used.

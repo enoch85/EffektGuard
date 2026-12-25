@@ -27,7 +27,6 @@ is worse than a number with no citation at all: it looks settled.
 | [02_emitter_law.md](02_emitter_law.md) | EN 442 / EN 1264. How flow temperature is derived; checked against NIBE's published curve, validated against OpenEnergyMonitor's tool |
 | [03_concrete_slab_response.md](03_concrete_slab_response.md) | Why a concrete slab needs a 48-hour forecast horizon and a +2.0 °C pre-heat |
 | [04_exhaust_air_recovery.md](04_exhaust_air_recovery.md) | Why "extra heat extracted" and "improved COP" are the same joules, and what that does to the airflow feature |
-| [05_f1255.md](05_f1255.md) | Why the F1255 profile is the F1155's, from the F1255's own manual, and what is not sourced |
 
 ## What is *not* in here
 

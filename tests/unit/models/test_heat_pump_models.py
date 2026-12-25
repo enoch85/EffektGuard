@@ -74,7 +74,8 @@ class TestModelRegistry:
         grouped = HeatPumpModelRegistry.get_models_grouped_by_manufacturer()
 
         assert "NIBE" in grouped
-        assert len(grouped["NIBE"]) == 7  # F1155 added for issue #18, S735 for #125, F1255
+        assert len(grouped["NIBE"]) == 7
+        assert all(m["id"] == f"nibe_{m['name'].lower()}" for m in grouped["NIBE"])
 
         # Check structure
         f750 = next(m for m in grouped["NIBE"] if m["id"] == "nibe_f750")
