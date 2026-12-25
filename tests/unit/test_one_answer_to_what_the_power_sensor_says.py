@@ -23,6 +23,8 @@ from custom_components.effektguard.const import POWER_SOURCE_EXTERNAL_METER
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 
+from tests.conftest import create_mock_pump
+
 POWER_ENTITY = "sensor.house_power"
 
 
@@ -64,7 +66,7 @@ async def _coordinator_says(value: str, unit: str | None) -> float | None:
     """
     hass = _hass_with_power_sensor(value, unit)
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe._power_sensor_entity = POWER_ENTITY
     nibe.power_sensor_entity = POWER_ENTITY
 

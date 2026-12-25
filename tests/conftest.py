@@ -3,8 +3,9 @@
 import sys
 import tempfile
 import warnings
+from functools import partial
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
@@ -92,6 +93,21 @@ def create_mock_entry():
     # Configure data.get() to return defaults for values not in options
     mock_entry.data.get.side_effect = lambda key, default=None: default
     return mock_entry
+
+
+def create_mock_pump():
+    """Create a mock NIBE adapter that gives its unit and its own power as the real one does.
+
+    A bare MagicMock answers both with a mock, which the coordinator takes for a reading.
+    """
+    from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
+
+    pump = MagicMock(compressor_unit=NibeAdapter.compressor_unit)
+    pump.calculate_power_from_currents.side_effect = partial(
+        NibeAdapter.calculate_power_from_currents, pump
+    )
+    pump.pump_power_kw.side_effect = partial(NibeAdapter.pump_power_kw, pump)
+    return pump
 
 
 def create_mock_price_analyzer():

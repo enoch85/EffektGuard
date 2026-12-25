@@ -24,6 +24,8 @@ from custom_components.effektguard.const import (
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 
+from tests.conftest import create_mock_pump
+
 METER = "sensor.house_power"
 START = datetime(2026, 7, 15, 10, 0, tzinfo=timezone.utc)
 CYCLE = timedelta(minutes=UPDATE_INTERVAL_MINUTES)
@@ -33,7 +35,7 @@ def _coordinator() -> EffektGuardCoordinator:
     hass = MagicMock()
     hass.config.latitude = 59.33
     hass.config.longitude = 18.07
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe._power_sensor_entity = METER
     nibe.power_sensor_entity = METER
     entry = MagicMock()

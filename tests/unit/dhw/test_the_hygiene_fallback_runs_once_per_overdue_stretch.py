@@ -15,6 +15,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import DHW_LEGIONELLA_OVERDUE_DAYS, DOMAIN
 from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
 
@@ -118,3 +119,4 @@ async def test_a_pump_that_never_ran_a_cycle_is_reported(hass, freezer, caplog, 
     _decide(scheduler, NOON, "normal")
 
     assert any(r.levelno == logging.WARNING for r in caplog.records) is warned
+    assert (NibeAdapter.hygiene_hint in caplog.text) is warned

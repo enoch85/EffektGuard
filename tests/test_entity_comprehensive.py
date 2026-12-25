@@ -15,7 +15,7 @@ from homeassistant.components.climate.const import (
     PRESET_NONE,
 )
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import UnitOfPower, UnitOfTemperature
+from homeassistant.const import PERCENTAGE, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -210,7 +210,7 @@ def mock_coordinator_with_data(mock_hass, mock_config_entry):
 
     # Mock NIBE adapter for power calculation
     nibe_adapter = Mock()
-    nibe_adapter.calculate_power_from_currents = Mock(return_value=6.9)
+    nibe_adapter.pump_power_kw = Mock(return_value=6.9)
     coordinator.nibe = nibe_adapter
 
     return coordinator
@@ -363,6 +363,16 @@ class TestSensorValueFunctions:
             sensor_desc = next(s for s in SENSORS if s.key == sensor_key)
             sensor = EffektGuardSensor(mock_coordinator_with_data, mock_config_entry, sensor_desc)
             assert sensor.native_value == expected_value
+
+    def test_the_compressors_speed_has_the_pumps_unit(
+        self, mock_coordinator_with_data, mock_config_entry
+    ):
+        """A speed in percent, called Hz, would be kept as Hz in the statistics."""
+        mock_coordinator_with_data.nibe.compressor_unit = PERCENTAGE
+        sensor_desc = next(s for s in SENSORS if s.key == "compressor_frequency")
+        sensor = EffektGuardSensor(mock_coordinator_with_data, mock_config_entry, sensor_desc)
+
+        assert sensor.native_unit_of_measurement == PERCENTAGE
 
     def test_price_sensor(self, mock_coordinator_with_data, mock_config_entry):
         """Test current_price sensor."""

@@ -23,6 +23,8 @@ from custom_components.effektguard.const import (
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 
+from tests.conftest import create_mock_pump
+
 
 def _make_minimal_hass() -> MagicMock:
     hass = MagicMock()
@@ -175,7 +177,7 @@ async def test_rapid_fire_updates_dont_consume_grace_period(monkeypatch):
     hass = _make_minimal_hass()
 
     # Mock dependencies
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe_data = SimpleNamespace(
         indoor_temp=21.0,
         outdoor_temp=5.0,

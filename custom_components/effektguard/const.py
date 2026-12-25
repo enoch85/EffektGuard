@@ -1514,7 +1514,7 @@ MILLIWATTS_PER_KILOWATT: Final = 1_000_000.0
 # measurement, so the value has to carry its own provenance - asking whether a power ENTITY is
 # configured tells you nothing about whether it answered this cycle.
 POWER_SOURCE_EXTERNAL_METER: Final = "external_meter"
-POWER_SOURCE_NIBE_CURRENTS: Final = "nibe_currents"
+POWER_SOURCE_NIBE_CURRENTS: Final = "nibe_currents"  # any pump's own; the word is stored
 POWER_SOURCE_ESTIMATE: Final = "estimate"
 POWER_SOURCE_NONE: Final = "none"
 

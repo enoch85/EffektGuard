@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_OFF
+from homeassistant.const import STATE_OFF, UnitOfFrequency
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
@@ -258,6 +258,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             min_temp_limit=safety_floor_of(entry.options),
         )
         self.dhw_optimizer.set_up_at = entry.created_at
+        self.dhw_optimizer.hygiene_hint = nibe_adapter.hygiene_hint
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
 
         # Descriptive cost comparisons (legacy storage/API names retained)
@@ -608,7 +609,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 held_offset = self.nibe.held_offset()
                 if held_offset is not None:
                     self.last_applied_offset = float(held_offset)
-                    _LOGGER.info("Synced with NIBE offset: %d°C", held_offset)
+                    _LOGGER.info("Synced with %s offset: %d°C", self.nibe.manufacturer, held_offset)
 
                 # Fall back to stored value if NIBE entity wasn't available
                 elif "last_offset" in learned_data:
@@ -616,8 +617,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     if stored is not None:
                         self.last_applied_offset = float(int(stored))
                         _LOGGER.info(
-                            "Restored offset from storage: %d°C (NIBE entity not yet available)",
+                            "Restored offset from storage: %d°C (%s entity not yet available)",
                             int(self.last_applied_offset),
+                            self.nibe.manufacturer,
                         )
 
                 # Restore adaptive thermal model. Not its thermal mass: setup gives the model the
@@ -852,8 +854,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         _LOGGER.info(
             "Cancelling the EffektGuard hot-water boost on %s before unload - it would otherwise "
-            "run to NIBE's own timeout with nothing left to stop it",
+            "run to %s's own timeout with nothing left to stop it",
             self.temp_lux_entity,
+            self.nibe.manufacturer,
         )
         await self._set_temporary_lux(False)
 
@@ -1099,12 +1102,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return
 
         _LOGGER.warning(
-            "No temporary-lux entity configured - hot-water optimization is NOT running. MyUplink "
-            "provides a temporary-lux switch on F-series pumps (parameter 50004), and a generic Modbus "
-            "switch on register 48132 works too; nibe_heatpump exposes 48132 as a select on F-series, "
-            "SMO and VVM pumps, which needs an input_boolean helper bridge, and More hot water "
-            "(40698) as a number on the S-series. Choose the switch, the helper or the number "
-            "under Reconfigure."
+            "No temporary-lux entity configured - hot-water optimization is NOT running. %s",
+            self.nibe.boost_hint,
         )
         async_create_issue(
             self.hass,
@@ -1174,7 +1173,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if apply:
                 self._control_cycles += 1
             _LOGGER.debug(
-                "NIBE data retrieved: indoor %.1f°C, outdoor %.1f°C, flow %.1f°C, DM %.0f",
+                "%s data retrieved: indoor %.1f°C, outdoor %.1f°C, flow %.1f°C, DM %.0f",
+                self.nibe.manufacturer,
                 nibe_data.indoor_temp,
                 nibe_data.outdoor_temp,
                 nibe_data.flow_temp,
@@ -1185,11 +1185,17 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if not self._first_successful_update:
                 self._first_successful_update = True
                 self._startup_grace_attempts = 0
-                _LOGGER.info("EffektGuard fully initialized - NIBE entities available")
+                _LOGGER.info(
+                    "EffektGuard fully initialized - %s entities available", self.nibe.manufacturer
+                )
 
             # Update compressor health monitoring (Oct 19, 2025)
             # Context-aware monitoring (Oct 23, 2025): DHW vs space heating
-            if nibe_data.compressor_hz is not None:
+            # Its limits are in Hz, so it is not given a speed in percent
+            if (
+                nibe_data.compressor_hz is not None
+                and self.nibe.compressor_unit == UnitOfFrequency.HERTZ
+            ):
                 # Determine heating mode for context-aware compressor monitoring
                 # DHW heating runs at higher Hz (50°C target) than space heating (25-35°C)
                 heating_mode = (
@@ -1215,7 +1221,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         risk_reason,
                     )
             else:
-                _LOGGER.debug("Compressor Hz not available from NIBE adapter")
+                _LOGGER.debug("Compressor Hz not available from %s adapter", self.nibe.manufacturer)
 
         except (UpdateFailed, AttributeError, KeyError, ValueError, TypeError) as err:
             # During startup, MyUplink entities may not be ready yet (takes ~45-50 seconds)
@@ -1237,22 +1243,24 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     # "still starting up" forever leaves the entry green while nothing is read and
                     # nothing is controlled.
                     _LOGGER.error(
-                        "NIBE entities never became available after %d attempts (~%d minutes). "
+                        "%s entities never became available after %d attempts (~%d minutes). "
                         "Check that the configured entities exist and their integration is "
                         "loaded. Last error: %s",
+                        self.nibe.manufacturer,
                         self._startup_grace_attempts - 1,
                         (self._startup_grace_attempts - 1) * UPDATE_INTERVAL_MINUTES,
                         err,
                     )
                     raise UpdateFailed(
-                        f"NIBE entities unavailable after "
+                        f"{self.nibe.manufacturer} entities unavailable after "
                         f"{self._startup_grace_attempts - 1} attempts: {err}"
                     ) from err
 
                 _LOGGER.info(
-                    "Waiting for NIBE entities to become available: %s "
+                    "Waiting for %s entities to become available: %s "
                     "(this is normal during HA startup, attempt %d of %d, "
                     "will retry in %d minutes)",
+                    self.nibe.manufacturer,
                     err,
                     self._startup_grace_attempts,
                     STARTUP_MAX_GRACE_ATTEMPTS,
@@ -1274,7 +1282,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     "startup_pending": True,  # Flag for entities to show proper status
                 }
             # After first success, NIBE failures are real errors. Each caller reports them.
-            raise HeatPumpUnreadable(f"Cannot read NIBE data: {err}") from err
+            raise HeatPumpUnreadable(f"Cannot read {self.nibe.manufacturer} data: {err}") from err
 
         # Gather optional data with graceful degradation
         # Spot price data (native 15-minute intervals)
@@ -1508,7 +1516,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         nibe_offset, "startup_init_from_nibe"
                     )
                     _LOGGER.debug(
-                        "Volatility tracker initialized with NIBE offset: %.1f°C", nibe_offset
+                        "Volatility tracker initialized with %s offset: %.1f°C",
+                        self.nibe.manufacturer,
+                        nibe_offset,
                     )
 
             except (AttributeError, KeyError, ValueError, TypeError, ZeroDivisionError) as err:
@@ -1600,15 +1610,17 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         self.engine.consume_manual_override()
                 else:
                     _LOGGER.debug(
-                        "Offset %.2f°C unchanged (NIBE offset not changed)",
+                        "Offset %.2f°C unchanged (%s offset not changed)",
                         decision.offset,
+                        self.nibe.manufacturer,
                     )
                     if explicit_command:
                         raise HomeAssistantError(
-                            "The explicit heating offset did not reach the NIBE register"
+                            "The explicit heating offset did not reach the "
+                            f"{self.nibe.manufacturer} register"
                         )
             except (HomeAssistantError, AttributeError, OSError, ValueError) as err:
-                _LOGGER.error("Failed to apply offset to NIBE: %s", err)
+                _LOGGER.error("Failed to apply offset to %s: %s", self.nibe.manufacturer, err)
                 if explicit_command:
                     raise
                 # Automatic control retries on the next aligned cycle.
@@ -1807,12 +1819,15 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # DHW sensor not available - provide basic recommendation
             if nibe_data:
                 _LOGGER.warning(
-                    "DHW sensor (BT7) not found - ensure your NIBE integration "
-                    "exposes the BT7/40013 sensor (enable the entity in "
-                    "nibe_heatpump/MyUplink) or select it manually via "
-                    "Reconfigure in EffektGuard"
+                    "DHW sensor (%s) not found - ensure your %s integration exposes %s or "
+                    "select it manually via Reconfigure in EffektGuard",
+                    self.nibe.sensor_names["dhw_top_temp"],
+                    self.nibe.manufacturer,
+                    self.nibe.tank_hint,
                 )
-                dhw_recommendation = "DHW sensor not found - check NIBE integration"
+                dhw_recommendation = (
+                    f"DHW sensor not found - check {self.nibe.manufacturer} integration"
+                )
                 dhw_planning_summary = "DHW sensor not found"
                 dhw_planning_details = {}
             else:
@@ -2546,21 +2561,19 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     )
                     self._power_meter_silent = True
 
-            # PRIORITY 2: NIBE phase currents (NIBE heat pump only - for reference/debugging)
-            # Calculates real NIBE power from BE1/BE2/BE3 current sensors
+            # PRIORITY 2: What the pump measures of itself (heat pump only - for reference/debugging)
+            # A NIBE's is real power from its BE1/BE2/BE3 current sensors
             # Used when: No external meter available
-            # Note: Only measures NIBE, not whole house (less useful for peak billing)
-            if current_power is None and nibe_data.phase1_current is not None:
-                current_power = self.nibe.calculate_power_from_currents(
-                    nibe_data.phase1_current,
-                    nibe_data.phase2_current,
-                    nibe_data.phase3_current,
-                )
+            # Note: Only measures the pump, not whole house (less useful for peak billing)
+            if current_power is None:
+                current_power = self.nibe.pump_power_kw(nibe_data)
                 if current_power is not None:
                     power_source = POWER_SOURCE_NIBE_CURRENTS
+                if nibe_data.phase1_current is not None:
                     _LOGGER.debug(
-                        "⚡ NIBE power from phase currents: %.3f kW "
+                        "⚡ %s power from phase currents: %.3f kW "
                         "(L1=%.1fA, L2=%.1fA, L3=%.1fA)",
+                        self.nibe.manufacturer,
                         current_power,
                         nibe_data.phase1_current,
                         nibe_data.phase2_current or 0.0,
@@ -2570,7 +2583,11 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # PRIORITY 3: Estimate from compressor Hz (NOT FOR PEAK TRACKING!)
             # Only used for display/debugging when no real measurements available
             # WARNING: Never record estimated peaks - billing must use real measurements only
-            if current_power is None and nibe_data.compressor_hz:
+            if (
+                current_power is None
+                and nibe_data.compressor_hz
+                and self.nibe.compressor_unit == UnitOfFrequency.HERTZ
+            ):
                 current_power = self.effect.estimate_power_from_compressor(
                     nibe_data.compressor_hz, nibe_data.outdoor_temp
                 )
@@ -2802,9 +2819,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         applied_offset = await self.async_set_offset(0.0, force_write=True)
         await self._cancel_our_dhw_boost()
         if not await self._end_our_fan_boost():
-            return "Could not return NIBE ventilation to its normal setting"
+            return f"Could not return {self.nibe.manufacturer} ventilation to its normal setting"
         if applied_offset != 0:
-            return "Could not reset the NIBE heating offset to neutral"
+            return f"Could not reset the {self.nibe.manufacturer} heating offset to neutral"
         return None
 
     async def async_hand_the_pump_back(self) -> None:

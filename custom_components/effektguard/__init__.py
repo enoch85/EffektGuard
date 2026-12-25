@@ -557,12 +557,14 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         _update_service_timestamp("boost_dhw")
 
         _LOGGER.info(
-            "DHW boost activated via NIBE temporary lux on %s for %s minutes. The pump decides "
+            "DHW boost activated via %s temporary lux on %s for %s minutes. The pump decides "
             "the lux temperature; EffektGuard ends the boost when the window closes, unless "
-            "NIBE's own lux timeout or the safety stop (degree minutes at the immersion "
+            "%s's own lux timeout or the safety stop (degree minutes at the immersion "
             "limit, or the house below its safety floor) ends it first.",
+            coordinator.nibe.manufacturer,
             temp_lux_entity,
             duration,
+            coordinator.nibe.manufacturer,
         )
 
     async def calculate_optimal_schedule_handler(call):
@@ -587,7 +589,9 @@ async def _async_register_services(hass: HomeAssistant) -> None:
             price_data = coordinator.data.get("price")
 
             if not all([nibe_data, price_data]):
-                return {"error": "Missing required data (NIBE or price)"}
+                return {
+                    "error": f"Missing required data ({coordinator.nibe.manufacturer} or price)"
+                }
 
             # Calculate hourly schedule for next 24 hours
             schedule = []

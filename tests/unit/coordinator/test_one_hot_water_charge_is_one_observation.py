@@ -20,7 +20,7 @@ from custom_components.effektguard.optimization.decision_engine import Optimizat
 from custom_components.effektguard.optimization.price_layer import PriceAnalyzer
 from custom_components.effektguard.optimization.thermal_layer import EmergencyLayer
 
-from tests.conftest import create_mock_hass
+from tests.conftest import create_mock_hass, create_mock_pump
 
 START = datetime(2026, 10, 17, 15, 40, tzinfo=timezone.utc)
 CYCLE = timedelta(minutes=5)
@@ -51,7 +51,7 @@ def _coordinator(readings: list[tuple[float, bool]]) -> EffektGuardCoordinator:
             current_offset=0.0,
         )
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe.get_current_state = AsyncMock(side_effect=read)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=False)
     nibe.entity_cache = {}

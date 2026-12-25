@@ -88,9 +88,8 @@ class PumpState:
     phase1_current: float | None = None  # Phase 1 current - optional
     phase2_current: float | None = None  # Phase 2 current - optional
     phase3_current: float | None = None  # Phase 3 current - optional
-    compressor_hz: int | None = None  # Compressor frequency - optional
-    # The highest frequency the pump allows itself right now - optional, and not published by every
-    # pump
+    compressor_hz: int | None = None  # Compressor speed in the adapter's compressor_unit - optional
+    # The highest speed the pump allows itself right now - optional, and not published by every pump
     compressor_hz_max: int | None = None
     immersion_power_kw: float | None = None  # The immersion heater's power - optional
     power_kw: float | None = None  # Total power consumption in kW - optional
@@ -140,11 +139,20 @@ class PumpAdapter(ABC):
     """
 
     manufacturer: str  # As the brand's model profiles give it
+    # The unit of the compressor's speed. With another one than Hz the adapter gives the maximum
+    # (compressor_hz_max) with every speed: the limits that the core assumes without one are in Hz
+    compressor_unit: str
     # For the log and error texts: the integrations the entities come from, the brand's own name of
     # each sensor, and what to check when a reading cannot be a temperature
     sources: str
     sensor_names: dict[str, str]
     implausible_hint: str
+    # And where the pump's own power, the tank's temperature and a hot-water boost come from, and
+    # which function of the pump heats the tank against legionella
+    power_hint: str
+    tank_hint: str
+    boost_hint: str
+    hygiene_hint: str
     # For discovery: the readings looked for again while missing, the ones looked for in the same
     # way without replacing what is found, and the switches by a part of their entity id
     core_keys: tuple[str, ...]
@@ -1188,6 +1196,15 @@ class PumpAdapter(ABC):
             return estimated_power, True
 
         return None, False
+
+    def pump_power_kw(self, state: PumpState) -> float | None:
+        """What the pump itself draws, as it measures it, or None when it does not.
+
+        Not power_kw: with a house meter configured that is the whole house.
+        """
+        return self.calculate_power_from_currents(
+            state.phase1_current, state.phase2_current, state.phase3_current
+        )
 
     def calculate_power_from_currents(
         self,

@@ -22,6 +22,8 @@ from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 
+from tests.conftest import create_mock_pump
+
 
 @pytest.fixture
 def coordinator_with_external_meter():
@@ -30,7 +32,7 @@ def coordinator_with_external_meter():
     hass.config.latitude = 59.33
     hass.config.longitude = 18.07
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe._power_sensor_entity = "sensor.house_power"
     nibe.power_sensor_entity = "sensor.house_power"
 
