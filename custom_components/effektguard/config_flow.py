@@ -680,10 +680,11 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data_updates[CONF_NIBE_ENTITY] = nibe_entity
 
             if not errors:
-                return self.async_update_reload_and_abort(
-                    entry,
-                    data_updates=data_updates,
-                )
+                # A running entry is reloaded by its update listener (async_reload_entry). One whose
+                # setup failed has no listener.
+                if entry.update_listeners:
+                    return self.async_update_and_abort(entry, data_updates=data_updates)
+                return self.async_update_reload_and_abort(entry, data_updates=data_updates)
 
         schema_dict: dict[Any, Any] = {}
 
