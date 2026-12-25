@@ -69,7 +69,8 @@ default 14 °C/h) plus a 0.5 h buffer. Only the closest availability hour within
 | 8 | `DHW_ADEQUATE` | Nothing above applied | Do not heat |
 
 Every "wait" or "block" carries a `recommended_start_time`, shown by
-`sensor.effektguard_dhw_scheduled_start`.
+`sensor.effektguard_dhw_scheduled_start`. While hot water heats, the sensor shows when EffektGuard
+saw that heating start.
 
 ### Thermal-debt thresholds
 
