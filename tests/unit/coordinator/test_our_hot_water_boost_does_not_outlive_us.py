@@ -36,6 +36,7 @@ def _coordinator(lux_state: str | None, boost_is_ours: bool) -> EffektGuardCoord
 
     coordinator.temp_lux_entity = LUX
     coordinator._lux_boost_is_ours = boost_is_ours
+    coordinator._airflow_enhance_start = None
 
     coordinator.hass = MagicMock()
     coordinator.hass.services.async_call = AsyncMock()

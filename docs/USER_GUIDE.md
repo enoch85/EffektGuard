@@ -77,7 +77,7 @@ Under the gear icon:
 | Tolerance | 0.5-3.0 (0.5) | How far the room may drift to save money: 0.4 × this value, but no more than 0.3 °C above your target. Higher also makes the price steps bigger, from 20 % (0.5) to 100 % (3.0), but a price never takes more than 2 °C off |
 | Thermal mass, insulation | 0.5-2.0 (1.0) | Your house. Thermal mass 1.5 or more is a concrete slab, 1.2 or more timber floor heating |
 | Hot water | Target 45-60 °C (50), amount 1-30 min (5), ready at 07:00 and 18:00 | See [Hot water](#hot-water) |
-| Ventilation | Normal 100-300, boosted 150-400 m³/h (150, 252) | NIBE F750 and F730 only |
+| Ventilation | Normal 100-300, boosted 150-400 m³/h (150, 252) | NIBE F750 and F730 only. A boost you turn on yourself is left alone. To take over one of EffektGuard's, turn it off, and on again once Home Assistant shows it off |
 
 Switches on by default: Enable Optimization, Price Optimization, Peak Protection, Weather
 Prediction. Off by default: Hot Water Optimization, Airflow Optimization.
