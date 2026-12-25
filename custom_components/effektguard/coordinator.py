@@ -174,6 +174,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self.engine = decision_engine
         self.effect = effect_manager
         self.entry = entry
+        # What this coordinator and its adapters were built from - see async_reload_entry
+        self.data_at_setup = entry.data
 
         # Load heat pump model profile from the single registry
         # (models self-register via decorator in models/nibe/)

@@ -652,7 +652,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             # Explicit None for absent optional fields so clearing works;
-            # async_update_and_abort merges data_updates over entry.data
+            # async_update_reload_and_abort merges data_updates over entry.data
             data_updates: dict[str, Any] = {
                 CONF_GESPOT_ENTITY: user_input.get(CONF_GESPOT_ENTITY),
                 CONF_WEATHER_ENTITY: user_input.get(CONF_WEATHER_ENTITY),
@@ -680,10 +680,11 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data_updates[CONF_NIBE_ENTITY] = nibe_entity
 
             if not errors:
-                result = self.async_update_and_abort(entry, data_updates=data_updates)
-                # The update listener applies settings without a reload, and new entities need one
-                self.hass.config_entries.async_schedule_reload(entry.entry_id)
-                return result
+                # A running entry is reloaded by its update listener (async_reload_entry). One whose
+                # setup failed has no listener.
+                if entry.update_listeners:
+                    return self.async_update_and_abort(entry, data_updates=data_updates)
+                return self.async_update_reload_and_abort(entry, data_updates=data_updates)
 
         schema_dict: dict[Any, Any] = {}
 
