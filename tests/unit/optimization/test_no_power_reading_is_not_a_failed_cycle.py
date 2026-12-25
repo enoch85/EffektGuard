@@ -23,7 +23,7 @@ def test_a_cycle_without_a_power_reading_still_decides():
     engine = DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
-        thermal_model=ThermalModel(1.0, 1.0),
+        thermal_model=ThermalModel(1.0),
         config={"target_indoor_temp": 21.0, "tolerance": 0.5, "latitude": 59.33},
         heat_pump_model=NibeF750Profile(),
     )

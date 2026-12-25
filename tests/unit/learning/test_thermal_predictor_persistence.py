@@ -24,7 +24,6 @@ def mock_config_entry():
         "target_indoor_temp": 21.0,
         "tolerance": 0.5,
         "thermal_mass": 1.0,
-        "insulation_quality": 1.0,
         "dhw_morning_enabled": True,
         "dhw_morning_hour": 7,
         "dhw_evening_enabled": True,

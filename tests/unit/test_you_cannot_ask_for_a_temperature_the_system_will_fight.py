@@ -38,7 +38,7 @@ def _engine(target: float) -> DecisionEngine:
     return DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
-        thermal_model=ThermalModel(0.7, 1.0),
+        thermal_model=ThermalModel(0.7),
         config={
             "target_indoor_temp": target,
             "tolerance": 0.5,
@@ -47,7 +47,6 @@ def _engine(target: float) -> DecisionEngine:
             "heating_type": "radiator",
             "heat_loss_coefficient": 150.0,
             "thermal_mass": 0.7,
-            "insulation_quality": 1.0,
         },
         heat_pump_model=NibeF750Profile(),
     )

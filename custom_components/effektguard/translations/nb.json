@@ -108,12 +108,10 @@
             "name": "Bygningsegenskaper",
             "description": "Hjelper med å forutsi hjemmets termiske oppførsel",
             "data": {
-              "thermal_mass": "Bygningens termiske masse",
-              "insulation_quality": "Bygningens isoleringskvalitet"
+              "thermal_mass": "Bygningens termiske masse"
             },
             "data_description": {
-              "thermal_mass": "Hvor raskt bygningen reagerer på endringer (0,5=lett/tre, 1,0=normal, 2,0=tung/betong)",
-              "insulation_quality": "Samlet isoleringsnivå (0,5=dårlig, 1,0=normal, 2,0=utmerket)"
+              "thermal_mass": "Hvor raskt bygningen reagerer på endringer (0,5=lett/tre, 1,0=normal, 2,0=tung/betong)"
             }
           },
           "domestic_hot_water": {

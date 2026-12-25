@@ -46,7 +46,7 @@ def decision_engine():
     engine = DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(hass),
-        thermal_model=ThermalModel(thermal_mass=1.0, insulation_quality=1.0),
+        thermal_model=ThermalModel(thermal_mass=1.0),
         config={"latitude": 59.33, "target_indoor_temp": 22.0, "tolerance": 1.0},
     )
 
@@ -475,7 +475,7 @@ class TestEdgeCases:
         engine = DecisionEngine(
             price_analyzer=PriceAnalyzer(),
             effect_manager=EffectManager(hass),
-            thermal_model=ThermalModel(thermal_mass=1.0, insulation_quality=1.0),
+            thermal_model=ThermalModel(thermal_mass=1.0),
             config={"latitude": 59.33, "target_indoor_temp": 22.0, "tolerance": 1.0},
         )
         # No predictor set

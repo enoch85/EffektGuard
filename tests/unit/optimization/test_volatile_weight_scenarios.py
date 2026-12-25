@@ -62,7 +62,7 @@ class TestVolatileWeightReduction:
             "latitude": 59.33,  # Stockholm
         }
 
-        thermal_model = ThermalModel(thermal_mass=1.5, insulation_quality=1.0)
+        thermal_model = ThermalModel(thermal_mass=1.5)
         effect_manager = EffectManager(hass_mock)
         price_analyzer = PriceAnalyzer()
 

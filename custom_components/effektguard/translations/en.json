@@ -108,12 +108,10 @@
             "name": "Building Characteristics",
             "description": "Physical properties affecting thermal behavior and prediction accuracy",
             "data": {
-              "thermal_mass": "Thermal Mass",
-              "insulation_quality": "Insulation Quality"
+              "thermal_mass": "Thermal Mass"
             },
             "data_description": {
-              "thermal_mass": "How quickly your building heats and cools.\n\nLower (0.5-0.8) = lightweight construction.\nHigher (1.5-2.0) = heavy materials like concrete.",
-              "insulation_quality": "Overall heat retention quality.\nHigher = better insulation.\n\nModern (1.5-2.0),\nStandard 1990s (0.8-1.2),\nOlder (0.5-0.8)."
+              "thermal_mass": "How quickly your building heats and cools.\n\nLower (0.5-0.8) = lightweight construction.\nHigher (1.5-2.0) = heavy materials like concrete."
             }
           },
           "domestic_hot_water": {

@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.effektguard import async_reload_entry
 from custom_components.effektguard.const import (
-    CONF_INSULATION_QUALITY,
     CONF_OPTIMIZATION_MODE,
     CONF_TARGET_INDOOR_TEMP,
     CONF_THERMAL_MASS,
@@ -59,7 +58,6 @@ def mock_config_entry():
         CONF_OPTIMIZATION_MODE: OPTIMIZATION_MODE_BALANCED,
         "control_priority": "balanced",  # String key, no constant
         CONF_THERMAL_MASS: 1.0,
-        CONF_INSULATION_QUALITY: 1.0,
     }
     return entry
 
@@ -87,7 +85,6 @@ def mock_coordinator(mock_hass, mock_config_entry):
     # Mock thermal model
     coordinator.engine.thermal = Mock()
     coordinator.engine.thermal.thermal_mass = 1.0
-    coordinator.engine.thermal.insulation_quality = 1.0
 
     # Mock DHW optimizer
     coordinator.dhw_optimizer = Mock()
@@ -232,30 +229,6 @@ class TestCoordinatorConfigUpdate:
         assert (
             abs(coordinator.engine.tolerance_range - 0.6) < 0.0001
         )  # Float comparison with tolerance
-
-    @pytest.mark.asyncio
-    async def test_updates_thermal_model_parameters(self, mock_coordinator):
-        """Verify async_update_config updates the insulation quality.
-
-        The thermal mass reaches more than the thermal model; a live change is held to what a
-        restart builds on the real engine in
-        tests/unit/learning/test_the_building_settings_reach_the_engine_at_setup.py.
-        """
-        from custom_components.effektguard.coordinator import EffektGuardCoordinator
-
-        coordinator = mock_coordinator
-        coordinator.async_update_config = EffektGuardCoordinator.async_update_config.__get__(
-            coordinator, EffektGuardCoordinator
-        )
-
-        # Initial state
-        assert coordinator.engine.thermal.insulation_quality == 1.0
-
-        # Update config
-        await coordinator.async_update_config({CONF_INSULATION_QUALITY: 0.8})
-
-        # Should update thermal model
-        assert coordinator.engine.thermal.insulation_quality == 0.8
 
     @pytest.mark.asyncio
     async def test_updates_config_dict_values(self, mock_coordinator):

@@ -2932,10 +2932,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             self.engine.set_thermal_mass(options["thermal_mass"])
             _LOGGER.debug("Updated thermal mass: %.2f", options["thermal_mass"])
 
-        if "insulation_quality" in options:
-            self.engine.thermal.insulation_quality = options["insulation_quality"]
-            _LOGGER.debug("Updated insulation quality: %.2f", options["insulation_quality"])
-
         # Update optimization mode and recalculate mode config
         if "optimization_mode" in options:
             self.engine.config["optimization_mode"] = options["optimization_mode"]

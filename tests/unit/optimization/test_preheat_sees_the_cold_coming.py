@@ -37,7 +37,7 @@ RADIATORS = 0.7
 )
 def test_the_horizon_follows_the_thermal_mass(thermal_mass, expected, what):
     """The heavier the house, the further ahead it has to look. That is the whole point."""
-    horizon = ThermalModel(thermal_mass, 1.0).get_prediction_horizon()
+    horizon = ThermalModel(thermal_mass).get_prediction_horizon()
 
     assert horizon == expected, (
         f"{what} (thermal mass {thermal_mass}) needs a {expected:.0f} h horizon and got "
@@ -48,9 +48,9 @@ def test_the_horizon_follows_the_thermal_mass(thermal_mass, expected, what):
 
 def test_a_slab_looks_further_ahead_than_a_radiator():
     """Ordering, not just values: mass buys lag, and lag must buy look-ahead."""
-    slab = ThermalModel(CONCRETE_SLAB, 1.0).get_prediction_horizon()
-    timber = ThermalModel(TIMBER_UFH, 1.0).get_prediction_horizon()
-    radiator = ThermalModel(RADIATORS, 1.0).get_prediction_horizon()
+    slab = ThermalModel(CONCRETE_SLAB).get_prediction_horizon()
+    timber = ThermalModel(TIMBER_UFH).get_prediction_horizon()
+    radiator = ThermalModel(RADIATORS).get_prediction_horizon()
 
     assert slab > timber > radiator, (
         f"Horizons must be ordered by thermal lag: concrete {slab:.0f} h > timber {timber:.0f} h "
@@ -67,7 +67,7 @@ def test_a_two_day_slide_is_visible_to_a_slab():
     from custom_components.effektguard.const import WEATHER_FORECAST_DROP_THRESHOLD
 
     total_drop, over_hours = 15.0, 48.0
-    slab_horizon = ThermalModel(CONCRETE_SLAB, 1.0).get_prediction_horizon()
+    slab_horizon = ThermalModel(CONCRETE_SLAB).get_prediction_horizon()
 
     drop_seen = total_drop * min(slab_horizon, over_hours) / over_hours
 

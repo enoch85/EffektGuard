@@ -37,7 +37,7 @@ def _engine(profile=NibeF750Profile) -> DecisionEngine:
     engine = DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
-        thermal_model=ThermalModel(0.7, 1.0),
+        thermal_model=ThermalModel(0.7),
         config={
             "target_indoor_temp": TARGET,
             "tolerance": 0.5,
