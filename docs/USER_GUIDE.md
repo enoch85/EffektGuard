@@ -33,9 +33,9 @@ The setup asks five things and finds the rest itself:
 2. Price sensor: GE-Spot's current price, and whether to follow the price.
 3. Pump model: F750 by default.
 4. Weather entity (optional), and whether peak protection is on.
-5. More sensors: degree minutes, the power meter, the hot-water boost switch (on nibe_heatpump an
-   `input_boolean` helper for its select), extra room sensors and how to combine them, and manual
-   picks if it found the wrong ones.
+5. More sensors: degree minutes, the power meter (yours to pick: the one for the whole house), the
+   hot-water boost switch (on nibe_heatpump an `input_boolean` helper for its select), extra room
+   sensors and how to combine them, and manual picks if it found the wrong ones.
 
 To change something later, go to Settings → Devices & services → EffektGuard:
 
