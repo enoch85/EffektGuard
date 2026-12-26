@@ -9,10 +9,11 @@ earlier. The ladder is Z1, Z2, Z3, Z4, Z5, T1, T2, T3, EMERGENCY. There is no WA
 tier: `normal_max` equals `warning` in every zone, so they could never fire.
 
 The ladder raises only for a room below its floor: the target less the mode's
-`room_floor_below_target` (comfort 0, balanced 0.2, savings 1.0 °C). At or above it the room needs
-no heat, and a raise there only deepens DM toward the pump's immersion heater. Without a room
-sensor the ladder runs on DM alone. Near the immersion start, the immersion guard keeps such a
-room's DM off the immersion heater ([08](08_layer_priority_system.md)).
+`room_floor_below_target` (comfort 0, balanced 0.2, savings 1.0 °C), never under the safety floor.
+At or above it the room needs no heat, and a raise there only deepens DM toward the pump's
+immersion heater. Without a room sensor the ladder runs on DM alone. Near the immersion start, the
+immersion guard keeps such a room's DM off the immersion heater
+([08](08_layer_priority_system.md)).
 
 ## The rungs
 

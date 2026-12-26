@@ -16,12 +16,17 @@ import pytest
 
 from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
+    MIN_TEMP_LIMIT,
     MODE_CONFIGS,
     OPTIMIZATION_MODE_BALANCED,
+    OPTIMIZATION_MODE_SAVINGS,
     UPDATE_INTERVAL_MINUTES,
 )
 from custom_components.effektguard.models.nibe import NibeF750Profile
-from custom_components.effektguard.optimization.decision_engine import DecisionEngine
+from custom_components.effektguard.optimization.decision_engine import (
+    DecisionEngine,
+    lowest_target_over,
+)
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 from custom_components.effektguard.optimization.price_layer import PriceAnalyzer
 from custom_components.effektguard.optimization.thermal_layer import ThermalModel
@@ -33,7 +38,7 @@ FLOOR = TARGET - MODE_CONFIGS[OPTIMIZATION_MODE_BALANCED].room_floor_below_targe
 ASKED = 2.0  # what the layers ask for: the guard follows them
 
 
-def _engine(profile=NibeF750Profile) -> DecisionEngine:
+def _engine(profile=NibeF750Profile, **config) -> DecisionEngine:
     engine = DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
@@ -44,6 +49,7 @@ def _engine(profile=NibeF750Profile) -> DecisionEngine:
             "optimization_mode": OPTIMIZATION_MODE_BALANCED,
             "latitude": 59.33,
             "heating_type": "radiator",
+            **config,
         },
         heat_pump_model=profile() if profile else None,
     )
@@ -103,6 +109,15 @@ def test_as_degree_minutes_recover_the_offset_comes_back_up():
     ("engine", "state"),
     [
         pytest.param(_engine, {"indoor_temp": FLOOR - 0.1}, id="the-room-below-its-floor"),
+        # The lowest target there is: a degree under it, the mode's floor would be under the safety's
+        pytest.param(
+            lambda: _engine(
+                optimization_mode=OPTIMIZATION_MODE_SAVINGS,
+                target_indoor_temp=lowest_target_over(MIN_TEMP_LIMIT),
+            ),
+            {"indoor_temp": MIN_TEMP_LIMIT - 0.1},
+            id="the-room-below-the-safety-floor",
+        ),
         pytest.param(_engine, {"indoor_temp_valid": False}, id="no-room-sensor"),
         pytest.param(_engine, {"is_hot_water": True}, id="hot-water"),
         pytest.param(lambda: _engine(profile=None), {}, id="no-model-profile"),

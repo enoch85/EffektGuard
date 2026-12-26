@@ -33,7 +33,7 @@ climate-aware ones from [10](10_adaptive_climate_zones.md).
 | `EMERGENCY` | DM at or past -1500 (`DM_THRESHOLD_IMMERSION_LIMIT`) and the room not more than 0.4 × tolerance above target | none of its own: the other layers decide, floored at 0 | 1.0 |
 | `T3` / `T2` / `T1` | DM past the warning threshold by 400 / 200 / 0 (T3 capped at -1450) | 8.5 / 7.0 / 4.0, damped as the room recovers to no less than 2.0 / 1.5 / 1.0 | 0.91 / 0.81 / 0.65 |
 | `ANTI_WINDUP`, `COOLDOWN` | DM falling 50 DM/h or faster within 90 min of our own raise | holds the offset; cuts it by abs(rate)/100 °C when the fall is past 100 DM/h; no raise for 30 min | 0.7 |
-| `OK` | otherwise, including a measured room at or above its floor (the target less the mode's `room_floor_below_target`: comfort 0, balanced 0.2, savings 1.0 °C) | 0 | 0 |
+| `OK` | otherwise, including a measured room at or above its floor (the target less the mode's `room_floor_below_target`: comfort 0, balanced 0.2, savings 1.0 °C; never under the safety floor) | 0 | 0 |
 
 Tier weights are multiplied by 0.3 while prices are volatile. There is no WARNING or CAUTION tier.
 
