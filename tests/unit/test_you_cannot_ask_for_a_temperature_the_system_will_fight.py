@@ -11,8 +11,9 @@ below it up to it - stored options, migration or a hand-edited entry alike.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.data_entry_flow import InvalidData
@@ -22,9 +23,11 @@ from custom_components.effektguard import _create_coordinator, async_reload_entr
 from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.climate import EffektGuardClimate
 from custom_components.effektguard.const import (
+    CONF_AWAY,
     CONF_MIN_TEMP_LIMIT,
     DEFAULT_INDOOR_TEMP,
     DEFAULT_TOLERANCE,
+    DHW_TREND_RATE_THRESHOLD,
     DOMAIN,
     MAX_OFFSET,
     MIN_OFFSET,
@@ -128,6 +131,28 @@ async def test_the_floor_the_owner_sets_is_everyones_floor(
     await _submit_form(hass, entry, min_temp_limit=chosen)  # and lowered: the target is back
     await _submit_form(hass, entry)  # another setting saved later
     await everyone_holds(target, floor)
+
+
+async def test_hot_water_and_the_fan_aim_for_what_the_heating_holds(
+    hass, enable_custom_integrations
+):
+    """AWAY at 21 °C asks for 18.0 and gets 18.5, the lowest target. They compared with 18.0."""
+    entry = MockConfigEntry(domain=DOMAIN, options={CONF_AWAY: True})
+    entry.add_to_hass(hass)
+    coordinator = await _create_coordinator(hass, entry)
+    coordinator._schedule_aligned_refresh = MagicMock()
+    # Mild, with the compressor at work: a fan boost pays off for a room that is too cold
+    state = replace(_state(18.1), outdoor_temp=8.0, compressor_hz=100, dhw_top_temp=45.0)
+    coordinator.nibe.get_current_state = AsyncMock(return_value=state)
+    trend = {"rate_per_hour": 0.0}
+    coordinator.thermal_predictor.get_current_trend = lambda: trend
+
+    data = await coordinator._async_update_data()
+    assert data["airflow_decision"].should_enhance
+
+    trend["rate_per_hour"] = DHW_TREND_RATE_THRESHOLD - 0.1
+    data = await coordinator._async_update_data()
+    assert data["dhw_planning"]["priority_reason"] == "INDOOR_COOLING_RAPIDLY"
 
 
 @pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT_LOWEST - 0.1, MIN_TEMP_LIMIT + 0.1])

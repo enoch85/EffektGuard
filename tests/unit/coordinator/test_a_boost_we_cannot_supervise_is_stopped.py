@@ -73,6 +73,7 @@ def _coordinator(pump: dict, switch_calls: list) -> EffektGuardCoordinator:
         climate_detector=detector,
         emergency_layer=EmergencyLayer(detector, heating_type="radiator"),
         price=PriceAnalyzer(),
+        target_temp=21.0,
     )
     engine.calculate_decision = MagicMock(
         return_value=OptimizationDecision(offset=0.0, reasoning="test", layers=[])
@@ -91,7 +92,6 @@ def _coordinator(pump: dict, switch_calls: list) -> EffektGuardCoordinator:
             data={
                 "enable_optimization": True,
                 "enable_hot_water_optimization": True,
-                "target_indoor_temp": 21.0,
                 CONF_NIBE_TEMP_LUX_ENTITY: LUX,
             },
             options={},

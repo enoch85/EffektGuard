@@ -62,7 +62,7 @@ def _coordinator(lux: dict) -> EffektGuardCoordinator:
     coordinator._clear_dhw_control_issue = MagicMock()
     coordinator.thermal_predictor = ThermalStatePredictor()
     detector = ClimateZoneDetector(latitude=59.33)
-    coordinator.engine = MagicMock(climate_detector=detector)
+    coordinator.engine = MagicMock(climate_detector=detector, target_temp=21.0)
     coordinator.dhw_optimizer = IntelligentDHWScheduler(
         climate_detector=detector,
         emergency_layer=EmergencyLayer(detector, heating_type="radiator"),
