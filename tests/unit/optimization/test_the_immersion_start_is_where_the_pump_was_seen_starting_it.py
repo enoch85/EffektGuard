@@ -23,12 +23,14 @@ from custom_components.effektguard.const import (
     DM_RATE_WINDOW_MINUTES,
     DOMAIN,
     IMMERSION_GUARD_ENGAGE_DM,
+    IMMERSION_GUARD_PAUSE_HOURS,
     IMMERSION_START_MAX_GAP_MINUTES,
     IMMERSION_START_MEMORY,
     MODE_CONFIGS,
     OPTIMIZATION_MODE_BALANCED,
     UPDATE_INTERVAL_MINUTES,
 )
+from custom_components.effektguard.models.ivt.airx_409 import IvtAirX409Profile
 from custom_components.effektguard.models.nibe import NibeF750Profile
 from custom_components.effektguard.optimization.decision_engine import DecisionEngine
 from custom_components.effektguard.optimization.effect_layer import EffectManager
@@ -60,10 +62,15 @@ NEAR_OWN = _fall(OWN_START + IMMERSION_GUARD_ENGAGE_DM)
 SHALLOW = [FACTORY + IMMERSION_GUARD_ENGAGE_DM + 150.0 - 25.0 * i for i in range(5)]
 
 
+# A pause of the measured AirX 409 on 26 December 2026, five minutes apart: its compressor starts at
+# -235, and degree minutes turn when the heat comes.
+IVT_PAUSE = [-124.0, -158.0, -194.0, -236.0, -257.0]
+
+
 class _Pump:
     """An engine fed readings five minutes apart, the layers' ask fixed."""
 
-    def __init__(self):
+    def __init__(self, profile=NibeF750Profile):
         self.ask = ASKED
         self.engine = DecisionEngine(
             price_analyzer=PriceAnalyzer(),
@@ -76,7 +83,7 @@ class _Pump:
                 "latitude": 59.33,
                 "heating_type": "radiator",
             },
-            heat_pump_model=NibeF750Profile(),
+            heat_pump_model=profile(),
         )
         self.engine._aggregate_layers = lambda layers, starvation=0.0: self.ask
         self.now = START
@@ -131,6 +138,35 @@ def test_what_the_pump_shows_past_the_factory_value_moves_the_guard_there(readin
 
     assert pump.falls() is not shown
     assert pump.falls(NEAR_OWN)
+
+
+@pytest.mark.parametrize(
+    ("fall", "cut"),
+    [
+        pytest.param(IVT_PAUSE, False, id="an-ordinary-pause"),
+        pytest.param([*IVT_PAUSE, -305.0], True, id="deeper-than-any-pause"),
+        pytest.param([-85.0 * i for i in range(4)], True, id="too-fast-to-answer"),
+    ],
+)
+def test_the_guard_lets_an_ordinary_pause_be_on_a_pump_that_starts_deep(fall, cut):
+    """Within IMMERSION_GUARD_ENGAGE_DM of its immersion start the AirX 409 is only pausing."""
+    pump = _Pump(IvtAirX409Profile)
+
+    assert (min(pump.read(dm).offset for dm in fall) < 0.0) is cut
+
+
+def test_the_guard_answers_a_changed_offset_within_the_time_it_counts_on():
+    """One reading a millisecond late, and the next three fall short of the span."""
+    pump, late = _Pump(IvtAirX409Profile), timedelta(milliseconds=1)
+    written = pump.now
+    pump.now += CYCLE + late
+    pump.read(0.0, step=CYCLE - late)
+
+    answered = next(
+        pump.now - CYCLE for dm in (-85.0, -170.0, -255.0, -340.0) if pump.read(dm).offset < 0.0
+    )
+
+    assert answered - written <= timedelta(hours=IMMERSION_GUARD_PAUSE_HOURS)
 
 
 @pytest.mark.parametrize(

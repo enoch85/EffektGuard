@@ -49,6 +49,7 @@ from ..const import (
     IMMERSION_GUARD_FADE,
     IMMERSION_GUARD_HOLD_DM,
     IMMERSION_GUARD_MIN_SPAN_MINUTES,
+    IMMERSION_GUARD_PAUSE_HOURS,
     LAYER_WEIGHT_SAFETY,
     MAX_OFFSET,
     MIN_OFFSET,
@@ -1298,9 +1299,11 @@ class DecisionEngine:
 
         The rate is judged on readings at the register as it is now and outside hot water (DM
         falls while the compressor heats the tank), once they span
-        IMMERSION_GUARD_MIN_SPAN_MINUTES; until then the register holds. The immersion start is as
-        the pump has shown it (immersion_start_in_force). Without a room sensor, or without a
-        model profile, nothing is guarded.
+        IMMERSION_GUARD_MIN_SPAN_MINUTES; until then the register holds. Above the profile's
+        compressor_start_dm, where DM falls in every ordinary pause, it may fall as fast as leaves
+        the guard time to react (IMMERSION_GUARD_PAUSE_HOURS). The immersion start is as the pump
+        has shown it (immersion_start_in_force). Without a room sensor, or without a model profile,
+        nothing is guarded.
         """
         immersion_start = self.immersion_start_in_force()
         if immersion_start is None:
@@ -1329,8 +1332,9 @@ class DecisionEngine:
             cap = register
         else:
             rate = (degree_minutes - readings[0][1]) / (span / timedelta(hours=1).total_seconds())
+            pausing = degree_minutes > self.heat_pump_model.compressor_start_dm
             allowed = (immersion_start + IMMERSION_GUARD_HOLD_DM - degree_minutes) / (
-                IMMERSION_GUARD_APPROACH_HOURS
+                IMMERSION_GUARD_PAUSE_HOURS if pausing else IMMERSION_GUARD_APPROACH_HOURS
             )
             # Whole steps only, toward zero: the register holds until a step is due either way.
             cap = register + float(int((rate - allowed) / DM_PER_HOUR_PER_OFFSET_STEP))

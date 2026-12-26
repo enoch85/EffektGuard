@@ -2075,6 +2075,12 @@ IMMERSION_GUARD_ENGAGE_DM: Final = 500.0  # DM above the immersion start
 IMMERSION_GUARD_APPROACH_HOURS: Final = 2.0
 IMMERSION_GUARD_FADE: Final = 0.2  # °C above the room's floor
 IMMERSION_GUARD_MIN_SPAN_MINUTES: Final = 15
+# In an ordinary pause (the profile's compressor_start_dm) DM may reach the hold point in no less than
+# the guard needs to answer a changed offset: one update to the first reading, the span, and one more
+# update, as readings a hair less than five minutes apart fall short of the span.
+IMMERSION_GUARD_PAUSE_HOURS: Final = (
+    IMMERSION_GUARD_MIN_SPAN_MINUTES + 2 * UPDATE_INTERVAL_MINUTES
+) / 60
 # Degree minutes per hour that one offset step moves while the supply holds: DM integrates the gap
 # between the supply and S1 every minute, and one step moves S1 by the curve sensitivity.
 DM_PER_HOUR_PER_OFFSET_STEP: Final = DEFAULT_CURVE_SENSITIVITY * 60
@@ -2168,6 +2174,10 @@ IVT_AIRX_409_SPEED_RANGE_PCT: Final = (16, IVT_SPEED_MAX_PCT)
 # own (the manual's table 24: a delay of 0-900 K x min, no factory value), and no start while it
 # heats the house has been seen. After a hot-water charge it held -706 with the heater off.
 IVT_AIRX_409_IMMERSION_START_DM: Final = -100 / IVT_OUTPUT_PER_DEGREE_MINUTE
+# The compressor starts at 45 % of the controller's output (see IVT_OUTPUT_PER_DEGREE): at -300 with
+# the supply at its target, earlier the further it is below. MEASURED 24-26 December 2026: 15 pauses
+# in heating ended at -229 to -250 and touched -255 to -263 before the heat came.
+IVT_AIRX_409_COMPRESSOR_START_DM: Final = -45 / IVT_OUTPUT_PER_DEGREE_MINUTE
 
 COMPRESSOR_HZ_MIN: Final = 20  # Minimum operating frequency
 COMPRESSOR_HZ_MAX: Final = 120  # Maximum operating frequency (NIBE F-series inverter)
