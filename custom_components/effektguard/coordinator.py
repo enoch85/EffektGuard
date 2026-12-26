@@ -1848,6 +1848,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 # Don't fail entire coordinator update for DHW subsystem issue
                 # Core heating optimization continues to work
 
+            if is_actively_heating:
+                dhw_next_boost = self.dhw_heating_start  # not a later one, while this one runs
+
             if dhw_result is not None:
                 dhw_decision = dhw_result.decision
         else:
