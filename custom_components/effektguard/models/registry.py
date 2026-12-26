@@ -80,8 +80,11 @@ class HeatPumpModelRegistry:
         ]
 
     @classmethod
-    def get_model_labels(cls) -> dict[str, str]:
+    def get_model_labels(cls, manufacturer: str | None = None) -> dict[str, str]:
         """Get the models as the setup lists them, by brand and series.
+
+        Args:
+            manufacturer: Only the models of this brand
 
         Returns:
             Dict mapping model ID to label, e.g. "NIBE F1155 (GSHP)"
@@ -91,4 +94,5 @@ class HeatPumpModelRegistry:
             for model_id, profile in sorted(
                 cls._models.items(), key=lambda item: item[0].rstrip(digits)
             )
+            if manufacturer in (None, profile.manufacturer)
         }

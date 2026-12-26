@@ -22,9 +22,10 @@ custom_components/effektguard/
 ├── climate.py, sensor.py, switch.py, diagnostics.py
 ├── const.py             every numeric value, with its source
 ├── adapters/            base (what every pump adapter shares), nibe_adapter (MyUplink,
-│                        nibe_heatpump or Modbus entities), gespot_adapter (prices),
-│                        weather_adapter
-├── models/              heat pump profiles (nibe/f730, f750, f1155, f1255, f2040, s1155, s735), registry
+│                        nibe_heatpump or Modbus entities), ivt_adapter (bosch_buderus_heating
+│                        entities), gespot_adapter (prices), weather_adapter
+├── models/              heat pump profiles (nibe/f730, f750, f1155, f1255, f2040, s1155, s735,
+│                        ivt/airx_409), registry
 ├── optimization/        decision_engine, the *_layer.py modules, climate_zones,
 │                        dhw_optimizer, airflow_optimizer, adaptive_learning, savings_calculator
 └── utils/               offset (the register integer), volatile_helpers (the volatility

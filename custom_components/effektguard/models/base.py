@@ -5,7 +5,7 @@ Model profiles contain manufacturer-specific characteristics for optimal
 performance and validation.
 """
 
-from abc import ABC, abstractmethod
+from abc import ABC
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -14,6 +14,7 @@ from ..const import (
     DISPLAY_COP_CURVE_SPAN_K,
     DISPLAY_COP_CURVE_TEMPS,
     DM_THRESHOLD_IMMERSION_LIMIT,
+    POWER_VALIDATION_MARGIN,
 )
 
 
@@ -228,7 +229,6 @@ class HeatPumpProfile(ABC):
             )
         return published
 
-    @abstractmethod
     def validate_power_consumption(
         self,
         current_power_kw: float,
@@ -236,6 +236,9 @@ class HeatPumpProfile(ABC):
         flow_temp: float,
     ) -> ValidationResult:
         """Validate if current power consumption is normal.
+
+        Unless a model knows better, only a draw that the machine cannot make is not: its
+        compressor's published maximum plus its heater.
 
         Args:
             current_power_kw: Current electrical consumption (kW)
@@ -245,7 +248,25 @@ class HeatPumpProfile(ABC):
         Returns:
             ValidationResult with status and recommendations
         """
-        raise NotImplementedError
+        ceiling = (self.typical_electrical_range_kw[1] + self.immersion_heater_kw) * (
+            POWER_VALIDATION_MARGIN
+        )
+        if current_power_kw > ceiling:
+            return ValidationResult(
+                valid=False,
+                severity="warning",
+                message=(
+                    f"Power {current_power_kw:.1f} kW is more than an {self.model_name} can draw "
+                    f"({ceiling:.1f} kW with its immersion heater)"
+                ),
+                suggestions=["Check the power sensor's unit and scaling"],
+            )
+        return ValidationResult(
+            valid=True,
+            severity="info",
+            message=f"Power {current_power_kw:.1f} kW is within what an {self.model_name} can draw",
+            suggestions=[],
+        )
 
     def get_cop_at_temperature(self, outdoor_temp: float) -> float:
         """Get COP for given outdoor temperature using interpolation.

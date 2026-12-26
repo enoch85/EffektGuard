@@ -11,7 +11,7 @@ tests/
 ├── requirements.txt     the dev dependencies
 ├── test_*.py            integration-level: config flow, reload, entities, services, imports
 ├── unit/                one behaviour per file, named for the behaviour
-│   ├── adapters/        NIBE, GE-Spot and weather adapters
+│   ├── adapters/        NIBE, IVT, GE-Spot and weather adapters
 │   ├── climate/         climate zones, weather compensation
 │   ├── coordinator/     the control loop: cycle order, failures, peaks, gates
 │   ├── dhw/             hot-water scheduling

@@ -7,12 +7,15 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
-from homeassistant.core import callback
+from homeassistant.const import STATE_UNAVAILABLE, UnitOfTemperature
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er, selector
 
 from .options import EffektGuardOptionsFlow
+from .adapters.ivt_adapter import IvtAdapter, ivt_entities, missing_entities, room_settings
 from .const import (
     CONF_ADDITIONAL_INDOOR_SENSORS,
+    CONF_BASE_ROOM_SETPOINT,
     CONF_DEGREE_MINUTES_ENTITY,
     CONF_ENABLE_PEAK_PROTECTION,
     CONF_ENABLE_PRICE_OPTIMIZATION,
@@ -29,6 +32,10 @@ from .const import (
     DEFAULT_INDOOR_TEMP_METHOD,
     DOMAIN,
     INDOOR_TEMP_METHODS,
+    IVT_MODE_MANUAL,
+    IVT_ROOM_SETTING_MAX,
+    IVT_ROOM_SETTING_MIN,
+    IVT_ROOM_SETTING_STEP,
     NIBE_DISCOVERY_PATTERNS,
     PUMP_MANUAL_OVERRIDE_KEYS,
 )
@@ -79,6 +86,39 @@ def _manual_override_schema(schema_dict: dict[Any, Any], current: dict[str, Any]
             selector.EntitySelector(selector.EntitySelectorConfig(domain=SOURCE_ENTITY_DOMAINS)),
             current.get(conf_key),
         )
+
+
+def _ivt_schema(settings: dict[str, float], current: dict[str, Any]) -> dict[Any, Any]:
+    """An IVT's control and its base setting - asked at setup and in Reconfigure."""
+    return {
+        vol.Required(CONF_NIBE_ENTITY, default=current[CONF_NIBE_ENTITY]): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="number", include_entities=list(settings))
+        ),
+        vol.Required(
+            CONF_BASE_ROOM_SETPOINT, default=current[CONF_BASE_ROOM_SETPOINT]
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=IVT_ROOM_SETTING_MIN,
+                max=IVT_ROOM_SETTING_MAX,
+                step=IVT_ROOM_SETTING_STEP,
+                unit_of_measurement=UnitOfTemperature.CELSIUS,
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        ),
+    }
+
+
+def _ivt_refusal(hass: HomeAssistant, room_setting: str) -> tuple[str, dict[str, str]] | None:
+    """Why EffektGuard cannot control an IVT by this room setting now: the error, what it names."""
+    entities = ivt_entities(hass, room_setting)
+    if missing := missing_entities(entities):
+        return "ivt_entities_missing", {"entities": ", ".join(missing)}
+    mode_entity = entities["operating_mode"].entity_id
+    mode = hass.states.get(mode_entity)
+    if mode is None or mode.state != IVT_MODE_MANUAL:
+        now = mode.state if mode else STATE_UNAVAILABLE
+        return "ivt_not_manual", {"mode_entity": mode_entity, "mode": now}
+    return None
 
 
 def _indoor_temp_method_selector() -> selector.SelectSelector:
@@ -160,6 +200,31 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             },
         )
 
+    async def async_step_ivt(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Handle an IVT's room setting, its control instead of a curve offset."""
+        errors = {}
+        placeholders = {}
+        settings = room_settings(self.hass)
+        if not settings:
+            return self.async_abort(reason="ivt_not_found")
+
+        if user_input is not None:
+            refusal = _ivt_refusal(self.hass, user_input[CONF_NIBE_ENTITY])
+            if refusal is None:
+                self._data.update(user_input)
+                return await self.async_step_gespot()
+            errors["base"], placeholders = refusal
+
+        room_setting, base = next(iter(settings.items()))
+        first = {CONF_NIBE_ENTITY: room_setting, CONF_BASE_ROOM_SETPOINT: base}
+
+        return self.async_show_form(
+            step_id="ivt",
+            data_schema=vol.Schema(_ivt_schema(settings, user_input or first)),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
     async def async_step_gespot(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure spot price integration."""
         errors = {}
@@ -223,7 +288,10 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
-            self._data[CONF_HEAT_PUMP_MODEL] = user_input[CONF_HEAT_PUMP_MODEL]
+            model = user_input[CONF_HEAT_PUMP_MODEL]
+            self._data[CONF_HEAT_PUMP_MODEL] = model
+            if HeatPumpModelRegistry.get_model(model).manufacturer == IvtAdapter.manufacturer:
+                return await self.async_step_ivt()
             return await self.async_step_nibe()
 
         return self.async_show_form(
@@ -514,7 +582,15 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         nibe_heatpump gives an S-series no such switch: its boost is the number More hot water,
         register 40698. It is suggested where no lux switch is found and nibe_heatpump made the
         chosen offset entity too, for the same pump. Otherwise the owner selects it.
+
+        An IVT's extra hot water is the switch of the pump whose room setting was picked.
         """
+        ivt_boost = ivt_entities(self.hass, self._data.get(CONF_NIBE_ENTITY, "")).get(
+            "hot_water_boost"
+        )
+        if ivt_boost and not ivt_boost.disabled:
+            return [ivt_boost.entity_id]
+
         entities = []
         numbers = []
         ent_reg = er.async_get(self.hass)
@@ -589,10 +665,16 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         weather, power sensor, manual sensor overrides, etc.) without recreating
         the entire integration. Fields left empty are cleared (back to
         auto-discovery); the offset entity keeps its previous value when left
-        empty because the integration cannot work without one.
+        empty because the integration cannot work without one. The model can
+        only become another one of the same brand: the control is the brand's.
         """
         errors = {}
+        placeholders = {}
         entry = self._get_reconfigure_entry()
+        manufacturer = HeatPumpModelRegistry.get_model_or_default(
+            entry.data.get(CONF_HEAT_PUMP_MODEL)
+        ).manufacturer
+        is_ivt = manufacturer == IvtAdapter.manufacturer
 
         if user_input is not None:
             # Explicit None for absent optional fields so clearing works;
@@ -617,7 +699,12 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data_updates[CONF_HEAT_PUMP_MODEL] = user_input[CONF_HEAT_PUMP_MODEL]
 
             nibe_entity = user_input.get(CONF_NIBE_ENTITY)
-            if nibe_entity:
+            if is_ivt:
+                data_updates[CONF_NIBE_ENTITY] = nibe_entity
+                data_updates[CONF_BASE_ROOM_SETPOINT] = user_input[CONF_BASE_ROOM_SETPOINT]
+                if refusal := _ivt_refusal(self.hass, nibe_entity):
+                    errors["base"], placeholders = refusal
+            elif nibe_entity:
                 if not self.hass.states.get(nibe_entity):
                     errors["base"] = "nibe_entity_not_found"
                 else:
@@ -639,13 +726,16 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_HEAT_PUMP_MODEL,
                 default=entry.data.get(CONF_HEAT_PUMP_MODEL, DEFAULT_HEAT_PUMP_MODEL),
             )
-        ] = vol.In(HeatPumpModelRegistry.get_model_labels())
-        _optional_entity_field(
-            schema_dict,
-            CONF_NIBE_ENTITY,
-            selector.EntitySelector(selector.EntitySelectorConfig(domain=["number"])),
-            entry.data.get(CONF_NIBE_ENTITY),
-        )
+        ] = vol.In(HeatPumpModelRegistry.get_model_labels(manufacturer))
+        if is_ivt:
+            schema_dict.update(_ivt_schema(room_settings(self.hass), dict(entry.data)))
+        else:
+            _optional_entity_field(
+                schema_dict,
+                CONF_NIBE_ENTITY,
+                selector.EntitySelector(selector.EntitySelectorConfig(domain=["number"])),
+                entry.data.get(CONF_NIBE_ENTITY),
+            )
         # A price source installed after setup must be selectable here, not only in the
         # initial flow - otherwise the only remedy is deleting the entry (issue #18)
         _optional_entity_field(
@@ -711,7 +801,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(schema_dict),
             errors=errors,
             description_placeholders={
-                "info": "Change entity selections. Integration will reload automatically."
+                "info": "Change entity selections. Integration will reload automatically.",
+                **placeholders,
             },
         )
 

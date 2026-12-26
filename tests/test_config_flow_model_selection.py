@@ -19,6 +19,7 @@ from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
 from custom_components.effektguard.const import (
+    CONF_BASE_ROOM_SETPOINT,
     CONF_NIBE_ENTITY,
     CONF_GESPOT_ENTITY,
     CONF_HEAT_PUMP_MODEL,
@@ -288,6 +289,7 @@ class TestConfigFlowModelStep:
         options = heat_pump_field.container
 
         assert list(options.items()) == [
+            ("ivt_airx_409", "IVT AirX 409 (9kW ASHP)"),
             ("nibe_f730", "NIBE F730 (6kW ASHP)"),
             ("nibe_f750", "NIBE F750 (8kW ASHP - Most Common)"),
             ("nibe_f1155", "NIBE F1155 (GSHP)"),
@@ -597,8 +599,8 @@ class TestModelStepIntegration:
     @pytest.mark.parametrize("model_id", HeatPumpModelRegistry.get_supported_models())
     async def test_every_model_in_the_list_has_an_adapter_of_its_brand(self, hass, model_id):
         """A profile whose manufacturer has no adapter would fail only once it is chosen."""
-        entry = MockConfigEntry(domain=DOMAIN, data={CONF_HEAT_PUMP_MODEL: model_id})
-        coordinator = await _create_coordinator(hass, entry)
+        data = {CONF_HEAT_PUMP_MODEL: model_id, CONF_BASE_ROOM_SETPOINT: 20.0}
+        coordinator = await _create_coordinator(hass, MockConfigEntry(domain=DOMAIN, data=data))
 
         assert coordinator.nibe.manufacturer == coordinator.heat_pump_model.manufacturer
         await coordinator.async_shutdown()

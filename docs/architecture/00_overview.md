@@ -1,19 +1,19 @@
 # Architecture overview
 
-EffektGuard reads entities that other integrations publish (a NIBE heat pump, GE-Spot prices, a
-weather forecast) and writes one thing: the heating-curve offset. It calls no external API. The
-hot-water optimizer adds one switch (NIBE temporary lux), the airflow optimizer another (increased
-ventilation, F750/F730 only).
+EffektGuard reads entities that other integrations publish (a NIBE or [IVT](../IVT.md) heat pump,
+GE-Spot prices, a weather forecast) and writes one thing: the heating-curve offset, on an IVT as a
+room setting. It calls no external API. The hot-water optimizer adds one switch (NIBE temporary lux,
+IVT extra hot water), the airflow optimizer another (increased ventilation, F750/F730 only).
 
 ## Data flow
 
 ```mermaid
 flowchart LR
-    SRC["NIBE, price and weather entities"] --> AD["adapters"]
+    SRC["pump, price and weather entities"] --> AD["adapters"]
     AD --> CO["coordinator<br/>every 5 min at XX:10"]
     CO --> DE["decision engine<br/>nine layers"]
     DE --> GATE["volatility gate<br/>integer offset"]
-    GATE --> REG["NIBE offset number<br/>register 47011"]
+    GATE --> REG["NIBE offset number<br/>register 47011,<br/>or IVT room setting"]
     CO --> DHW["DHW optimizer<br/>temporary-lux switch"]
     CO --> AIR["airflow optimizer<br/>ventilation switch"]
     CO --> ENT["climate, sensors, switches"]
@@ -42,7 +42,7 @@ All paths under `custom_components/effektguard/`.
 | Path | Role |
 |---|---|
 | `coordinator.py` | The 5-minute control loop; the only place that writes to the pump |
-| `adapters/base.py`, `adapters/nibe_adapter.py` | Read and write the pump's entities: what every brand shares, and what is NIBE's own |
+| `adapters/base.py`, `adapters/nibe_adapter.py`, `adapters/ivt_adapter.py` | Read and write the pump's entities: what every brand shares, and what is NIBE's or IVT's own |
 | `adapters/gespot_adapter.py`, `adapters/weather_adapter.py` | Read the price and weather entities |
 | `optimization/decision_engine.py` | Runs the nine layers and aggregates them into one offset |
 | `optimization/thermal_layer.py` | `EmergencyLayer` (T1-T3, anti-windup, the EMERGENCY floor) and `ProactiveLayer` (Z1-Z5) |
@@ -55,7 +55,7 @@ All paths under `custom_components/effektguard/`.
 | `optimization/dhw_optimizer.py` | Hot-water scheduling through the temporary-lux switch |
 | `optimization/airflow_optimizer.py` | Exhaust-air ventilation (F750/F730) |
 | `utils/offset.py`, `utils/volatile_helpers.py` | The integer the register receives; the volatility gate |
-| `models/` | Heat pump profiles: F730, F750, F1155, F1255, F2040, S1155, S735 |
+| `models/` | Heat pump profiles: F730, F750, F1155, F1255, F2040, S1155, S735, AirX 409 |
 | `climate.py`, `sensor.py`, `switch.py`, `services.yaml` | The Home Assistant entities and services |
 | `const.py` | Every numeric value |
 

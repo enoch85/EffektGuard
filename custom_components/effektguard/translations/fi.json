@@ -11,6 +11,18 @@
           "nibe_entity": "Kirjoitettava number-entiteetti lämpökäyrän siirtymälle (rekisteri 47011 F-sarjassa, esim. number.heat_offset_s1_47011)"
         }
       },
+      "ivt": {
+        "title": "IVT-lämpöpumppu",
+        "description": "EffektGuard ohjaa pumppua sen manuaalisen käyttötilan huoneasetuksella mukautetun Bosch/Buderus Home Comfort -integraation kautta. Integraatio tarvitsee molemmat yhteytensä: pilviyhteys muuttaa asetusta ja paikallinen yhteys lukee pumppua.\n\nKäyttöönoton jälkeen EffektGuard siirtää asetusta ylös ja alas, joten älä muuta sitä pumpun sovelluksessa.\n\nJätä asteminuutit tyhjäksi viimeisessä vaiheessa: EffektGuard laskee ne pumpun omista mittauksista.",
+        "data": {
+          "nibe_entity": "Huoneasetus (manuaalinen asetusarvo)",
+          "base_room_setpoint": "Perusasetus"
+        },
+        "data_description": {
+          "nibe_entity": "Lämmityspiirin manuaalinen asetusarvo",
+          "base_room_setpoint": "Huoneasetus, jolla talo lämpenee oikein ilman EffektGuardia. EffektGuard toimii sen ympärillä, 0,9 °C jokaista lämpökäyrän siirtymän askelta kohti."
+        }
+      },
       "gespot": {
         "title": "Määritä spot-hinta-integraatio",
         "description": "Määritä valinnainen spot-hinta 15 minuutin hintojen optimointiin.\n\n{detection_info}\n\n**Suositus:** Käytä `current_price` sensoria reaaliaikaiseen neljännesvuosihintaan.",
@@ -62,6 +74,7 @@
         "description": "Muuta entiteettivalintoja. Tyhjät kentät tyhjennetään (takaisin automaattiseen tunnistukseen); siirtymäentiteetti ja lämpöpumpun malli säilyttävät aiemmat arvonsa jos ne jätetään tyhjiksi. Integraatio latautuu uudelleen automaattisesti.",
         "data": {
           "nibe_entity": "NIBE-lämpökäyrän siirtymäentiteetti",
+          "base_room_setpoint": "Perusasetus",
           "heat_pump_model": "Lämpöpumpun malli",
           "gespot_entity": "Spot-hinta-sensori (Current Price Suositeltu)",
           "weather_entity": "Sää-entiteetti",
@@ -81,9 +94,12 @@
     },
     "error": {
       "nibe_entity_not_found": "NIBE-yksikköä ei löytynyt",
-      "gespot_entity_not_found": "Spot-hinta-yksikköä ei löytynyt"
+      "gespot_entity_not_found": "Spot-hinta-yksikköä ei löytynyt",
+      "ivt_not_manual": "Pumppu noudattaa huoneasetustaan vain manuaalisessa käyttötilassa. Aseta {mode_entity} tilaan Manuaalinen ja yritä uudelleen (nyt: {mode}).",
+      "ivt_entities_missing": "Nämä Bosch/Buderus Home Comfort -integraation entiteetit ovat poissa käytöstä tai puuttuvat: {entities}. Ota ne käyttöön ja yritä uudelleen. Uudella paikallisella yhteydellä voi kestää yli puoli tuntia, ennen kuin ne kaikki ovat saatavilla."
     },
     "abort": {
+      "ivt_not_found": "Lämmityspiirin manuaalista asetusarvoa ei löytynyt. Lisää mukautettu Bosch/Buderus Home Comfort -integraatio pilviyhteyksineen, odota, kunnes se on latautunut, ja aloita alusta.",
       "reconfigure_successful": "Uudelleenmääritys onnistui"
     }
   },

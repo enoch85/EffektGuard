@@ -7,8 +7,8 @@ The details behind the [README](../README.md).
 | You need | Without it |
 |---|---|
 | Home Assistant 2026.11 or newer | Not supported |
-| Your heat pump in Home Assistant: [MyUplink](https://www.home-assistant.io/integrations/myuplink/), [nibe_heatpump](https://www.home-assistant.io/integrations/nibe_heatpump/) (turn on its entities) or [Modbus](https://www.home-assistant.io/integrations/modbus/) ([how](LOCAL_MODBUS.md)) | Nothing works |
-| A model profile: NIBE F730, F750, F1155, F1255, F2040, S1155 or S735, any size | Pick the closest |
+| Your heat pump in Home Assistant: [MyUplink](https://www.home-assistant.io/integrations/myuplink/), [nibe_heatpump](https://www.home-assistant.io/integrations/nibe_heatpump/) (turn on its entities) or [Modbus](https://www.home-assistant.io/integrations/modbus/) ([how](LOCAL_MODBUS.md)). An IVT: [Bosch/Buderus Home Comfort](IVT.md) | Nothing works |
+| A model profile: NIBE F730, F750, F1155, F1255, F2040, S1155 or S735, any size, or IVT AirX 409 | Pick the closest of the same brand |
 | [GE-Spot](https://github.com/enoch85/ge-spot), which gets prices from Nord Pool, ENTSO-E and others | No price optimization |
 | A weather entity with an hourly forecast: Met.no (comes with Home Assistant), SMHI, OpenWeatherMap, AccuWeather or others (optional) | No heating ahead of a colder day |
 | A whole-house power meter (optional) | Peak protection uses the pump's current readings, if it has them |
@@ -30,7 +30,8 @@ The setup asks five things and finds the rest itself:
 
 1. Pump model: F750 by default.
 2. Offset entity: the setting that shifts the pump's heating curve. On a NIBE F-series it is
-   register 47011, for example `number.heat_offset_s1_47011`.
+   register 47011, for example `number.heat_offset_s1_47011`. On an IVT it is the room setting,
+   and you give its [base](IVT.md#the-base-setting) too.
 3. Price sensor: GE-Spot's current price, and whether to follow the price.
 4. Weather entity (optional), and whether peak protection is on.
 5. More sensors: degree minutes, the power meter (yours to pick: the one for the whole house), the
@@ -93,8 +94,8 @@ Every 5 minutes it sets the heat, in whole degrees, from:
 - Price: more heat when power is cheap, less when it is expensive. Extra before a price jump (in a
   heavy house only at cheap times), less before a drop, least at the most expensive times. The
   extra heat fades out before the pump has to run fast for it: a fast pump gets the least heat from
-  each kWh. When power costs nothing or less, it heats in full. An outdoor-air heat pump (F2040)
-  keeps its extra heat: it needs it for the colder hours.
+  each kWh. When power costs nothing or less, it heats in full. An outdoor-air heat pump (F2040,
+  AirX 409) keeps its extra heat: it needs it for the colder hours.
 - A warm room at expensive times: when the room is 0.1 °C or more above your target, power is
   expensive, cheaper power comes within 4 hours, and the weather forecast warms 1 °C or more within
   6 hours, it turns the heat right down until the cheaper hours, or until the room has cooled to
