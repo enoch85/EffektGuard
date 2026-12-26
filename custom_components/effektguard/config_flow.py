@@ -310,10 +310,6 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         dm_entities = self._discover_degree_minutes_entities()
         auto_detected_dm = dm_entities[0] if dm_entities else None
 
-        # Auto-detect power sensor
-        power_entities = self._discover_power_entities()
-        auto_detected_power = power_entities[0] if power_entities else None
-
         # Auto-detect temporary lux switch (DHW control)
         temp_lux_entities = self._discover_temp_lux_entities()
         auto_detected_temp_lux = temp_lux_entities[0] if temp_lux_entities else None
@@ -329,7 +325,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             auto_detected_dm,
         )
 
-        # Power meter sensor (optional)
+        # Power meter sensor (optional). Never suggested: a sensor does not say whether it measures the
+        # house or one appliance, and peak protection follows it.
         _optional_entity_field(
             schema_dict,
             CONF_POWER_SENSOR_ENTITY,
@@ -339,7 +336,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     device_class="power",
                 )
             ),
-            auto_detected_power,
+            None,
         )
 
         # Temporary lux switch (DHW control, optional)
@@ -375,7 +372,6 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(schema_dict),
             description_placeholders={
                 "dm_detected": "✓ Auto-detected" if auto_detected_dm else "❌ Not found",
-                "power_detected": "✓ Auto-detected" if auto_detected_power else "❌ Not found",
                 "temp_lux_detected": (
                     "✓ Auto-detected" if auto_detected_temp_lux else "❌ Not found"
                 ),
@@ -510,53 +506,6 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         entities.append(entity_id)
                         break
 
-        return entities
-
-    def _discover_power_entities(self) -> list[str]:
-        """Discover power meter sensors.
-
-        Priority order:
-        1. House/home power meters
-        2. Heat pump power sensors
-        3. Generic power sensors
-        """
-        entities = []
-        house_power = []
-        heatpump_power = []
-        generic_power = []
-
-        for state in self.hass.states.async_all():
-            entity_id = state.entity_id
-            if not entity_id.startswith("sensor."):
-                continue
-
-            # Check device class
-            if state.attributes.get("device_class") != "power":
-                continue
-
-            # Check unit of measurement (should be W or kW)
-            unit = state.attributes.get("unit_of_measurement", "")
-            if unit.lower() not in ["w", "kw"]:
-                continue
-
-            entity_lower = entity_id.lower()
-
-            # Categorize by priority
-            if any(
-                term in entity_lower
-                for term in ["house", "home", "total", "grid", "main", "hus", "hem"]
-            ):
-                house_power.append(entity_id)
-            elif any(
-                term in entity_lower
-                for term in ["nibe", "heat_pump", "heatpump", "myuplink", "värmepump"]
-            ):
-                heatpump_power.append(entity_id)
-            else:
-                generic_power.append(entity_id)
-
-        # Return in priority order
-        entities = house_power + heatpump_power + generic_power
         return entities
 
     def _discover_temp_lux_entities(self) -> list[str]:

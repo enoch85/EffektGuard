@@ -111,25 +111,6 @@ class TestOptionalFeaturesDiscovery:
         assert "sensor.nibe_gradminuter_bt1" in entities
         assert "sensor.myuplink_degree_minutes" in entities
 
-    async def test_discover_power_sensors_priority(self, mock_hass):
-        """Test power sensor discovery with priority ordering."""
-        config_flow = EffektGuardConfigFlow()
-        config_flow.hass = mock_hass
-
-        entities = config_flow._discover_power_entities()
-
-        # Should find all 3 power sensors
-        assert len(entities) == 3
-
-        # House power should be first (highest priority)
-        assert entities[0] == "sensor.house_power"
-
-        # NIBE power should be second
-        assert entities[1] == "sensor.nibe_power"
-
-        # Generic power should be last
-        assert entities[2] == "sensor.random_sensor"
-
     async def test_discover_no_degree_minutes(self, monkeypatch):
         """Test when no degree minutes sensor exists."""
         hass = MagicMock(spec=HomeAssistant)
@@ -147,27 +128,6 @@ class TestOptionalFeaturesDiscovery:
         config_flow.hass = hass
 
         entities = config_flow._discover_degree_minutes_entities()
-
-        assert len(entities) == 0
-
-    async def test_discover_no_power_sensors(self):
-        """Test when no power sensors exist."""
-        hass = MagicMock(spec=HomeAssistant)
-
-        # Create sensor without power device class
-        mock_state = MagicMock(
-            entity_id="sensor.temperature",
-            attributes={"device_class": "temperature"},
-        )
-        mock_states_obj = MagicMock()
-        hass.states = mock_states_obj
-        # Return list of state objects, not tuples
-        mock_states_obj.async_all = lambda domain_filter=None: [mock_state]
-
-        config_flow = EffektGuardConfigFlow()
-        config_flow.hass = hass
-
-        entities = config_flow._discover_power_entities()
 
         assert len(entities) == 0
 
@@ -193,7 +153,12 @@ class TestOptionalSensorsConfigFlow:
         # Check description placeholders show auto-detection
         placeholders = result["description_placeholders"]
         assert "detected" in placeholders["dm_detected"].lower()
-        assert "detected" in placeholders["power_detected"].lower()
+
+        # The degree minutes are suggested. The meter is the owner's to pick: one in the house may
+        # measure a washing machine
+        suggested = {str(key): key.description for key in result["data_schema"].schema}
+        assert suggested[CONF_DEGREE_MINUTES_ENTITY] is not None
+        assert suggested[CONF_POWER_SENSOR_ENTITY] is None
 
     async def test_optional_sensors_step_submit(self, mock_hass):
         """Test submitting optional sensors step."""
