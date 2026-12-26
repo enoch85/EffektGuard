@@ -297,13 +297,17 @@ async def test_the_pumps_power_is_its_own_measurement(hass):
     assert (state.power_kw, state.power_is_estimated) == (None, False)
 
 
-async def test_one_warning_each_time_the_pump_leaves_manual_mode(hass, caplog):
-    """Its room setting stays writable then, and does nothing."""
+async def test_one_warning_each_time_the_pump_leaves_manual_mode(hass, freezer, caplog):
+    """Its room setting stays writable then, and does nothing. The mode is a setting: never stale."""
     ivt = add_ivt(hass)
     adapter = adapter_of(hass, ivt)
     warnings = []
     for mode in ("manual", "auto", "auto", "manual", "unavailable", "off"):
         hass.states.async_set(ivt["operating_mode"], mode)
+        freezer.tick(timedelta(minutes=31))
+        for state in hass.states.async_all():
+            if state.entity_id != ivt["operating_mode"]:
+                hass.states.async_set(state.entity_id, state.state, state.attributes)
         caplog.clear()
         await adapter.get_current_state()
         warnings += [
