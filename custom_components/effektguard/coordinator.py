@@ -84,6 +84,7 @@ from .optimization.billing_period import BillingPeriodAccumulator
 from .optimization.decision_engine import (
     OptimizationDecision,
     get_safe_default_decision,
+    safety_floor_of,
 )
 from .optimization.dhw_optimizer import (
     DHWDemandPeriod,
@@ -258,6 +259,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             user_target_temp=dhw_target_temp,
             emergency_layer=decision_engine.emergency_layer,
             price_analyzer=decision_engine.price,
+            min_temp_limit=safety_floor_of(entry.options),
         )
         self.dhw_optimizer.set_up_at = entry.created_at
         self._bt7_history_read = False  # the recorder's BT7 history, read once BT7 is bound
@@ -2953,6 +2955,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
         # Update decision engine cached configuration values
         # CRITICAL: Decision engine caches these at init, must update them here
+        # The safety floor first: the target may not go below it
+        self.engine.min_temp_limit = safety_floor_of(options)
+        self.dhw_optimizer.min_temp_limit = self.engine.min_temp_limit
+
         if CONF_TARGET_INDOOR_TEMP in options or CONF_AWAY in options:
             self.engine.target_temp = held_target_of(options)
             _LOGGER.debug("Updated target temperature: %.1f°C", self.engine.target_temp)

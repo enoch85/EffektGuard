@@ -59,7 +59,7 @@ A 120-second lockout (`STARTUP_GRACE_MIN_INTERVAL`), then one observation cycle
 ## Write
 
 - **Volatility gate** (`OffsetVolatilityTracker`): a change of 2 °C or more that reverses direction
-  within 45 minutes keeps the previous offset. Manual overrides, OFF, emergencies (the 18 °C floor
+  within 45 minutes keeps the previous offset. Manual overrides, OFF, emergencies (the safety floor
   or DM past -1500), anti-windup, a withdrawn raise on a saturated compressor and an immersion guard
   cut bypass it.
 - **The integer** (`utils/offset.py`): only the whole degrees of the pending demand (asked minus

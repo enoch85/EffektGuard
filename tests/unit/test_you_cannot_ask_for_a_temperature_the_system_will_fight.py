@@ -1,31 +1,35 @@
 """The thermostat must not offer a setpoint the safety layer will fight.
 
-MIN_TEMP_LIMIT (18.0 °C) is the absolute floor: below it the safety layer fires MAX_OFFSET as an
-emergency. A settable minimum below the floor produces a limit cycle - above 18 °C the comfort
-layer reads an overshoot and cuts to MIN_OFFSET, below it safety commands MAX_OFFSET, and every
-safety boost is is_emergency=True so it bypasses the volatility blocker.
+The safety floor (18 °C unless the owner lowers it) is absolute: below it the safety layer fires
+MAX_OFFSET as an emergency. A settable minimum below the floor produces a limit cycle - above the
+floor the comfort layer reads an overshoot and cuts to MIN_OFFSET, below it safety commands
+MAX_OFFSET, and every safety boost is is_emergency=True so it bypasses the volatility blocker.
 
-The floor is MIN_TARGET_TEMP (one default tolerance above the safety floor), and the engine clamps
-any stored target below it up to it - stored options, migration or a hand-edited entry alike. To
-move the floor, change MIN_TEMP_LIMIT, not the slider.
+The lowest target is one default tolerance above that floor, and the engine clamps any stored target
+below it up to it - stored options, migration or a hand-edited entry alike.
 """
 
 from __future__ import annotations
 
-import inspect
 from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.data_entry_flow import InvalidData
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.effektguard import climate as climate_module
+from custom_components.effektguard import _create_coordinator, async_reload_entry
 from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.climate import EffektGuardClimate
 from custom_components.effektguard.const import (
+    CONF_MIN_TEMP_LIMIT,
+    DEFAULT_INDOOR_TEMP,
     DEFAULT_TOLERANCE,
+    DOMAIN,
     MAX_OFFSET,
     MIN_OFFSET,
-    MIN_TARGET_TEMP,
     MIN_TEMP_LIMIT,
+    MIN_TEMP_LIMIT_LOWEST,
 )
 from custom_components.effektguard.models.nibe import NibeF750Profile
 from custom_components.effektguard.optimization.decision_engine import DecisionEngine
@@ -69,26 +73,74 @@ def _state(indoor: float) -> NibeState:
     )
 
 
-def test_the_thermostat_does_not_offer_a_setpoint_below_the_safety_floor():
-    """The slider and the safety layer must agree on the lowest permitted temperature.
+async def _submit_form(hass, entry, **changed) -> None:
+    """The gear icon: the form as Home Assistant serves and checks it."""
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    sections = {str(section): {} for section in form["data_schema"].schema}
+    sections["optimization_settings"] = changed
+    await hass.config_entries.options.async_configure(form["flow_id"], sections)
+    await hass.async_block_till_done()
 
-    Checked in the source: HA's CachedProperties metaclass turns `_attr_min_temp` into a descriptor,
-    so reading the class attribute would compare a property to a float, not fail honestly.
-    """
-    # The invariant, not the constant's name: the lowest target the thermostat offers must sit far
-    # enough above the safety floor that the comfort band around it clears the floor entirely.
-    assert MIN_TARGET_TEMP >= MIN_TEMP_LIMIT + DEFAULT_TOLERANCE, (
-        f"The lowest offered target ({MIN_TARGET_TEMP} °C) does not clear the safety floor "
-        f"({MIN_TEMP_LIMIT} °C) by a tolerance ({DEFAULT_TOLERANCE} °C). A target sitting AT the "
-        f"floor puts the lower half of its own comfort band inside the emergency zone: ordinary "
-        f"control noise then trips a full MAX_OFFSET boost that bypasses the volatility blocker."
-    )
 
-    source = inspect.getsource(climate_module)
-    assert "_attr_min_temp = MIN_TARGET_TEMP" in source, (
-        "The climate entity's minimum target must be MIN_TARGET_TEMP - the lowest temperature this "
-        "system can actually HOLD - rather than a number the safety layer will fight."
-    )
+@pytest.mark.parametrize(
+    "chosen,floor", [(MIN_TEMP_LIMIT_LOWEST, MIN_TEMP_LIMIT_LOWEST), (16.24, 16.2)]
+)
+async def test_the_floor_the_owner_sets_is_everyones_floor(
+    hass, enable_custom_integrations, chosen, floor
+):
+    """The thermostat, the engine and hot water share one floor as it moves, and from setup."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    coordinator = await _create_coordinator(hass, entry)
+    hass.data[DOMAIN] = {entry.entry_id: coordinator}
+    entry.add_update_listener(async_reload_entry)
+    thermostat = EffektGuardClimate(coordinator, entry)
+    thermostat.hass, thermostat.async_write_ha_state = hass, MagicMock()
+
+    async def everyone_holds(target: float, floor: float) -> None:
+        assert entry.options[CONF_MIN_TEMP_LIMIT] == floor
+        assert thermostat.min_temp == floor + DEFAULT_TOLERANCE
+        assert thermostat.native_target_temperature == target
+        for running in (coordinator, await _create_coordinator(hass, entry)):
+            engine, hot_water = running.engine, running.dhw_optimizer
+            assert engine.target_temp == target
+            for room, cold in ((floor - 0.01, True), (floor, False)):
+                state = _state(room)
+                decision = engine.calculate_decision(state, None, None, 0.0, state.power_kw)
+                assert decision.is_emergency == cold
+                dm, stops = state.degree_minutes, hot_water.scheduled_dhw_abort_conditions()
+                assert (hot_water.hot_water_unsafe_reason(dm, room) is not None) == cold
+                assert hot_water.check_abort_conditions(stops, dm, room, target)[0] == cold
+
+    await _submit_form(hass, entry)  # saved untouched
+    await everyone_holds(DEFAULT_INDOOR_TEMP, MIN_TEMP_LIMIT)
+
+    await _submit_form(hass, entry, min_temp_limit=chosen)
+    await everyone_holds(DEFAULT_INDOOR_TEMP, floor)
+
+    target = 17.0  # only a lowered floor allows it
+    await thermostat.async_set_temperature(temperature=target)
+    await hass.async_block_till_done()
+    await everyone_holds(target, floor)
+
+    await _submit_form(hass, entry, min_temp_limit=MIN_TEMP_LIMIT)  # raised over the target
+    await everyone_holds(MIN_TEMP_LIMIT + DEFAULT_TOLERANCE, MIN_TEMP_LIMIT)
+
+    await _submit_form(hass, entry, min_temp_limit=chosen)  # and lowered: the target is back
+    await _submit_form(hass, entry)  # another setting saved later
+    await everyone_holds(target, floor)
+
+
+@pytest.mark.parametrize("floor", [MIN_TEMP_LIMIT_LOWEST - 0.1, MIN_TEMP_LIMIT + 0.1])
+async def test_the_form_refuses_a_floor_outside_its_range(hass, enable_custom_integrations, floor):
+    """The engine trusts what is stored, so this is where a floor of 5 °C stops."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    with pytest.raises(InvalidData):
+        await _submit_form(hass, entry, min_temp_limit=floor)
+
+    assert CONF_MIN_TEMP_LIMIT not in entry.options
 
 
 @pytest.mark.parametrize("indoor", [17.9, 16.0, 15.0])
@@ -102,7 +154,7 @@ def test_a_setpoint_below_the_floor_is_answered_with_an_emergency(indoor):
         current_power=2.0,
     )
 
-    assert decision.is_emergency, f"precondition: {indoor} °C is below MIN_TEMP_LIMIT"
+    assert decision.is_emergency, f"precondition: {indoor} °C is below the safety floor"
     assert decision.offset == MAX_OFFSET, (
         f"With a target of 15 °C and the house at {indoor} °C, the engine commands "
         f"{decision.offset:+.2f} - maximum heat - against the user's own setpoint."
