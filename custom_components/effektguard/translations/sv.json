@@ -52,18 +52,18 @@
         "data": {
           "degree_minutes_entity": "Gradminuter-entitet",
           "power_sensor_entity": "Effektmätarsensor",
-          "nibe_temp_lux_entity": "Tillfällig lyx-brytare (varmvatten)",
+          "nibe_temp_lux_entity": "Brytare för tillfällig lyx eller extra varmvatten",
           "additional_indoor_sensors": "Extra inomhustemperatursensorer",
           "indoor_temp_method": "Beräkningsmetod för inomhustemperatur",
-          "outdoor_temp_entity": "Åsidosätt: utomhustemperatur (BT1)",
-          "indoor_temp_entity": "Åsidosätt: inomhustemperatur (BT50/rumssensor)",
-          "supply_temp_entity": "Åsidosätt: framledningstemperatur (BT2/BT25)",
-          "return_temp_entity": "Åsidosätt: returtemperatur (BT3)",
-          "dhw_temp_entity": "Åsidosätt: varmvatten topp (BT7)",
-          "dhw_charging_temp_entity": "Åsidosätt: varmvatten laddning (BT6)"
+          "outdoor_temp_entity": "Åsidosätt: utomhustemperatur ({outdoor_temp})",
+          "indoor_temp_entity": "Åsidosätt: inomhustemperatur (rumssensor)",
+          "supply_temp_entity": "Åsidosätt: framledningstemperatur ({supply_temp})",
+          "return_temp_entity": "Åsidosätt: returtemperatur ({return_temp})",
+          "dhw_temp_entity": "Åsidosätt: varmvatten topp ({dhw_top_temp})",
+          "dhw_charging_temp_entity": "Åsidosätt: varmvatten laddning ({dhw_charging_temp})"
         },
         "data_description": {
-          "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Söks automatiskt om fältet lämnas tomt. EffektGuard kan inte köra utan den.",
+          "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Lämnas fältet tomt söker EffektGuard efter den, eller räknar ut gradminuterna för en pump som inte visar dem. EffektGuard kan inte köra utan dem.",
           "power_sensor_entity": "Ger exakt toppeffektmätning (uppskattas från värmepumpsdata om den inte anges)",
           "nibe_temp_lux_entity": "Möjliggör intelligent varmvattenschemaläggning och skydd mot termisk skuld",
           "additional_indoor_sensors": "Extra rumssensorer för medelvärde i hela huset. Interkvartilmedelvärde rekommenderas."
@@ -73,22 +73,22 @@
         "title": "Omkonfigurera EffektGuard",
         "description": "Ändra entitetsval. Tomma fält rensas (åter till automatisk identifiering); förskjutningsentiteten och värmepumpsmodellen behåller sina tidigare värden om de lämnas tomma. Integrationen laddas om automatiskt.",
         "data": {
-          "nibe_entity": "NIBE-entitet för värmekurvans förskjutning",
+          "nibe_entity": "Entitet för värmekurvans förskjutning eller rumsinställningen",
           "base_room_setpoint": "Grundinställning",
           "heat_pump_model": "Värmepumpsmodell",
           "gespot_entity": "Spotpris-sensor (Current Price Rekommenderas)",
           "weather_entity": "Väderentitet",
           "degree_minutes_entity": "Gradminuter-entitet",
           "power_sensor_entity": "Effektmätarsensor",
-          "nibe_temp_lux_entity": "Tillfällig lyx-brytare (varmvatten)",
+          "nibe_temp_lux_entity": "Brytare för tillfällig lyx eller extra varmvatten",
           "additional_indoor_sensors": "Extra inomhustemperatursensorer",
           "indoor_temp_method": "Beräkningsmetod för inomhustemperatur",
-          "outdoor_temp_entity": "Åsidosätt: utomhustemperatur (BT1)",
-          "indoor_temp_entity": "Åsidosätt: inomhustemperatur (BT50/rumssensor)",
-          "supply_temp_entity": "Åsidosätt: framledningstemperatur (BT2/BT25)",
-          "return_temp_entity": "Åsidosätt: returtemperatur (BT3)",
-          "dhw_temp_entity": "Åsidosätt: varmvatten topp (BT7)",
-          "dhw_charging_temp_entity": "Åsidosätt: varmvatten laddning (BT6)"
+          "outdoor_temp_entity": "Åsidosätt: utomhustemperatur ({outdoor_temp})",
+          "indoor_temp_entity": "Åsidosätt: inomhustemperatur (rumssensor)",
+          "supply_temp_entity": "Åsidosätt: framledningstemperatur ({supply_temp})",
+          "return_temp_entity": "Åsidosätt: returtemperatur ({return_temp})",
+          "dhw_temp_entity": "Åsidosätt: varmvatten topp ({dhw_top_temp})",
+          "dhw_charging_temp_entity": "Åsidosätt: varmvatten laddning ({dhw_charging_temp})"
         }
       }
     },
@@ -216,7 +216,7 @@
         "name": "Effekttopp denna månad"
       },
       "nibe_power": {
-        "name": "NIBE effekt"
+        "name": "Värmepumpens effekt"
       },
       "compressor_frequency": {
         "name": "Kompressorfrekvens"
@@ -300,7 +300,7 @@
     },
     "boost_dhw": {
       "name": "Boosta varmvatten",
-      "description": "Starta en omedelbar varmvattenboost via NIBEs tillfälliga lyx. Pumpen värmer till sin egen lyxtemperatur; EffektGuard låter boosten pågå under den begärda tiden och stänger sedan av den. Prisoptimeringen avbryter den inte; bara säkerhetsstoppet gör det - gradminuter vid gränsen för tillsatsvärme eller ett hus under sitt säkerhetsgolv, som också gör att boosten vägras.",
+      "description": "Starta en omedelbar varmvattenboost via pumpens tillfälliga lyx eller extra varmvatten. Pumpen värmer till den temperatur den har för det; EffektGuard låter boosten pågå under den begärda tiden och stänger sedan av den. Prisoptimeringen avbryter den inte; bara säkerhetsstoppet gör det - gradminuter vid gränsen för tillsatsvärme eller ett hus under sitt säkerhetsgolv, som också gör att boosten vägras.",
       "fields": {
         "duration": {
           "name": "Varaktighet",
@@ -320,7 +320,7 @@
     },
     "no_dhw_control_entity": {
       "title": "Ingen entitet för varmvattenstyrning",
-      "description": "EffektGuard styr varmvatten genom att slå på och av NIBEs tillfälliga lyx, och ingen entitet för det är konfigurerad - varmvattenoptimeringen är INTE igång, och en schemalagd körning som sensorerna visar kommer inte att ske. MyUplink har en brytare för tillfällig lyx på F-seriens pumpar (parameter 50004). På pumpar i F-serien, SMO och VVM exponerar den lokala integrationen nibe_heatpump i stället Temporary Lux (register 48132) som en select-entitet, som EffektGuard inte kan styra direkt: skapa en input_boolean-hjälpare och en automatisering som sätter select-entiteten till \"ONE TIME INCREASE\" när hjälparen slås på och till \"OFF\" när den slås av. På S-seriens pumpar aktiverar du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Välj brytaren, hjälparen eller number-entiteten under Omkonfigurera. Värmeoptimeringen påverkas inte."
+      "description": "EffektGuard styr varmvatten genom att slå på och av pumpens tillfälliga lyx eller extra varmvatten, och ingen entitet för det är konfigurerad - varmvattenoptimeringen är INTE igång, och en schemalagd körning som sensorerna visar kommer inte att ske. MyUplink har en brytare för tillfällig lyx på F-seriens pumpar (parameter 50004). På pumpar i F-serien, SMO och VVM exponerar den lokala integrationen nibe_heatpump i stället Temporary Lux (register 48132) som en select-entitet, som EffektGuard inte kan styra direkt: skapa en input_boolean-hjälpare och en automatisering som sätter select-entiteten till \"ONE TIME INCREASE\" när hjälparen slås på och till \"OFF\" när den slås av. På S-seriens pumpar aktiverar du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Bosch/Buderus Home Comfort har brytaren Extra varmvatten. Välj brytaren, hjälparen eller number-entiteten under Omkonfigurera. Värmeoptimeringen påverkas inte."
     }
   },
   "selector": {

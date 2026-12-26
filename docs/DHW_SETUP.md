@@ -6,8 +6,8 @@ EffektGuard heats hot water by switching NIBE's **temporary lux** on and off fro
 ## Turn it on
 
 1. Configure the temporary-lux entity: Settings, Devices & services, EffektGuard, Reconfigure,
-   "Temporary lux switch (DHW)". Without it EffektGuard raises the repair issue "No hot-water
-   control entity" and the hot-water sensors show plans that never run.
+   "Temporary lux or extra hot water switch (DHW)". Without it EffektGuard raises the repair issue
+   "No hot-water control entity" and the hot-water sensors show plans that never run.
 2. Turn on `switch.effektguard_hot_water_optimization` (off by default).
 3. Set the target temperature, the morning and evening hours and the minimum amount under
    Configure, "Domestic Hot Water (DHW)".

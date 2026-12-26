@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er, selector
 
 from .options import EffektGuardOptionsFlow
+from .adapters import PUMP_ADAPTERS
 from .adapters.ivt_adapter import IvtAdapter, ivt_entities, missing_entities, room_settings
 from .const import (
     CONF_ADDITIONAL_INDOOR_SENSORS,
@@ -429,10 +430,12 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             _indoor_temp_method_selector()
         )
 
+        model = HeatPumpModelRegistry.get_model_or_default(self._data.get(CONF_HEAT_PUMP_MODEL))
         return self.async_show_form(
             step_id="optional_sensors",
             data_schema=vol.Schema(schema_dict),
             description_placeholders={
+                **PUMP_ADAPTERS[model.manufacturer].sensor_names,  # for the override labels
                 "dm_detected": "✓ Auto-detected" if auto_detected_dm else "❌ Not found",
                 "temp_lux_detected": (
                     "✓ Auto-detected" if auto_detected_temp_lux else "❌ Not found"
@@ -802,6 +805,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders={
                 "info": "Change entity selections. Integration will reload automatically.",
+                **PUMP_ADAPTERS[manufacturer].sensor_names,  # for the override labels
                 **placeholders,
             },
         )

@@ -1921,7 +1921,7 @@ INDOOR_TEMP_RECOVERY_MAX_HOURS: Final = 6.0  # Maximum recovery time for validat
 
 # Space heating demand estimation (Nov 30, 2025)
 # Used for DHW blocking decisions and heating demand display
-# Uses actual power sensor reading (sensor.effektguard_nibe_power)
+# Uses actual power sensor reading (the sensor nibe_power)
 SPACE_HEATING_DEMAND_HIGH_THRESHOLD: Final = 6.0  # kW - DHW blocking threshold
 SPACE_HEATING_DEMAND_MODERATE_THRESHOLD: Final = 2.0  # kW - Display threshold
 SPACE_HEATING_DEMAND_LOW_THRESHOLD: Final = 0.5  # kW - Display threshold

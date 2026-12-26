@@ -533,14 +533,9 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         temp_lux_entity = coordinator.config_entry.data.get(CONF_NIBE_TEMP_LUX_ENTITY)
 
         if not temp_lux_entity:
-            _LOGGER.warning(
-                "No temporary-lux entity configured. DHW boost needs the MyUplink temporary-lux "
-                "switch or an input_boolean helper bridged to nibe_heatpump's select."
-            )
-            raise ServiceValidationError(
-                "DHW boost requires a temporary-lux entity (the MyUplink switch or an input_boolean "
-                "helper), chosen under Reconfigure"
-            )
+            message = f"No hot-water control entity is configured. {coordinator.nibe.boost_hint}"
+            _LOGGER.warning(message)
+            raise ServiceValidationError(message)
 
         # Go through the coordinator, not straight at the switch: that records the boost as OURS
         # (so unload stops it) and opens the user window (so the price optimizer does not cancel it

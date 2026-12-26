@@ -52,18 +52,18 @@
         "data": {
           "degree_minutes_entity": "Gradminutt-entitet",
           "power_sensor_entity": "Effektmålersensor",
-          "nibe_temp_lux_entity": "Midlertidig luksus-bryter (varmtvann)",
+          "nibe_temp_lux_entity": "Bryter for midlertidig luksus eller ekstra varmtvann",
           "additional_indoor_sensors": "Ekstra innendørs temperatursensorer",
           "indoor_temp_method": "Beregningsmetode for innetemperatur",
-          "outdoor_temp_entity": "Overstyr: utetemperatur (BT1)",
-          "indoor_temp_entity": "Overstyr: innetemperatur (BT50/romsensor)",
-          "supply_temp_entity": "Overstyr: turtemperatur (BT2/BT25)",
-          "return_temp_entity": "Overstyr: returtemperatur (BT3)",
-          "dhw_temp_entity": "Overstyr: varmtvann topp (BT7)",
-          "dhw_charging_temp_entity": "Overstyr: varmtvann lading (BT6)"
+          "outdoor_temp_entity": "Overstyr: utetemperatur ({outdoor_temp})",
+          "indoor_temp_entity": "Overstyr: innetemperatur (romsensor)",
+          "supply_temp_entity": "Overstyr: turtemperatur ({supply_temp})",
+          "return_temp_entity": "Overstyr: returtemperatur ({return_temp})",
+          "dhw_temp_entity": "Overstyr: varmtvann topp ({dhw_top_temp})",
+          "dhw_charging_temp_entity": "Overstyr: varmtvann lading ({dhw_charging_temp})"
         },
         "data_description": {
-          "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Søkes automatisk hvis feltet står tomt. EffektGuard kan ikke kjøre uten den.",
+          "degree_minutes_entity": "Number-entitet i nibe_heatpump/MyUplink (register 43005/40940), sensor i generisk Modbus. Står feltet tomt, søker EffektGuard etter den, eller regner ut gradminuttene for en pumpe som ikke viser dem. EffektGuard kan ikke kjøre uten dem.",
           "power_sensor_entity": "Gir nøyaktig toppmåling (estimeres fra varmepumpedata hvis ikke angitt)",
           "nibe_temp_lux_entity": "Muliggjør intelligent varmtvannsplanlegging og beskyttelse mot termisk gjeld",
           "additional_indoor_sensors": "Ekstra romsensorer for gjennomsnitt i hele huset. Interkvartilt gjennomsnitt anbefales."
@@ -73,22 +73,22 @@
         "title": "Omkonfigurer EffektGuard",
         "description": "Endre entitetsvalg. Tomme felt tømmes (tilbake til automatisk oppdaging); forskyvningsentiteten og varmepumpemodellen beholder tidligere verdier hvis de står tomme. Integrasjonen lastes inn på nytt automatisk.",
         "data": {
-          "nibe_entity": "NIBE-entitet for varmekurvens forskyvning",
+          "nibe_entity": "Entitet for varmekurvens forskyvning eller rominnstillingen",
           "base_room_setpoint": "Grunninnstilling",
           "heat_pump_model": "Varmepumpemodell",
           "gespot_entity": "Spotpris-sensor (Current Price Anbefalt)",
           "weather_entity": "Vær-entitet",
           "degree_minutes_entity": "Gradminutt-entitet",
           "power_sensor_entity": "Effektmålersensor",
-          "nibe_temp_lux_entity": "Midlertidig luksus-bryter (varmtvann)",
+          "nibe_temp_lux_entity": "Bryter for midlertidig luksus eller ekstra varmtvann",
           "additional_indoor_sensors": "Ekstra innendørs temperatursensorer",
           "indoor_temp_method": "Beregningsmetode for innetemperatur",
-          "outdoor_temp_entity": "Overstyr: utetemperatur (BT1)",
-          "indoor_temp_entity": "Overstyr: innetemperatur (BT50/romsensor)",
-          "supply_temp_entity": "Overstyr: turtemperatur (BT2/BT25)",
-          "return_temp_entity": "Overstyr: returtemperatur (BT3)",
-          "dhw_temp_entity": "Overstyr: varmtvann topp (BT7)",
-          "dhw_charging_temp_entity": "Overstyr: varmtvann lading (BT6)"
+          "outdoor_temp_entity": "Overstyr: utetemperatur ({outdoor_temp})",
+          "indoor_temp_entity": "Overstyr: innetemperatur (romsensor)",
+          "supply_temp_entity": "Overstyr: turtemperatur ({supply_temp})",
+          "return_temp_entity": "Overstyr: returtemperatur ({return_temp})",
+          "dhw_temp_entity": "Overstyr: varmtvann topp ({dhw_top_temp})",
+          "dhw_charging_temp_entity": "Overstyr: varmtvann lading ({dhw_charging_temp})"
         }
       }
     },
@@ -216,7 +216,7 @@
         "name": "Effekttopp denne måneden"
       },
       "nibe_power": {
-        "name": "NIBE effekt"
+        "name": "Varmepumpens effekt"
       },
       "compressor_frequency": {
         "name": "Kompressorfrekvens"
@@ -300,7 +300,7 @@
     },
     "boost_dhw": {
       "name": "Boost varmtvann",
-      "description": "Start en umiddelbar varmtvannsboost via NIBEs midlertidige luksus. Pumpen varmer til sin egen luksustemperatur; EffektGuard holder boosten i gang i den forespurte tiden og slår den deretter av. Prisoptimaliseringen avbryter den ikke; bare sikkerhetsstoppet gjør det - gradminutter ved grensen for tilleggsvarme eller et hus under sitt sikkerhetsgulv, som også gjør at boosten avvises.",
+      "description": "Start en umiddelbar varmtvannsboost via pumpens midlertidige luksus eller ekstra varmtvann. Pumpen varmer til temperaturen den har for det; EffektGuard holder boosten i gang i den forespurte tiden og slår den deretter av. Prisoptimaliseringen avbryter den ikke; bare sikkerhetsstoppet gjør det - gradminutter ved grensen for tilleggsvarme eller et hus under sitt sikkerhetsgulv, som også gjør at boosten avvises.",
       "fields": {
         "duration": {
           "name": "Varighet",
@@ -320,7 +320,7 @@
     },
     "no_dhw_control_entity": {
       "title": "Ingen entitet for varmtvannsstyring",
-      "description": "EffektGuard styrer varmtvann ved å slå NIBEs midlertidige luksus av og på, og ingen entitet for det er konfigurert - varmtvannsoptimaliseringen kjører IKKE, og en planlagt kjøring som sensorene viser vil ikke skje. MyUplink har en bryter for midlertidig luksus på F-seriens pumper (parameter 50004). På pumper i F-serien, SMO og VVM eksponerer den lokale integrasjonen nibe_heatpump i stedet Temporary Lux (register 48132) som en select-entitet, som EffektGuard ikke kan styre direkte: opprett en input_boolean-hjelper og en automasjon som setter select-entiteten til \"ONE TIME INCREASE\" når hjelperen slås på og til \"OFF\" når den slås av. På S-seriens pumper aktiverer du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Velg bryteren, hjelperen eller number-entiteten under Omkonfigurer. Varmeoptimaliseringen påvirkes ikke."
+      "description": "EffektGuard styrer varmtvann ved å slå pumpens midlertidige luksus eller ekstra varmtvann av og på, og ingen entitet for det er konfigurert - varmtvannsoptimaliseringen kjører IKKE, og en planlagt kjøring som sensorene viser vil ikke skje. MyUplink har en bryter for midlertidig luksus på F-seriens pumper (parameter 50004). På pumper i F-serien, SMO og VVM eksponerer den lokale integrasjonen nibe_heatpump i stedet Temporary Lux (register 48132) som en select-entitet, som EffektGuard ikke kan styre direkte: opprett en input_boolean-hjelper og en automasjon som setter select-entiteten til \"ONE TIME INCREASE\" når hjelperen slås på og til \"OFF\" når den slås av. På S-seriens pumper aktiverer du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Bosch/Buderus Home Comfort har bryteren Ekstra varmtvann. Velg bryteren, hjelperen eller number-entiteten under Omkonfigurer. Varmeoptimaliseringen påvirkes ikke."
     }
   },
   "selector": {

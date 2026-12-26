@@ -92,7 +92,7 @@ class NibeAdapter(PumpAdapter):
     sources = "myuplink / nibe_heatpump / modbus"
     sensor_names = {
         "outdoor_temp": "BT1",
-        "supply_temp": "BT25/BT63",
+        "supply_temp": "BT2/BT25/BT63",
         "indoor_temp": "BT50",
         "return_temp": "BT3",
         "dhw_top_temp": "BT7",
@@ -190,7 +190,7 @@ class NibeAdapter(PumpAdapter):
             )
         if "supply_temp" not in self._entity_cache:
             _LOGGER.error(
-                "No supply/flow temperature sensor (BT25/BT63) found - EffektGuard cannot "
+                "No supply/flow temperature sensor (BT2/BT25/BT63) found - EffektGuard cannot "
                 "optimize without it. Looking for: bt25, bt63, supply_temp, 40008, 40071."
             )
         if "degree_minutes" not in self._entity_cache and not self._degree_minutes_entity:
