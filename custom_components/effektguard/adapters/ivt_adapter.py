@@ -38,6 +38,8 @@ from ..const import (
     IVT_SPEED_MAX_PCT,
     IVT_STATUS_ACTIVITY,
     PUMP_READING_MAX_AGE_MINUTES,
+    PUMP_WATER_PLAUSIBLE_MAX,
+    PUMP_WATER_PLAUSIBLE_MIN,
 )
 from ..utils.power import POWER_UNIT_FACTORS_KW
 from .base import PumpAdapter, PumpState
@@ -156,6 +158,7 @@ class IvtAdapter(PumpAdapter):
         """Read the pump's state, and say it when the pump ignores the room setting."""
         state = await super().get_current_state()
         state.compressor_hz_max = IVT_SPEED_MAX_PCT
+        state.supply_target = await self._read_supply_target()
         self._check_operating_mode()
         return state
 
@@ -205,6 +208,15 @@ class IvtAdapter(PumpAdapter):
             return None
         return state.state
 
+    async def _read_supply_target(self) -> float | None:
+        """The supply that the pump aims at, when it can be one."""
+        return self._plausible(
+            await self._read_temperature(self._entity_cache.get("supply_setpoint")),
+            PUMP_WATER_PLAUSIBLE_MIN,
+            PUMP_WATER_PLAUSIBLE_MAX,
+            "target supply temperature",
+        )
+
     async def _read_degree_minutes(self) -> float | None:
         """The sensor that the owner picked, else the debt in the pump controller's output.
 
@@ -215,7 +227,7 @@ class IvtAdapter(PumpAdapter):
         degree_minutes = await super()._read_degree_minutes()
         if degree_minutes is not None:
             return degree_minutes
-        target = await self._read_temperature(self._entity_cache.get("supply_setpoint"))
+        target = await self._read_supply_target()
         supply = await self._read_temperature(self._entity_cache.get("supply_temp"))
         output = await self._read_entity_float(self._entity_cache.get("controller_output"))
         status, heat_demand = self._word("status"), self._word("heat_demand")

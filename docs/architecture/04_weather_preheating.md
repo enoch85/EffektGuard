@@ -49,5 +49,6 @@ No forecast, or the Weather Prediction switch off: no vote.
 
 Weather compensation ("Math WC", `WeatherCompensationLayer` in the same module) is a different
 layer: it sets the flow temperature from the pump's own outdoor and supply sensors by the EN 442
-emitter law and uses the forecast only to detect unusual weather. See
+emitter law and uses the forecast only to detect unusual weather. On an IVT the supply is not the
+measured one but the one that the pump aims at (`PumpState.supply_target`). See
 [docs/research/02_emitter_law.md](../research/02_emitter_law.md).

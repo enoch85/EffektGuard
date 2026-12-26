@@ -34,6 +34,7 @@ def real_world_nibe_state():
     state.indoor_temp = 20.8  # Slightly below target
     state.flow_temp = 30.0  # Typical NIBE curve (used by weather compensation)
     state.supply_temp = 30.0  # Same as flow temp for consistency
+    state.supply_target = None
     state.degree_minutes = -180.0  # Extended runs, acceptable
     state.current_offset = 0.0
     state.is_heating = True

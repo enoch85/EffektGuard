@@ -937,7 +937,8 @@ class WeatherCompensationLayer:
         # switched off the primary control law (the one layer that votes every cycle) on any install
         # that left the dropdown blank.
         current_outdoor = nibe_state.outdoor_temp
-        current_flow = nibe_state.flow_temp
+        supply_target = getattr(nibe_state, "supply_target", None)
+        current_flow = nibe_state.flow_temp if supply_target is None else supply_target
 
         # Flow temperature the emitters actually need, by the EN 442 emitter law
         flow_calc = self.weather_comp.calculate_optimal_flow_temp(

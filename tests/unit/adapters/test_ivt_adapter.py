@@ -69,6 +69,24 @@ async def test_degree_minutes_are_the_debt_in_the_controllers_output(
     assert state.degree_minutes == pytest.approx(degree_minutes, abs=1)
 
 
+async def test_the_supply_that_the_pump_aims_at_is_read_beside_the_measured_one(hass):
+    ivt = add_ivt(hass, supply_setpoint="34.0", supply_temp="40.2")
+    state = await adapter_of(hass, ivt).get_current_state()
+
+    assert (state.supply_temp, state.supply_target) == (40.2, 34.0)
+
+
+async def test_a_target_that_no_pump_can_have_is_not_read(hass):
+    """Neither for the degree minutes nor, where the owner picked a sensor for those, at all."""
+    ivt = add_ivt(hass, supply_setpoint="999.0")
+    hass.states.async_set("sensor.my_degree_minutes", "-321")
+
+    with pytest.raises(UpdateFailed, match="degree minutes"):
+        await adapter_of(hass, ivt).get_current_state()
+    own = adapter_of(hass, ivt, **{CONF_DEGREE_MINUTES_ENTITY: "sensor.my_degree_minutes"})
+    assert (await own.get_current_state()).supply_target is None
+
+
 @pytest.mark.parametrize(
     ("target", "rows"),
     [

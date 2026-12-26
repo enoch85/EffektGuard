@@ -30,6 +30,7 @@ class MockPumpState:
     outdoor_temp: float = 0.0
     indoor_temp: float = 21.0
     flow_temp: float = 35.0
+    supply_target: float | None = None
     degree_minutes: float = 0.0
     is_hot_water: bool = False  # DHW/lux heating status
 
@@ -123,6 +124,21 @@ class TestWeatherCompensationLayerEvaluate:
             "the flow is 25C at -5C outdoor, far below what the radiators need - the emitter law "
             "must call for heat. It needs the outdoor temperature, not a forecast."
         )
+
+    @pytest.mark.parametrize("supply", [25.2, 40.2])
+    def test_the_supply_that_the_pump_aims_at_is_judged_instead_of_the_measured_one(self, supply):
+        """An IVT at 8 °C outdoors, 26 December 2026: with its compressor off, and running."""
+        nibe_state = MockPumpState(outdoor_temp=8.0, flow_temp=supply, supply_target=34.0)
+
+        result = self._create_layer().evaluate_layer(
+            nibe_state=nibe_state,
+            weather_data=None,
+            target_temp=21.0,
+            enable_weather_compensation=True,
+        )
+
+        assert result.weight > 0.0
+        assert abs(result.offset) < 0.1
 
     def test_empty_forecast_still_runs_the_emitter_law(self):
         """Same defect, reached by the other path: an entity that returns no forecast hours."""

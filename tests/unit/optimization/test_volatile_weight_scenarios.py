@@ -80,6 +80,7 @@ class TestVolatileWeightReduction:
         state.indoor_temp = 21.5  # Below target to avoid triggering overshoot protection
         state.outdoor_temp = -5.0
         state.flow_temp = 35.0
+        state.supply_target = None
         state.degree_minutes = -100.0
         state.compressor_frequency = 50
         state.current_power = 2.5
