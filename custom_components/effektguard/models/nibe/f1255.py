@@ -17,5 +17,5 @@ class NibeF1255Profile(NibeF1155Profile):
     model_name: str = "F1255"
     datasheet_source: str = (
         "NIBE F1255 installer manual IHB EN 331296-6 p.73, Output data according to "
-        "EN 14511, F1255-12 column. https://installer.nibe.eu/"
+        "EN 14511, F1255-12 column, power and COP at 50 Hz. https://installer.nibe.eu/"
     )

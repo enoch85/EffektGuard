@@ -5,7 +5,7 @@
 
 from dataclasses import dataclass
 
-from ..base import HeatPumpProfile, RatingPoint, ValidationResult, seasonal_cop_proxy
+from ..base import HeatPumpProfile, RatingPoint, seasonal_cop_proxy
 from ..registry import HeatPumpModelRegistry
 
 # NIBE F730 product data sheet, "Output data according to EN 14511". VERBATIM.
@@ -51,7 +51,6 @@ class NibeF730Profile(HeatPumpProfile):
 
     **Target Market**: 80-120m² or well-insulated houses
     **Electrical**: Single-phase 16A or 3-phase
-    **Power**: 1.0-2.0kW electrical typical
     """
 
     model_name: str = "F730"
@@ -73,7 +72,6 @@ class NibeF730Profile(HeatPumpProfile):
         5.35,
     )  # the max-compressor-frequency point IS the maximum
     rated_power_kw: tuple[float, float] = (1.27, 5.35)  # PH min..max, EN 14511
-    typical_electrical_range_kw: tuple[float, float] = (1.0, 4.5)
     modulation_range: tuple[int, int] = (70, 120)
     publishes_max_frequency: bool = True  # 43123
     modulation_type: str = "inverter"
@@ -102,33 +100,3 @@ class NibeF730Profile(HeatPumpProfile):
     def __post_init__(self):
         """Initialize display-only COP proxy. Nothing computes from it; see f750.py __post_init__."""
         self.cop_curve = seasonal_cop_proxy(self.datasheet_points)
-
-    def validate_power_consumption(
-        self, current_power_kw: float, outdoor_temp: float, flow_temp: float
-    ) -> ValidationResult:
-        """Validate F730 power consumption."""
-        cop = self.get_cop_at_temperature(outdoor_temp)
-        indoor_target = 21.0
-        temp_diff = indoor_target - outdoor_temp
-        heat_loss_coefficient = 150.0  # Smaller house
-        expected_heat_demand_kw = heat_loss_coefficient * temp_diff / 1000
-        expected_power_kw = expected_heat_demand_kw / cop
-
-        if current_power_kw > self.typical_electrical_range_kw[1]:
-            return ValidationResult(
-                valid=False,
-                severity="warning",
-                message=f"High power: {current_power_kw:.1f}kW exceeds F730 typical",
-                suggestions=[
-                    "F730 may be undersized for this house",
-                    "Consider upgrading to F750 or F1145",
-                    "Check immersion heater activation",
-                ],
-            )
-
-        return ValidationResult(
-            valid=True,
-            severity="info",
-            message=f"Power consumption OK: {current_power_kw:.1f}kW (COP {cop:.1f})",
-            suggestions=[],
-        )

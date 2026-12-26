@@ -9,7 +9,7 @@ Verified: October 2025, NIBE official website
 
 from dataclasses import dataclass
 
-from ..base import HeatPumpProfile, RatingPoint, ValidationResult, seasonal_cop_proxy
+from ..base import HeatPumpProfile, RatingPoint, seasonal_cop_proxy
 from ..registry import HeatPumpModelRegistry
 
 # S1155-12. EN 14511 rating points, VERBATIM.
@@ -50,7 +50,7 @@ S1155_12_DATASHEET = (
 )
 S1155_12_SOURCE = (
     "NIBE S1155 installer manual, Output data according to EN 14511, "
-    "S1155_12 column. https://installer.nibe.eu/ "
+    "S1155_12 column, power and COP at 50 Hz. https://installer.nibe.eu/ "
     "(F1155: IHB EN 2008-5/331379 p.69; S1155: IHB EN 2001-1/531210 p.70. The two "
     "publish IDENTICAL EN 14511 data at every size - same platform.)"
 )
@@ -99,7 +99,6 @@ class NibeS1155Profile(HeatPumpProfile):
     )  # datasheet "Heating capacity (PH)"
 
     rated_power_kw: tuple[float, float] = (3.0, 12.0)  # the PH modulation envelope, EN 14511
-    typical_electrical_range_kw: tuple[float, float] = (1.04, 2.5)  # PE at the rating points
     modulation_range: tuple[int, int] = (70, 120)
     publishes_max_frequency: bool = True  # 31043
     modulation_type: str = "inverter"
@@ -127,34 +126,3 @@ class NibeS1155Profile(HeatPumpProfile):
         # temperature, not the weather, and the simulator takes it from `datasheet_points`. This is
         # a dashboard seasonal curve anchored on the two published W35/W45 COPs at 0 C brine.
         self.cop_curve = seasonal_cop_proxy(self.datasheet_points, source_temp_c=0.0)
-
-    def validate_power_consumption(
-        self, current_power_kw: float, outdoor_temp: float, flow_temp: float
-    ) -> ValidationResult:
-        """Validate S1155 power consumption."""
-        cop = self.get_cop_at_temperature(outdoor_temp)
-        indoor_target = 21.0
-        temp_diff = indoor_target - outdoor_temp
-        heat_loss_coefficient = 180.0
-        expected_heat_demand_kw = heat_loss_coefficient * temp_diff / 1000
-        expected_power_kw = expected_heat_demand_kw / cop
-
-        if current_power_kw > self.typical_electrical_range_kw[1] * 1.3:
-            return ValidationResult(
-                valid=False,
-                severity="warning",
-                message=f"High power for GSHP: {current_power_kw:.1f}kW (expected {expected_power_kw:.1f}kW)",
-                suggestions=[
-                    "GSHP should use much less power than ASHP",
-                    "Check ground loop circulation pump",
-                    "Verify brine flow rate and temperatures",
-                    "Ground loop may be undersized or flow restricted",
-                ],
-            )
-
-        return ValidationResult(
-            valid=True,
-            severity="info",
-            message=f"✓ Excellent GSHP efficiency: {current_power_kw:.1f}kW (COP {cop:.1f})",
-            suggestions=[],
-        )

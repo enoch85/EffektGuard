@@ -1633,16 +1633,18 @@ class DecisionEngine:
         if not self.heat_pump_model:
             return {"valid": True, "warning": None}
 
-        min_power, max_power = self.heat_pump_model.typical_electrical_range_kw
+        min_power, _ = self.heat_pump_model.typical_electrical_range_kw
+        max_heat = self.heat_pump_model.max_heat_output_kw
 
-        # The compressor range plus the machine's own immersion heater is the machine's
-        # plausible ceiling. Winter draw above the compressor range alone is the immersion heater
-        # doing its job - flagging that fired every five minutes all January, which teaches
-        # the owner to ignore this channel. Only a reading the HARDWARE cannot produce is
+        # No pump draws more than the heat it makes, so all the heat of its compressor plus the
+        # machine's own immersion heater, and a margin, is the machine's plausible ceiling. The power
+        # range is not: a ground-source pump's rating points are at 50 Hz. Winter draw above it is
+        # the heater doing its job - flagging that fired every five minutes all January, which
+        # teaches the owner to ignore this channel. Only a reading the HARDWARE cannot produce is
         # worth a line, and a debug line: the configured power sensor is often the whole house
         # (the effect-tariff meter), where an oven or a car charger is above the ceiling too.
         immersion_kw = float(getattr(self.heat_pump_model, "immersion_heater_kw", 0.0) or 0.0)
-        machine_ceiling = (max_power + immersion_kw) * POWER_VALIDATION_MARGIN
+        machine_ceiling = (max_heat + immersion_kw) * POWER_VALIDATION_MARGIN
 
         if current_power_kw > machine_ceiling:
             return {
@@ -1650,7 +1652,7 @@ class DecisionEngine:
                 "warning": (
                     f"Power {current_power_kw:.1f}kW exceeds what a "
                     f"{self.heat_pump_model.model_name} can draw "
-                    f"(compressor max {max_power:.1f}kW + immersion {immersion_kw:.1f}kW). "
+                    f"(it makes {max_heat:.1f}kW of heat + immersion {immersion_kw:.1f}kW). "
                     f"Check the sensor's unit and scaling."
                 ),
             }

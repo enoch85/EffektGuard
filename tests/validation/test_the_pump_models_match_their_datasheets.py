@@ -118,6 +118,25 @@ class TestEveryNumberHasASource:
             "NIBE publishes 4.994 kW / COP 2.43 for one and 5.35 kW / COP 2.43 for the other."
         )
 
+    @pytest.mark.parametrize(
+        ("pump", "drawn"),
+        [
+            # "Supplied power (PE)", F1155-12: 1.04, 1.27, 1.03 and 1.30 kW (IHB EN 331342-6 p.73)
+            (NibeF1155Profile(), (1.03, 1.30)),
+            # NIBE prints no power for it: 1.27 kW of heat at COP 4.79, and 5.35 kW at COP 2.43
+            (NibeF730Profile(), (0.27, 2.20)),
+            # Worked out, not typed beside them: with the two points at 0 C brine only
+            (
+                replace(
+                    NibeF1155Profile(), datasheet_points=NibeF1155Profile().datasheet_points[:2]
+                ),
+                (1.04, 1.27),
+            ),
+        ],
+    )
+    def test_the_power_shown_is_that_of_the_rating_points(self, pump, drawn):
+        assert pump.typical_electrical_range_kw == drawn
+
     def test_the_f1155_is_not_set_slightly_below_the_s1155(self):
         """Its docstring said it was. The datasheets say they are the same machine."""
         assert NibeF1155Profile().datasheet_points == NibeS1155Profile().datasheet_points, (
