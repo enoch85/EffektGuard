@@ -918,7 +918,7 @@ class IntelligentDHWScheduler:
                         if temp_target_reached
                         else f"DHW_SCHEDULED_TARGET_REACHED_{dhw_amount_minutes:.0f}MIN"
                     )
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "DHW scheduled target reached: temp %.1f°C (target %.1f°C), "
                         "amount %.0f min (target %d min) - stopping",
                         current_dhw_temp,
@@ -1008,7 +1008,7 @@ class IntelligentDHWScheduler:
                                 ):
                                     can_wait_for_optimal = True
 
-                                    _LOGGER.info(
+                                    _LOGGER.debug(
                                         "DHW within scheduled: temp low but waiting for optimal window - "
                                         "%.1f%% savings (%.1före→%.1före), window in %.1fh, target in %.1fh",
                                         price_savings_pct * 100,
@@ -1023,14 +1023,14 @@ class IntelligentDHWScheduler:
                         # Check if optimal window is NOW (within 15 min)
                         if optimal_window.hours_until <= DHW_OPTIMAL_WINDOW_MIN_TIME_BUFFER:
                             # We're in the optimal window - heat NOW
-                            _LOGGER.info(
+                            _LOGGER.debug(
                                 "DHW within scheduled: IN optimal window now (%.1före) - heating",
                                 optimal_window.avg_price,
                             )
                             reason = f"DHW_SCHEDULED_OPTIMAL_Q{optimal_window.quarters[0]}_@{optimal_window.avg_price:.1f}öre"
                         else:
                             # Wait for upcoming optimal window
-                            _LOGGER.info(
+                            _LOGGER.debug(
                                 "DHW within scheduled: waiting for optimal window at %s (%.1fh away, %.1före)",
                                 optimal_window.start_time.strftime("%H:%M"),
                                 optimal_window.hours_until,
@@ -1087,7 +1087,7 @@ class IntelligentDHWScheduler:
                                 price_periods[index].price if index is not None else None
                             )
 
-                            _LOGGER.info(
+                            _LOGGER.debug(
                                 "DHW within scheduled: savings insufficient (%.1f%%) or not enough time - heating NOW (priority)",
                                 (
                                     (
@@ -1100,7 +1100,7 @@ class IntelligentDHWScheduler:
                                 ),
                             )
                         else:
-                            _LOGGER.info(
+                            _LOGGER.debug(
                                 "DHW within scheduled: temp too low (%.1f°C < %.1f°C), no optimal window - heating NOW (priority)",
                                 current_dhw_temp,
                                 MIN_DHW_TARGET_TEMP,
@@ -1126,7 +1126,7 @@ class IntelligentDHWScheduler:
                 # === LANE 2: OUTSIDE SCHEDULED WINDOW - NORMAL OPTIMIZATION ===
                 # Check if we need to START heating soon to meet the upcoming target
                 if hours_until_target <= hours_with_buffer:
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "DHW timing urgent: Need %.1fh to heat %.1f°C → %.1f°C, "
                         "only %.1fh until target - transitioning to scheduled mode",
                         hours_needed_to_heat,
@@ -1264,7 +1264,7 @@ class IntelligentDHWScheduler:
 
                     if optimal_window and optimal_window.hours_until <= 0.17:  # Within 10 min
                         # Optimal window is NOW - heat immediately despite expensive current price
-                        _LOGGER.info(
+                        _LOGGER.debug(
                             "DHW safety: In optimal window at %s (%.1före/kWh) - heating now",
                             optimal_window.start_time.strftime("%H:%M"),
                             optimal_window.avg_price,
@@ -1280,7 +1280,7 @@ class IntelligentDHWScheduler:
                         )
                     elif optimal_window:
                         # Wait for upcoming cheap window
-                        _LOGGER.info(
+                        _LOGGER.debug(
                             "DHW safety defer: temp %.1f°C (safe >= %.1f°C), next window at %s (%.1fh, %.1före/kWh)",
                             current_dhw_temp,
                             DHW_SAFETY_CRITICAL,
@@ -1298,7 +1298,7 @@ class IntelligentDHWScheduler:
                         )
 
                 # No optimal window found - just defer (fallback to old behavior)
-                _LOGGER.info(
+                _LOGGER.debug(
                     "DHW safety minimum defer: temp %.1f°C (safe >= %.1f°C), price=%s, DM=%.0f. "
                     "Waiting for better price to avoid peak billing.",
                     current_dhw_temp,
@@ -1346,7 +1346,7 @@ class IntelligentDHWScheduler:
         # Exception: Critical safety (< 20°C) already handled by RULE 3 above
         if price_classification == "peak" and current_dhw_temp >= DHW_SAFETY_CRITICAL:
             next_non_peak = self._find_next_non_peak_window(current_time, price_periods)
-            _LOGGER.info(
+            _LOGGER.debug(
                 "DHW deferred: PEAK pricing active, temp %.1f°C is safe. "
                 "Next non-peak opportunity: %s",
                 current_dhw_temp,
@@ -1402,7 +1402,7 @@ class IntelligentDHWScheduler:
 
         if fallback_due:
             if is_stable_cheap and cheap_for_a_boost:
-                _LOGGER.info(
+                _LOGGER.debug(
                     "DHW hygiene fallback: no high-temperature cycle for %s days (overdue at %.0f), "
                     "stable cheap period - temporary lux to the pump's luxury stop",
                     f"{days_unseen:.1f}" if self.last_legionella_boost else "unknown",
@@ -1432,7 +1432,7 @@ class IntelligentDHWScheduler:
             and is_stable_cheap  # Wait for stable cheap prices (not volatile)
             and cheap_for_a_boost  # ... that last the minimum run: stable counts the run behind too
         ):
-            _LOGGER.info(
+            _LOGGER.debug(
                 "DHW completing emergency heating: %.1f°C → %.1f°C during stable cheap period",
                 current_dhw_temp,
                 self.user_target_temp,
@@ -1489,7 +1489,7 @@ class IntelligentDHWScheduler:
             )
 
             if should_preheat:
-                _LOGGER.info(
+                _LOGGER.debug(
                     "DHW predictive pre-heating: %s (temp: %.1f°C, DM: %.0f, price: %s)",
                     preheat_reason,
                     current_dhw_temp,
@@ -1517,7 +1517,7 @@ class IntelligentDHWScheduler:
         # If DHW is adequate (≥45°C), wait for CHEAP prices
 
         if current_dhw_temp >= MIN_DHW_TARGET_TEMP and not is_cheap_price:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "DHW: Adequate (%.1f°C ≥ %.1f°C), price %s - waiting for cheap",
                 current_dhw_temp,
                 MIN_DHW_TARGET_TEMP,
@@ -1579,7 +1579,7 @@ class IntelligentDHWScheduler:
                     # This is the optimal time! Heat regardless of spare capacity
                     # Trust the window optimizer - it found the absolute cheapest period
                     # RULE 1 already protects against critical thermal debt
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "DHW: Heating in optimal window at %s (%.1före/kWh), DM=%.0f",
                         optimal_window.start_time.strftime("%H:%M"),
                         optimal_window.avg_price,
@@ -1599,7 +1599,7 @@ class IntelligentDHWScheduler:
                 # Wait for better window ahead (if DHW still comfortable)
                 # Require window to be at least 10 min away to prevent premature activation
                 elif current_dhw_temp >= MIN_DHW_TARGET_TEMP:  # ✅ FIXED - Changed from > to >=
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "DHW: Comfortable (%.1f°C ≥ %.1f°C), waiting for optimal window at %s (%.1fh, %.1före/kWh)",
                         current_dhw_temp,
                         MIN_DHW_TARGET_TEMP,
@@ -1659,7 +1659,7 @@ class IntelligentDHWScheduler:
                         dm_block_threshold=dm_block_threshold,
                     ),
                 )
-            _LOGGER.info(
+            _LOGGER.debug(
                 "DHW comfort heating: %.1f°C < %.1f°C, price %s - heating to MIN_DHW_TARGET_TEMP",
                 current_dhw_temp,
                 MIN_DHW_TARGET_TEMP,
@@ -2021,7 +2021,7 @@ class IntelligentDHWScheduler:
             dhw_will_need_heating = predicted_dhw_temp < DHW_SAFETY_MIN
 
             if dm_will_block and dhw_will_need_heating:
-                _LOGGER.info(
+                _LOGGER.debug(
                     "PEAK avoidance: Pre-heating recommended. PEAK at %s (%.1fh away), "
                     "predicted DM=%.0f (threshold=%.0f), predicted DHW=%.1f°C",
                     peak.start_time.strftime("%H:%M"),

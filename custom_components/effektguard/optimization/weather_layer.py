@@ -973,7 +973,7 @@ class WeatherCompensationLayer:
                     # Map severity string to 0.0-1.0 scale
                     unusual_severity = 1.0 if unusual.severity == "extreme" else 0.5
 
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         "Unusual weather detected: %s (deviation: %.1f°C)",
                         unusual.recommendation,
                         unusual.deviation_from_typical,

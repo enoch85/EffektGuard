@@ -257,14 +257,14 @@ class GESpotAdapter:
 
         # Log availability with dynamic unit
         if tomorrow_periods:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "GE-Spot prices loaded: %d today, %d tomorrow (extended optimization available) in %s",
                 len(today_periods),
                 len(tomorrow_periods),
                 unit_of_measurement,
             )
         else:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "GE-Spot prices loaded: %d today only (tomorrow not yet available) in %s",
                 len(today_periods),
                 unit_of_measurement,

@@ -1447,7 +1447,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # Check if optimization is enabled (master switch)
         optimization_enabled = self.entry.data.get("enable_optimization", True)
         if not optimization_enabled:
-            _LOGGER.info("Optimization disabled by user - maintaining neutral offset")
             if price_data:
                 self.engine.price.update_prices(price_data)  # the engine, below, does it otherwise
             decision = OptimizationDecision(
@@ -1517,12 +1516,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     # Phase 1: Time-based lockout
                     secs_left = int((self._startup_grace_timeout - now).total_seconds())
                     is_grace_period = True
-                    _LOGGER.info(
-                        "Startup Lockout (%ds): Observing. Decision: %.1f°C (%s)",
-                        secs_left,
-                        decision.offset,
-                        decision.reasoning,
-                    )
+                    _LOGGER.debug("Startup Lockout (%ds): Observing", secs_left)
                     decision.reasoning = f"[Startup Lockout] {decision.reasoning}"
                 elif self._startup_update_count < self._startup_grace_updates:
                     # Phase 2: Observation cycles (one per update interval). A read is not one:
@@ -1531,13 +1525,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         self._startup_update_count += 1
                     is_grace_period = True
                     cycles_left = self._startup_grace_updates - self._startup_update_count
-                    _LOGGER.info(
-                        "Startup Observation (%d cycle%s): Observing. Decision: %.1f°C (%s)",
-                        cycles_left,
-                        "s" if cycles_left != 1 else "",
-                        decision.offset,
-                        decision.reasoning,
-                    )
+                    _LOGGER.debug("Startup Observation: Observing, cycles left: %d", cycles_left)
                     decision.reasoning = f"[Startup Observation] {decision.reasoning}"
                 elif not getattr(self, "_grace_period_ended_logged", False):
                     _LOGGER.info("Startup complete - active control enabled")
@@ -1552,15 +1540,12 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         "Volatility tracker initialized with NIBE offset: %.1f°C", nibe_offset
                     )
 
-                _LOGGER.info(
-                    "Decision: offset %.2f°C, reasoning: %s",
-                    decision.offset,
-                    decision.reasoning,
-                )
             except (AttributeError, KeyError, ValueError, TypeError, ZeroDivisionError) as err:
                 _LOGGER.error("Optimization failed: %s", err)
                 # Fall back to safe operation (no offset)
                 decision = get_safe_default_decision()
+
+        _LOGGER.info("Decision: offset %.2f°C, reasoning: %s", decision.offset, decision.reasoning)
 
         # The gate between the engine and the register. Its policy - which proposals go past the
         # tracker, what a refused one publishes - is gate_offset, shared with the simulator so the
@@ -1594,14 +1579,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             _LOGGER.info("Offset change blocked: %s", gated.reasoning)
             decision = OptimizationDecision(offset=gated.offset, reasoning=gated.reasoning)
         elif gated.bypass is not None:
-            if emergency_bypass is None:
-                level = logging.INFO
-            elif self._emergency_report.seen(cycle, reports) or (
-                reports and emergency_bypass != self._emergency_bypass
+            if emergency_bypass is not None and (
+                self._emergency_report.seen(cycle, reports)
+                or (reports and emergency_bypass != self._emergency_bypass)
             ):
                 level = logging.WARNING
             else:
-                level = logging.DEBUG  # reported when it began
+                level = logging.DEBUG  # no emergency, or reported when it began
             _LOGGER.log(
                 level,
                 "%s: bypassing volatile check (offset %.1f°C → %.1f°C) - %s",
@@ -1626,7 +1610,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             # A read, not a control cycle. Decide, publish, write nothing.
             _LOGGER.debug("Read-only refresh: decided %.2f°C, not applying", decision.offset)
         elif is_grace_period:
-            _LOGGER.info("Skipping offset application during startup grace period")
+            _LOGGER.debug("Skipping offset application during startup grace period")
         else:
             try:
                 # Through the one guarded door: a coordinator whose entry has unloaded mid-refresh
@@ -1636,11 +1620,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     force_write=explicit_command,
                 )
                 if applied_offset is not None:
-                    _LOGGER.info(
-                        "Applied offset %.2f°C as %d°C on NIBE",
-                        decision.offset,
-                        applied_offset,
-                    )
                     self.last_applied_offset = float(applied_offset)
                     self.current_offset = float(applied_offset)
                     nibe_data.current_offset = float(applied_offset)
@@ -1877,7 +1856,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if not apply:
                 _LOGGER.debug("Read-only refresh: not applying DHW control")
             elif is_grace_period:
-                _LOGGER.info("Skipping DHW control during startup grace period")
+                _LOGGER.debug("Skipping DHW control during startup grace period")
             else:
                 await self._apply_dhw_control(dhw_decision, current_dhw_temp, now_time)
         elif apply:
@@ -1920,7 +1899,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     elif not apply:
                         _LOGGER.debug("Read-only refresh: not applying airflow control")
                     elif is_grace_period:
-                        _LOGGER.info("Skipping airflow control during startup grace period")
+                        _LOGGER.debug("Skipping airflow control during startup grace period")
                     else:
                         await self._apply_airflow_decision(airflow_decision)
                 else:
