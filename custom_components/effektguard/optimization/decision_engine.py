@@ -788,8 +788,11 @@ class DecisionEngine:
         is_volatile = get_volatile_info(self.price, price_data).is_volatile
 
         # The lowest room the mode accepts before it buys heat - the degree-minute ladder's raises
-        # and the pump's immersion heater both wait for a room below it.
-        room_floor = self.target_temp - self.mode_config.room_floor_below_target
+        # and the pump's immersion heater both wait for a room below it. Never under the safety
+        # floor: there the room gets full heat in every mode.
+        room_floor = max(
+            self.min_temp_limit, self.target_temp - self.mode_config.room_floor_below_target
+        )
 
         # 2. Emergency Layer
         emergency_decision = self.emergency_layer.evaluate_layer(
@@ -1147,7 +1150,7 @@ class DecisionEngine:
         radiators: on underfloor heating it added cold time in two of the simulator's three
         underfloor houses in the May replay (125 to 170 and 135 to 220 minutes below the band).
         The room must also stand WARM_WEATHER_COAST_SAFETY_MARGIN above min_temp_limit: with a low
-        target the mode's floor is under that limit. And it must be no more than
+        target that limit is the mode's floor. And it must be no more than
         WARM_WEATHER_COAST_BELOW_TARGET under the target: ending the cut does not bring back the
         heat it withheld, and a room coasted down to Savings' floor went under it when the
         forecast warmth did not come. No learned room model is required.

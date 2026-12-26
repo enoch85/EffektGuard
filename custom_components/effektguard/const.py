@@ -112,7 +112,8 @@ class OptimizationModeConfig:
     - price_tolerance_multiplier: Scales price layer effect (higher = more aggressive)
     - preheat_overshoot_allowed: How much overshoot to accept during pre-heating (°C)
     - room_floor_below_target: How far below the target the room may go before the mode buys
-      heat for it - the degree-minute ladder's raises and the pump's immersion heater (°C)
+      heat for it - the degree-minute ladder's raises and the pump's immersion heater (°C).
+      The safety floor is the lowest it goes
     """
 
     dead_zone: float  # °C - no action within this range
@@ -718,7 +719,7 @@ WAIT_CHEAPER_LOOKAHEAD_QUARTERS: Final = 16  # 4 h
 # downstream trend, wear, immersion and write guards as every other automatic cut.
 WARM_WEATHER_COAST_FLOOR_MARGIN: Final = 0.1
 # The coast also needs the room this far above the safety floor. With a low target the mode's floor
-# lies under that limit, and a room cut to -10 just above it kept falling after the coast ended.
+# is that limit, and a room cut to -10 just above it kept falling after the coast ended.
 # MEASURED 2026-12-05, repository simulator, timber house with radiators, Savings at 18.5 C, seven
 # days from 2026-04-01, outdoor 0 to 16 C: lowest room 17.90 C without this margin (18.46 C with
 # no coast at all), 17.95 C at 0.3, 18.09 C at 0.5, 18.21 C at 0.7 with the lowest cost of the

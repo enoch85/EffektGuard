@@ -74,7 +74,7 @@ Under the gear icon:
 
 | Setting | Range (default) | What it does |
 |---|---|---|
-| Mode | Comfort, Balanced, Savings (Balanced) | Comfort keeps the room at your target or above, and follows the price least. Balanced may let it dip about 0.2 °C below your target to save more. Savings may let it dip about 1 °C below, and follows the price most |
+| Mode | Comfort, Balanced, Savings (Balanced) | Comfort keeps the room at your target or above, and follows the price least. Balanced may let it dip about 0.2 °C below your target to save more. Savings may let it dip about 1 °C below, or only to the safety floor if that is higher, and follows the price most |
 | Tolerance | 0.5-3.0 (0.5) | How far the room may drift to save money: 0.4 × this value, but no more than 0.3 °C above your target. Higher also makes the price steps bigger, from 20 % (0.5) to 100 % (3.0), but a price never takes more than 2 °C off |
 | Safety floor | 15-18 °C (18) | Below it, EffektGuard calls for full heat. Lower it to keep the house cooler than 18.5 °C: the lowest target is 0.5 °C above it |
 | Thermal mass | 0.5-2.0 (1.0) | Your house. 1.5 or more is a concrete slab, 1.2 or more timber floor heating |
@@ -112,8 +112,8 @@ Every 5 minutes it sets the heat, in whole degrees, from:
   power meter or the pump's current readings.
 - Falling behind: when the pump can't keep up (NIBE's degree minutes drop) and the room is below
   the level your mode keeps (your target in Comfort, about 0.2 °C below in Balanced, about 1 °C
-  below in Savings), more heat. A little at first, more if it gets worse. Where this starts depends
-  on your location, the weather and your house.
+  below in Savings, never under the safety floor), more heat. A little at first, more if it gets
+  worse. Where this starts depends on your location, the weather and your house.
 - The pump's immersion heater: while the room is at or above that level, it keeps the pump from
   starting its immersion heater, which gives one kWh of heat for each kWh of electricity where the
   compressor gives more. Below that level the immersion heater may help. It learns where your pump
