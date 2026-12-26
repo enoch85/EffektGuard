@@ -32,6 +32,7 @@ from .const import (
     NIBE_DISCOVERY_PATTERNS,
     PUMP_MANUAL_OVERRIDE_KEYS,
 )
+from .models import HeatPumpModelRegistry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,17 +45,6 @@ SOURCE_ENTITY_DOMAINS = ["sensor", "number", "input_number"]
 # Manual override fields shown in optional_sensors and reconfigure
 # (single source of truth: the adapter's override map in const.py)
 MANUAL_SENSOR_OVERRIDE_FIELDS: tuple[str, ...] = tuple(PUMP_MANUAL_OVERRIDE_KEYS.values())
-
-# Heat pump model choices (setup step "model" and reconfigure)
-HEAT_PUMP_MODEL_OPTIONS: dict[str, str] = {
-    "nibe_f730": "NIBE F730 (6kW ASHP)",
-    "nibe_f750": "NIBE F750 (8kW ASHP - Most Common)",
-    "nibe_f1155": "NIBE F1155 (GSHP)",
-    "nibe_f1255": "NIBE F1255 (GSHP)",
-    "nibe_f2040": "NIBE F2040 (12-16kW ASHP)",
-    "nibe_s1155": "NIBE S1155 (GSHP)",
-    "nibe_s735": "NIBE S735 (exhaust air)",
-}
 
 
 def _optional_entity_field(
@@ -118,7 +108,11 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return True
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Handle the initial step - NIBE integration selection."""
+        """Handle the initial step - the heat pump model, which decides the pump's adapter."""
+        return await self.async_step_model()
+
+    async def async_step_nibe(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Handle NIBE integration selection."""
         errors = {}
 
         if user_input is not None:
@@ -148,7 +142,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
 
         return self.async_show_form(
-            step_id="user",
+            step_id="nibe",
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_NIBE_ENTITY): selector.EntitySelector(
@@ -183,9 +177,9 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if not self.hass.states.get(gespot_entity):
                     errors["base"] = "gespot_entity_not_found"
                 else:
-                    return await self.async_step_model()
+                    return await self.async_step_optional()
             else:
-                return await self.async_step_model()
+                return await self.async_step_optional()
 
         # Auto-detect spot price entities (prioritizes current_price sensors)
         gespot_entities = self._discover_gespot_entities()
@@ -230,7 +224,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             self._data[CONF_HEAT_PUMP_MODEL] = user_input[CONF_HEAT_PUMP_MODEL]
-            return await self.async_step_optional()  # Continue to existing optional step
+            return await self.async_step_nibe()
 
         return self.async_show_form(
             step_id="model",
@@ -239,7 +233,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Required(
                         CONF_HEAT_PUMP_MODEL,
                         default=DEFAULT_HEAT_PUMP_MODEL,
-                    ): vol.In(HEAT_PUMP_MODEL_OPTIONS),
+                    ): vol.In(HeatPumpModelRegistry.get_model_labels()),
                 }
             ),
             errors=errors,
@@ -638,12 +632,6 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         schema_dict: dict[Any, Any] = {}
 
-        _optional_entity_field(
-            schema_dict,
-            CONF_NIBE_ENTITY,
-            selector.EntitySelector(selector.EntitySelectorConfig(domain=["number"])),
-            entry.data.get(CONF_NIBE_ENTITY),
-        )
         # Model uses default= (not suggested_value): it must never be cleared,
         # an empty submit keeps the stored model
         schema_dict[
@@ -651,7 +639,13 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_HEAT_PUMP_MODEL,
                 default=entry.data.get(CONF_HEAT_PUMP_MODEL, DEFAULT_HEAT_PUMP_MODEL),
             )
-        ] = vol.In(HEAT_PUMP_MODEL_OPTIONS)
+        ] = vol.In(HeatPumpModelRegistry.get_model_labels())
+        _optional_entity_field(
+            schema_dict,
+            CONF_NIBE_ENTITY,
+            selector.EntitySelector(selector.EntitySelectorConfig(domain=["number"])),
+            entry.data.get(CONF_NIBE_ENTITY),
+        )
         # A price source installed after setup must be selectable here, not only in the
         # initial flow - otherwise the only remedy is deleting the entry (issue #18)
         _optional_entity_field(

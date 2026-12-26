@@ -1,7 +1,7 @@
 {
   "config": {
     "step": {
-      "user": {
+      "nibe": {
         "title": "Konfigurer NIBE-integrasjon",
         "description": "Velg number-entiteten som styrer varmekurvens forskyvning.\n\n{info}\n\nFungerer med MyUplink (sky), nibe_heatpump (lokal Modbus/NibeGW) eller et template-number rundt modbus.write_register.",
         "data": {

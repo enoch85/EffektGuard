@@ -1,7 +1,7 @@
 {
   "config": {
     "step": {
-      "user": {
+      "nibe": {
         "title": "Määritä NIBE-integraatio",
         "description": "Valitse number-entiteetti joka ohjaa lämpökäyrän siirtymää.\n\n{info}\n\nToimii MyUplinkin (pilvi), nibe_heatpumpin (paikallinen Modbus/NibeGW) tai modbus.write_register-palvelua käyttävän template-numberin kanssa.",
         "data": {

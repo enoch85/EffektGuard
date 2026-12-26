@@ -28,10 +28,10 @@ EffektGuard.
 
 The setup asks five things and finds the rest itself:
 
-1. Offset entity: the setting that shifts the pump's heating curve. On a NIBE F-series it is
+1. Pump model: F750 by default.
+2. Offset entity: the setting that shifts the pump's heating curve. On a NIBE F-series it is
    register 47011, for example `number.heat_offset_s1_47011`.
-2. Price sensor: GE-Spot's current price, and whether to follow the price.
-3. Pump model: F750 by default.
+3. Price sensor: GE-Spot's current price, and whether to follow the price.
 4. Weather entity (optional), and whether peak protection is on.
 5. More sensors: degree minutes, the power meter (yours to pick: the one for the whole house), the
    hot-water boost switch (on nibe_heatpump an `input_boolean` helper for its select), extra room

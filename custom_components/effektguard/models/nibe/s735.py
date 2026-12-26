@@ -63,6 +63,7 @@ class NibeS735Profile(HeatPumpProfile):
     model_name: str = "S735"
     manufacturer: str = "NIBE"
     model_type: str = "S-series EAHP"
+    setup_note: str = "exhaust air"
 
     # The S-series start, as the S1155's (S_SERIES_RELATIVE_DM_START_ADDITIONAL_HEAT). A pump set
     # deeper - NIBE's S-series installer guide (2435-1) sets "Start compressor" to -120 - is learned

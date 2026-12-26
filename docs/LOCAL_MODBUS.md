@@ -44,4 +44,4 @@ template:
 `min` and `max` are required: a template number defaults to 0-100, and EffektGuard clamps to the
 entity's range, so without them a negative offset would never reach the pump. The displayed value
 catches up on the sensor's next poll (`scan_interval`, 15 s by default). Select this number as the
-offset entity in the first setup step.
+offset entity in the second setup step.

@@ -85,6 +85,7 @@ class NibeF2040Profile(HeatPumpProfile):
     peak_capacity_kw: tuple[tuple[float, tuple[float, ...]], ...] = F2040_PEAK_CAPACITY_KW
     manufacturer: str = "NIBE"
     model_type: str = "F-series air/water"
+    setup_note: str = "12-16kW ASHP"
 
     # SOURCED: the F2040 is an outdoor monobloc with no additive heat of its own; the indoor
     # controller owns it. VVM 320 (its standard pairing) ships "start diff additional heat" 700

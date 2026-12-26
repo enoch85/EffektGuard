@@ -1,7 +1,7 @@
 {
   "config": {
     "step": {
-      "user": {
+      "nibe": {
         "title": "Configure NIBE Integration",
         "description": "Select the number entity that controls your heating curve offset.\n\n{info}\n\nWorks with MyUplink (cloud), nibe_heatpump (local Modbus/NibeGW), or a template number wrapping modbus.write_register.",
         "data": {

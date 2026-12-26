@@ -1,9 +1,9 @@
 """Tests for config flow including model selection step.
 
 Tests the complete configuration flow:
-1. NIBE entity selection (async_step_user)
-2. Spot price entity selection (async_step_gespot)
-3. Heat pump model selection (async_step_model) - NEW
+1. Heat pump model selection (async_step_model)
+2. NIBE entity selection (async_step_nibe)
+3. Spot price entity selection (async_step_gespot)
 4. Optional features (async_step_optional)
 5. Optional sensors (async_step_optional_sensors)
 """
@@ -12,8 +12,11 @@ import pytest
 from unittest.mock import MagicMock, patch
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
 
 from conftest import make_mock_async_all
+from custom_components.effektguard import _create_coordinator
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
 from custom_components.effektguard.const import (
     CONF_NIBE_ENTITY,
@@ -25,7 +28,9 @@ from custom_components.effektguard.const import (
     CONF_ENABLE_PRICE_OPTIMIZATION,
     CONF_ENABLE_PEAK_PROTECTION,
     DEFAULT_HEAT_PUMP_MODEL,
+    DOMAIN,
 )
+from custom_components.effektguard.models import HeatPumpModelRegistry
 
 
 @pytest.fixture
@@ -108,21 +113,21 @@ def mock_hass(mock_entity_registry, monkeypatch):
     return hass
 
 
-class TestConfigFlowUserStep:
-    """Test the initial user step (NIBE entity selection)."""
+class TestConfigFlowNibeStep:
+    """Test the NIBE entity selection step."""
 
-    async def test_user_step_shows_form(self, mock_hass):
-        """Test that user step shows form with NIBE entity selector."""
+    async def test_nibe_step_shows_form(self, mock_hass):
+        """Test that NIBE step shows form with NIBE entity selector."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
 
-        result = await config_flow.async_step_user()
+        result = await config_flow.async_step_nibe()
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "user"
+        assert result["step_id"] == "nibe"
         assert CONF_NIBE_ENTITY in result["data_schema"].schema
 
-    async def test_user_step_nibe_not_found(self, mock_entity_registry, monkeypatch):
+    async def test_nibe_step_nibe_not_found(self, mock_entity_registry, monkeypatch):
         """Test form still shows when no NIBE entities found (allows manual selection)."""
         hass = MagicMock(spec=HomeAssistant)
         mock_states_obj = MagicMock()
@@ -137,21 +142,21 @@ class TestConfigFlowUserStep:
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = hass
 
-        result = await config_flow.async_step_user()
+        result = await config_flow.async_step_nibe()
 
         # Should show form with warning message, not abort
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "user"
+        assert result["step_id"] == "nibe"
         # Check for warning content, not emoji (to avoid Unicode issues)
         assert "No NIBE offset entities auto-detected" in result["description_placeholders"]["info"]
         assert "MyUplink, nibe_heatpump, Modbus" in result["description_placeholders"]["info"]
 
-    async def test_user_step_valid_submission(self, mock_hass):
+    async def test_nibe_step_valid_submission(self, mock_hass):
         """Test valid NIBE entity submission proceeds to spot price step."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
 
-        result = await config_flow.async_step_user(
+        result = await config_flow.async_step_nibe(
             user_input={CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
         )
 
@@ -159,17 +164,17 @@ class TestConfigFlowUserStep:
         assert result["step_id"] == "gespot"
         assert config_flow._data[CONF_NIBE_ENTITY] == "sensor.nibe_outdoor_temp"
 
-    async def test_user_step_invalid_entity(self, mock_hass):
+    async def test_nibe_step_invalid_entity(self, mock_hass):
         """Test error when NIBE entity doesn't exist."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
 
-        result = await config_flow.async_step_user(
+        result = await config_flow.async_step_nibe(
             user_input={CONF_NIBE_ENTITY: "sensor.nonexistent"}
         )
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "user"
+        assert result["step_id"] == "nibe"
         assert "base" in result["errors"]
 
 
@@ -189,8 +194,8 @@ class TestConfigFlowGESpotStep:
         assert CONF_GESPOT_ENTITY in result["data_schema"].schema
         assert CONF_ENABLE_PRICE_OPTIMIZATION in result["data_schema"].schema
 
-    async def test_gespot_step_with_entity_proceeds_to_model(self, mock_hass):
-        """Test that valid spot price submission proceeds to model selection."""
+    async def test_gespot_step_with_entity_proceeds_to_optional(self, mock_hass):
+        """Test that valid spot price submission proceeds to the optional features."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
         config_flow._data = {CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
@@ -203,12 +208,12 @@ class TestConfigFlowGESpotStep:
         )
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "model"
+        assert result["step_id"] == "optional"
         assert config_flow._data[CONF_GESPOT_ENTITY] == "sensor.gespot_current_price"
         assert config_flow._data[CONF_ENABLE_PRICE_OPTIMIZATION] is True
 
-    async def test_gespot_step_skip_proceeds_to_model(self, mock_hass):
-        """Test that skipping spot price (None) proceeds to model selection."""
+    async def test_gespot_step_skip_proceeds_to_optional(self, mock_hass):
+        """Test that skipping spot price (None) proceeds to the optional features."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
         config_flow._data = {CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
@@ -221,7 +226,7 @@ class TestConfigFlowGESpotStep:
         )
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "model"
+        assert result["step_id"] == "optional"
         assert config_flow._data.get(CONF_GESPOT_ENTITY) is None
 
     async def test_a_price_sensor_the_user_empties_stays_empty(self, mock_hass):
@@ -255,31 +260,23 @@ class TestConfigFlowGESpotStep:
 
 
 class TestConfigFlowModelStep:
-    """Test the heat pump model selection step (NEW)."""
+    """Test the heat pump model selection step."""
 
-    async def test_model_step_shows_form(self, mock_hass):
-        """Test that model step shows form with 4 NIBE models."""
+    async def test_the_setup_asks_for_the_model_first(self, mock_hass):
+        """The model decides the adapter, so nothing is asked about the pump before it."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
-        result = await config_flow.async_step_model()
+        result = await config_flow.async_step_user()
 
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "model"
         assert CONF_HEAT_PUMP_MODEL in result["data_schema"].schema
 
     async def test_model_step_all_models_available(self, mock_hass):
-        """Test that all 4 NIBE models are available in dropdown."""
+        """The list its owner reads: every model in the registry, by series."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
         result = await config_flow.async_step_model()
 
@@ -290,88 +287,64 @@ class TestConfigFlowModelStep:
         # Get the vol.In container which has the options
         options = heat_pump_field.container
 
-        # Verify all 4 models are present
-        assert "nibe_f730" in options
-        assert "nibe_f750" in options
-        assert "nibe_f2040" in options
-        assert "nibe_s1155" in options
-
-        # Verify labels are descriptive
-        assert "NIBE F730" in options["nibe_f730"]
-        assert "NIBE F750" in options["nibe_f750"]
-        assert "Most Common" in options["nibe_f750"]  # F750 is default
-        assert "NIBE F2040" in options["nibe_f2040"]
-        assert "NIBE S1155" in options["nibe_s1155"]
-        assert "GSHP" in options["nibe_s1155"]
+        assert list(options.items()) == [
+            ("nibe_f730", "NIBE F730 (6kW ASHP)"),
+            ("nibe_f750", "NIBE F750 (8kW ASHP - Most Common)"),
+            ("nibe_f1155", "NIBE F1155 (GSHP)"),
+            ("nibe_f1255", "NIBE F1255 (GSHP)"),
+            ("nibe_f2040", "NIBE F2040 (12-16kW ASHP)"),
+            ("nibe_s1155", "NIBE S1155 (GSHP)"),
+            ("nibe_s735", "NIBE S735 (exhaust air)"),
+        ]
 
     async def test_model_step_f750_selection(self, mock_hass):
-        """Test selecting F750 model proceeds to optional step."""
+        """Test selecting F750 model proceeds to the NIBE entity selection."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
         result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f750"})
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "optional"
+        assert result["step_id"] == "nibe"
         assert config_flow._data[CONF_HEAT_PUMP_MODEL] == "nibe_f750"
 
     async def test_model_step_f730_selection(self, mock_hass):
         """Test selecting F730 model (smaller ASHP)."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
         result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f730"})
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "optional"
+        assert result["step_id"] == "nibe"
         assert config_flow._data[CONF_HEAT_PUMP_MODEL] == "nibe_f730"
 
     async def test_model_step_f2040_selection(self, mock_hass):
         """Test selecting F2040 model (larger ASHP)."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
         result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f2040"})
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "optional"
+        assert result["step_id"] == "nibe"
         assert config_flow._data[CONF_HEAT_PUMP_MODEL] == "nibe_f2040"
 
     async def test_model_step_s1155_selection(self, mock_hass):
         """Test selecting S1155 model (GSHP)."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
         result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_s1155"})
 
         assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "optional"
+        assert result["step_id"] == "nibe"
         assert config_flow._data[CONF_HEAT_PUMP_MODEL] == "nibe_s1155"
 
     async def test_model_step_description_placeholder(self, mock_hass):
         """Test that model step has helpful description."""
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
-        config_flow._data = {
-            CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp",
-            CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
-        }
 
         result = await config_flow.async_step_model()
 
@@ -451,23 +424,23 @@ class TestCompleteConfigFlow:
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
 
-        # Step 1: User - NIBE entity
-        result = await config_flow.async_step_user(
+        # Step 1: Heat pump model
+        result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f750"})
+        assert result["step_id"] == "nibe"
+
+        # Step 2: NIBE entity
+        result = await config_flow.async_step_nibe(
             user_input={CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
         )
         assert result["step_id"] == "gespot"
 
-        # Step 2: Spot price entity
+        # Step 3: Spot price entity
         result = await config_flow.async_step_gespot(
             user_input={
                 CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
                 CONF_ENABLE_PRICE_OPTIMIZATION: True,
             }
         )
-        assert result["step_id"] == "model"
-
-        # Step 3: Heat pump model (NEW)
-        result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f750"})
         assert result["step_id"] == "optional"
 
         # Step 4: Optional features
@@ -507,23 +480,23 @@ class TestCompleteConfigFlow:
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
 
-        # Step 1: User - NIBE entity (required)
-        result = await config_flow.async_step_user(
+        # Step 1: Select default model
+        result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f750"})
+        assert result["step_id"] == "nibe"
+
+        # Step 2: NIBE entity (required)
+        result = await config_flow.async_step_nibe(
             user_input={CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
         )
         assert result["step_id"] == "gespot"
 
-        # Step 2: Skip spot price
+        # Step 3: Skip spot price
         result = await config_flow.async_step_gespot(
             user_input={
                 CONF_GESPOT_ENTITY: None,
                 CONF_ENABLE_PRICE_OPTIMIZATION: False,
             }
         )
-        assert result["step_id"] == "model"
-
-        # Step 3: Select default model
-        result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_f750"})
         assert result["step_id"] == "optional"
 
         # Step 4: Skip optional features
@@ -559,23 +532,23 @@ class TestCompleteConfigFlow:
         config_flow = EffektGuardConfigFlow()
         config_flow.hass = mock_hass
 
-        # Step 1: User
-        result = await config_flow.async_step_user(
+        # Step 1: Select GSHP model (S1155)
+        result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_s1155"})
+        assert result["step_id"] == "nibe"
+        assert config_flow._data[CONF_HEAT_PUMP_MODEL] == "nibe_s1155"
+
+        # Step 2: NIBE entity
+        result = await config_flow.async_step_nibe(
             user_input={CONF_NIBE_ENTITY: "sensor.nibe_outdoor_temp"}
         )
 
-        # Step 2: Spot price
+        # Step 3: Spot price
         result = await config_flow.async_step_gespot(
             user_input={
                 CONF_GESPOT_ENTITY: "sensor.gespot_current_price",
                 CONF_ENABLE_PRICE_OPTIMIZATION: True,
             }
         )
-
-        # Step 3: Select GSHP model (S1155)
-        result = await config_flow.async_step_model(user_input={CONF_HEAT_PUMP_MODEL: "nibe_s1155"})
-        assert result["step_id"] == "optional"
-        assert config_flow._data[CONF_HEAT_PUMP_MODEL] == "nibe_s1155"
 
         # Continue with rest of flow
         result = await config_flow.async_step_optional(
@@ -621,12 +594,28 @@ class TestModelStepIntegration:
 
         assert DEFAULT_HEAT_PUMP_MODEL == "nibe_f750"
 
-    def test_all_model_keys_match_registry(self):
-        """The models setup offers are the models the registry has: none missing, none extra."""
-        from custom_components.effektguard.config_flow import HEAT_PUMP_MODEL_OPTIONS
-        from custom_components.effektguard.models.registry import HeatPumpModelRegistry
+    @pytest.mark.parametrize("model_id", HeatPumpModelRegistry.get_supported_models())
+    async def test_every_model_in_the_list_has_an_adapter_of_its_brand(self, hass, model_id):
+        """A profile whose manufacturer has no adapter would fail only once it is chosen."""
+        entry = MockConfigEntry(domain=DOMAIN, data={CONF_HEAT_PUMP_MODEL: model_id})
+        coordinator = await _create_coordinator(hass, entry)
 
-        assert set(HEAT_PUMP_MODEL_OPTIONS) == set(HeatPumpModelRegistry.get_supported_models())
+        assert coordinator.nibe.manufacturer == coordinator.heat_pump_model.manufacturer
+        await coordinator.async_shutdown()
+
+    @pytest.mark.parametrize(
+        "data", [{}, {CONF_HEAT_PUMP_MODEL: "nibe_s1255"}], ids=["no model", "an unknown model"]
+    )
+    async def test_an_entry_without_a_known_model_runs_as_the_default_one(self, hass, caplog, data):
+        """An entry can hold no model, or one that this version does not have."""
+        coordinator = await _create_coordinator(hass, MockConfigEntry(domain=DOMAIN, data=data))
+
+        assert coordinator.heat_pump_model == HeatPumpModelRegistry.get_model(
+            DEFAULT_HEAT_PUMP_MODEL
+        )
+        assert isinstance(coordinator.nibe, NibeAdapter)
+        assert ("Unknown heat pump model" in caplog.text) == bool(data)
+        await coordinator.async_shutdown()
 
 
 if __name__ == "__main__":

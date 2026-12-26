@@ -61,6 +61,7 @@ class NibeF750Profile(HeatPumpProfile):
     model_name: str = "F750"
     manufacturer: str = "NIBE"
     model_type: str = "F-series ASHP"
+    setup_note: str = "8kW ASHP - Most Common"
 
     # THE DATASHEET. Everything below that is a number is derived from it in __post_init__.
     datasheet_points: tuple[RatingPoint, ...] = F750_DATASHEET

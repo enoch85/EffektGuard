@@ -165,7 +165,7 @@ class PumpAdapter(ABC):
         self._indoor_temp_method = config.get(CONF_INDOOR_TEMP_METHOD, DEFAULT_INDOOR_TEMP_METHOD)
         # Manual entity overrides beat pattern discovery (issue #18: Modbus/renamed
         # entities cannot rely on name patterns). The offset entity the user picked
-        # in the first config step is authoritative for the write path.
+        # in the setup is authoritative for the write path.
         self._manual_overrides: dict[str, str] = {}
         if config.get(CONF_NIBE_ENTITY):
             self._manual_overrides["offset"] = config[CONF_NIBE_ENTITY]

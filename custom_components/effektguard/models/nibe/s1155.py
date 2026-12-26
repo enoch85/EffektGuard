@@ -78,6 +78,7 @@ class NibeS1155Profile(HeatPumpProfile):
     model_name: str = "S1155"
     manufacturer: str = "NIBE"
     model_type: str = "S-series GSHP"
+    setup_note: str = "GSHP"
 
     # SOURCED: S1155 register 40680 "start diff additional heat" factory default 400, applied
     # below the compressor start (-60): the controller engages additive heat at about -460.
