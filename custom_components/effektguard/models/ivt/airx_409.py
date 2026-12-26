@@ -8,6 +8,7 @@ with its source.
 from dataclasses import dataclass
 
 from ...const import (
+    IVT_AIRX_409_COMPRESSOR_START_DM,
     IVT_AIRX_409_EN14511_POINTS,
     IVT_AIRX_409_IMMERSION_HEATER_KW,
     IVT_AIRX_409_IMMERSION_START_DM,
@@ -43,6 +44,7 @@ class IvtAirX409Profile(HeatPumpProfile):
     setup_note: str = "9kW ASHP"
 
     immersion_start_dm: float = IVT_AIRX_409_IMMERSION_START_DM
+    compressor_start_dm: float = IVT_AIRX_409_COMPRESSOR_START_DM
 
     datasheet_points: tuple[RatingPoint, ...] = AIRX_409_DATASHEET
     datasheet_source: str = 'IVT product sheet "IVT AirX 400", April 2018, "Teknisk fakta"'

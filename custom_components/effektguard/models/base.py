@@ -5,6 +5,7 @@ Model profiles contain manufacturer-specific characteristics for optimal
 performance and validation.
 """
 
+import math
 from abc import ABC
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -130,6 +131,11 @@ class HeatPumpProfile(ABC):
     # guard and the capacity shortfall until the pump has been seen starting its immersion
     # heater deeper (DecisionEngine.immersion_start_in_force).
     immersion_start_dm: float = -700.0
+
+    # How deep DM falls in an ordinary pause before the pump starts its compressor, for a pump that
+    # gets within IMMERSION_GUARD_ENGAGE_DM of its immersion start there: the immersion guard lets
+    # DM fall faster above it.
+    compressor_start_dm: float = math.inf
 
     # Whether the pump publishes the frequency its compressor may run up to right now: 43123 "Compr.
     # current max.freq." on the F730/F750/F1155/F1255, 31043 "Max frequency compressor" on the

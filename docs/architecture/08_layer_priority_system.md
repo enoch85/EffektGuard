@@ -103,8 +103,10 @@ Still inside `calculate_decision`, in this order:
   200 above it, at (DM - hold point) / 2 h per hour, and must rise back from below. The cap is the
   register plus the whole steps that close the gap between the DM rate and that allowance (a step
   moves 90 DM/h: 60 minutes × the 1.5 °C curve sensitivity), on readings outside hot water at the
-  register as it is now, once they span 15 minutes. It fades out over the 0.2 °C above the floor.
-  Below the floor the heat is the room's, and the immersion heater with it.
+  register as it is now, once they span 15 minutes. As long as DM is no deeper than in the pump's
+  ordinary pauses (`compressor_start_dm`, IVT AirX 409 -300), 25 minutes replace the 2 h: the time
+  the guard needs to answer a changed offset. It fades out over the 0.2 °C above the floor. Below
+  the floor the heat is the room's, and the immersion heater with it.
 - Clamp to -10..+10 (`_clamp_offset`).
 
 The coordinator then applies the offset volatility gate
