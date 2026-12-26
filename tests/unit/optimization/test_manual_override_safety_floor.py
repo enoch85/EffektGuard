@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DM_THRESHOLD_IMMERSION_LIMIT,
     MIN_OFFSET,
@@ -60,8 +60,8 @@ def engine():
     )
 
 
-def state(indoor_temp: float = 21.0, degree_minutes: float = -100.0) -> NibeState:
-    return NibeState(
+def state(indoor_temp: float = 21.0, degree_minutes: float = -100.0) -> PumpState:
+    return PumpState(
         outdoor_temp=-10.0,
         indoor_temp=indoor_temp,
         supply_temp=35.0,
@@ -74,7 +74,7 @@ def state(indoor_temp: float = 21.0, degree_minutes: float = -100.0) -> NibeStat
     )
 
 
-def decide(engine: DecisionEngine, nibe_state: NibeState):
+def decide(engine: DecisionEngine, nibe_state: PumpState):
     """calculate_decision on the manual-override path.
 
     The override branch returns before any price/weather layer runs, so None inputs are

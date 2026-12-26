@@ -15,7 +15,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DOMAIN,
     STORAGE_KEY_LEARNING,
@@ -47,7 +47,7 @@ async def _the_meter_reads(hass, freezer, coordinator, quarter: datetime, kw: fl
         now = quarter + timedelta(minutes=minute, seconds=10)
         freezer.move_to(now)
         await coordinator._update_peak_tracking(
-            NibeState(
+            PumpState(
                 outdoor_temp=-5.0,
                 indoor_temp=21.0,
                 supply_temp=35.0,

@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 
@@ -46,9 +46,9 @@ def coordinator_with_external_meter():
     return coordinator
 
 
-def _pump_running_but_unmetered() -> NibeState:
+def _pump_running_but_unmetered() -> PumpState:
     """The compressor is working. No phase-current sensors, so Hz is all that is left."""
-    return NibeState(
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=42.0,

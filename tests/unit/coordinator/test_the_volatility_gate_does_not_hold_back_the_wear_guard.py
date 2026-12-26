@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     COMPRESSOR_HZ_MAX,
     TOLERANCE_RANGE_MULTIPLIER,
@@ -41,7 +41,7 @@ async def _registers(engine, register: int = 0, cycles: int = CYCLES) -> list[in
     pump = {"offset": register}
 
     async def read():
-        return NibeState(
+        return PumpState(
             outdoor_temp=-12.0,
             indoor_temp=TARGET + TOLERANCE * TOLERANCE_RANGE_MULTIPLIER,
             supply_temp=40.0,

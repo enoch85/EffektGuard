@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from custom_components.effektguard.const import DEFAULT_HEAT_LOSS_COEFFICIENT, INTERNAL_GAINS_W
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
     WeatherForecastHour,
@@ -91,7 +91,7 @@ def _offset_on_a_perfect_curve(engine: DecisionEngine, outdoor: float) -> float:
         WeatherForecastHour(datetime=NOW + timedelta(hours=h), temperature=outdoor)
         for h in range(1, 49)
     ]
-    state = NibeState(
+    state = PumpState(
         outdoor_temp=outdoor,
         indoor_temp=TARGET_INDOOR,
         supply_temp=round(flow, 1),
@@ -156,7 +156,7 @@ def test_a_cold_curve_is_still_pulled_up(engine):
         WeatherForecastHour(datetime=NOW + timedelta(hours=h), temperature=outdoor)
         for h in range(1, 49)
     ]
-    state = NibeState(
+    state = PumpState(
         outdoor_temp=outdoor,
         indoor_temp=TARGET_INDOOR,
         supply_temp=round(flow, 1),

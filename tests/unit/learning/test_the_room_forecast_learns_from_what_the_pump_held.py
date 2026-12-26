@@ -16,7 +16,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     DOMAIN,
     LEARNING_CONFIDENCE_THRESHOLD,
@@ -130,7 +130,7 @@ async def test_the_coordinator_follows_the_register_every_cycle(hass, freezer):
     pump = {"offset": 0, "read_at": NOW}
 
     async def read():
-        return NibeState(
+        return PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -315,7 +315,7 @@ async def test_learning_resumes_after_a_clock_that_ran_ahead(hass, hass_storage,
     again.add_to_hass(hass)
     after = await _create_coordinator(hass, again)
     after._save_thermal_predictor_immediate = AsyncMock()
-    nibe = NibeState(
+    nibe = PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.2,
         supply_temp=35.0,

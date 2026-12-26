@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     COMPRESSOR_HZ_MAX,
     DEFAULT_TOLERANCE,
@@ -37,9 +37,9 @@ BAND = TOLERANCE * TOLERANCE_RANGE_MULTIPLIER  # the comfort band the engine han
 CEILING_HZ = 82  # a ceiling the code is never told - it has to find it
 
 
-def _reading(at: datetime, hz, dm: float, **state) -> NibeState:
+def _reading(at: datetime, hz, dm: float, **state) -> PumpState:
     """One five-minute reading."""
-    return NibeState(
+    return PumpState(
         outdoor_temp=state.get("outdoor_temp", -12.0),
         indoor_temp=state.get("indoor_temp", TARGET),
         supply_temp=40.0,

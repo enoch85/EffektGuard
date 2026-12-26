@@ -12,7 +12,7 @@ from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from zoneinfo import ZoneInfo
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 from custom_components.effektguard.optimization.effect_layer import EffectManager
@@ -27,7 +27,7 @@ async def test_each_decision_gets_the_power_of_its_own_cycle():
     hass.async_add_executor_job = AsyncMock(side_effect=lambda func, *args: func(*args))
     meter = MagicMock(attributes={"unit_of_measurement": "W"})
     hass.states.get = MagicMock(side_effect=lambda entity_id: meter if entity_id == METER else None)
-    pump = NibeState(
+    pump = PumpState(
         outdoor_temp=5.0,
         indoor_temp=21.0,
         supply_temp=35.0,

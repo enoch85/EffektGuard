@@ -30,7 +30,7 @@ def emergency_layer():
 
 @pytest.fixture
 def nibe_state_factory():
-    """Factory for creating NibeState-like objects."""
+    """Factory for creating PumpState-like objects."""
 
     def create_state(
         degree_minutes: float = -500,

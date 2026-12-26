@@ -20,7 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter, NibeState
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter, PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 from custom_components.effektguard.utils.volatile_helpers import OffsetVolatilityTracker
@@ -38,7 +38,7 @@ def _coordinator(proposals: list[float], *, past_startup: bool = True):
     pump = {"offset": 0}
 
     async def read():
-        return NibeState(
+        return PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.0,
             supply_temp=35.0,

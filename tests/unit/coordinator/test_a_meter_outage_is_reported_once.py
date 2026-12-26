@@ -16,7 +16,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import State
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     BILLING_PERIOD_MINUTES,
     UPDATE_INTERVAL_MINUTES,
@@ -48,8 +48,8 @@ def _coordinator() -> EffektGuardCoordinator:
     return coordinator
 
 
-def _pump(now: datetime) -> NibeState:
-    return NibeState(
+def _pump(now: datetime) -> PumpState:
+    return PumpState(
         outdoor_temp=15.0,
         indoor_temp=21.0,
         supply_temp=30.0,

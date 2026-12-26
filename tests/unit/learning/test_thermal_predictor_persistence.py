@@ -5,7 +5,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from homeassistant.util import dt as dt_util
 
 
@@ -75,7 +75,7 @@ class TestThermalPredictorPersistence:
         coordinator.learning_store = store
 
         # Record a thermal state
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -125,7 +125,7 @@ class TestThermalPredictorPersistence:
         )
         coordinator.learning_store = store
 
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -190,7 +190,7 @@ class TestThermalPredictorPersistence:
         )
         coordinator.learning_store = store
 
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -237,7 +237,7 @@ class TestThermalPredictorPersistence:
         # Record 10 states at 15-minute intervals
         base_time = dt_util.utcnow()
         for i in range(10):
-            nibe_data = NibeState(
+            nibe_data = PumpState(
                 indoor_temp=21.0 + (i * 0.1),
                 outdoor_temp=5.0 - (i * 0.2),
                 supply_temp=35.0,
@@ -350,7 +350,7 @@ class TestThermalPredictorPersistence:
         )
         coordinator.learning_store = store
 
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,

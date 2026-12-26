@@ -30,7 +30,7 @@ def mock_nibe_state():
     state.outdoor_temp = 5.0
     state.indoor_temp = 21.0
     state.supply_temp = 35.0
-    # Real NibeState exposes flow_temp as a @property aliasing supply_temp; MagicMock does not
+    # Real PumpState exposes flow_temp as a @property aliasing supply_temp; MagicMock does not
     # emulate properties, so mirror it here - the weather-compensation layer reads flow_temp.
     state.flow_temp = 35.0
     state.degree_minutes = -100.0

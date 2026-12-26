@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     BILLABLE_POWER_SOURCES,
     CONF_POWER_SENSOR_ENTITY,
@@ -74,8 +74,8 @@ def _meter(hass, value: str, unit: str = "W") -> None:
     hass.states.get.return_value = state
 
 
-def _pump(compressor_hz: int = 0, currents: float | None = None) -> NibeState:
-    return NibeState(
+def _pump(compressor_hz: int = 0, currents: float | None = None) -> PumpState:
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=42.0,

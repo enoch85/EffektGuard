@@ -13,7 +13,7 @@ import pytest
 from unittest.mock import MagicMock, AsyncMock
 from datetime import datetime
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 from custom_components.effektguard.const import (
     POWER_STANDBY_KW,
@@ -107,7 +107,7 @@ class TestPowerMeasurementPriority:
         coordinator.hass.states.get.return_value = mock_state
 
         # Mock NIBE data
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -135,7 +135,7 @@ class TestPowerMeasurementPriority:
         coordinator = coordinator_without_external_meter
 
         # Mock NIBE data with phase currents
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -187,7 +187,7 @@ class TestPowerMeasurementPriority:
         coordinator = coordinator_without_external_meter
 
         # Mock NIBE data with no sensors
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -228,7 +228,7 @@ class TestKilowattMeterNotDividedTwice:
         mock_state.attributes = {"unit_of_measurement": "kW"}
         coordinator.hass.states.get.return_value = mock_state
 
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -265,7 +265,7 @@ class TestAMeterBehindSolarIsStillTheMeter:
         mock_state.attributes = {"unit_of_measurement": "W"}
         coordinator.hass.states.get.return_value = mock_state
 
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.0,
             supply_temp=42.0,
@@ -298,7 +298,7 @@ class TestAMeterBehindSolarIsStillTheMeter:
         mock_state.attributes = {"unit_of_measurement": "W"}
         coordinator.hass.states.get.return_value = mock_state
 
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=10.0,
             indoor_temp=21.0,
             supply_temp=30.0,
@@ -325,7 +325,7 @@ class TestPeakTrackingOnlyWithRealMeasurements:
         coordinator = coordinator_without_external_meter
 
         # Mock NIBE data with only estimates (no real measurements)
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             supply_temp=35.0,
@@ -370,7 +370,7 @@ class TestPeakTrackingOnlyWithRealMeasurements:
         coordinator = coordinator_without_external_meter
 
         # Mock NIBE data with phase currents
-        nibe_data = NibeState(
+        nibe_data = PumpState(
             outdoor_temp=-10.0,
             indoor_temp=21.0,
             supply_temp=45.0,
@@ -541,7 +541,7 @@ class TestTheBillingPeriodMeanIsTheOwnersQuarter:
 
         coordinator = coordinator_with_external_meter
         coordinator.effect.record_period_measurement = AsyncMock(return_value=None)
-        nibe_data = NibeState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
+        nibe_data = PumpState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
 
         # 9 kW for the first quarter of the hour, then the house idles at 1 kW.
         for minute in range(0, 60, 5):
@@ -589,7 +589,7 @@ class TestTheBillingPeriodMeanIsTheOwnersQuarter:
         state.state = "2000"
         state.attributes = {"unit_of_measurement": "W"}
         coordinator.hass.states.get.return_value = state
-        nibe_data = NibeState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
+        nibe_data = PumpState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
 
         # First update lands at 10:07 - mid-quarter. Quarter 40 is partial and must be discarded;
         # quarter 41 (10:15) is observed from its start and must be recorded.
@@ -625,7 +625,7 @@ class TestTheBillingPeriodMeanIsTheOwnersQuarter:
         state.state = "9000"
         state.attributes = {"unit_of_measurement": "W"}
         coordinator.hass.states.get.return_value = state
-        nibe_data = NibeState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
+        nibe_data = PumpState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
 
         for hour, minute in ((10, 40), (10, 42), (10, 45)):
             monkeypatch.setattr(
@@ -657,7 +657,7 @@ class TestTheBillingPeriodMeanIsTheOwnersQuarter:
 
         coordinator = coordinator_with_external_meter
         coordinator.effect.record_period_measurement = AsyncMock(return_value=None)
-        nibe_data = NibeState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
+        nibe_data = PumpState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, datetime.now())
 
         # 1 kW standing for ten minutes, then 9 kW for the last five of the quarter.
         for watts, minute in (("1000", 0), ("9000", 10)):
@@ -686,9 +686,9 @@ class TestTheBillingPeriodMeanIsTheOwnersQuarter:
         )
 
 
-def _no_data(**currents) -> NibeState:
+def _no_data(**currents) -> PumpState:
     """A cycle with no meter, no Hz sensor and, unless given, no phase currents."""
-    return NibeState(
+    return PumpState(
         outdoor_temp=5.0,
         indoor_temp=21.0,
         supply_temp=35.0,

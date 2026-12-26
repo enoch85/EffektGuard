@@ -152,8 +152,8 @@ def hot_water_boost_call(entity_id: str, on: bool) -> tuple[str, str, dict[str, 
 
 
 @dataclass
-class NibeState:
-    """Current state of NIBE heat pump.
+class PumpState:
+    """Current state of the heat pump.
 
     All temperatures in °C, power in kW, currents in Amps.
     """
@@ -294,14 +294,14 @@ class NibeAdapter:
             or self._entity_cache[key] in self._seen_entities
         )
 
-    async def get_current_state(self) -> NibeState:
+    async def get_current_state(self) -> PumpState:
         """Read current NIBE heat pump state from entities.
 
         Missing entities are read as safe defaults - see the per-field
         defaults below and the discovery warnings in _discover_nibe_entities.
 
         Returns:
-            NibeState with current readings
+            PumpState with current readings
         """
         # Discover NIBE entities if not cached. Re-discover while core sensors
         # are missing OR only backed by registry entries without a live state
@@ -524,7 +524,7 @@ class NibeAdapter:
                 "estimated from temperatures" if power_is_estimated else "measured",
             )
 
-        return NibeState(
+        return PumpState(
             outdoor_temp=outdoor_temp,
             indoor_temp=indoor_temp,
             supply_temp=supply_temp,
@@ -1202,7 +1202,7 @@ class NibeAdapter:
     ) -> float | None:
         """Read a temperature entity and normalise it to °C.
 
-        Every temperature in NibeState is °C, but discovery accepts a °F entity (see
+        Every temperature in PumpState is °C, but discovery accepts a °F entity (see
         _consider_candidate) and Home Assistant presents a temperature sensor in the user's own
         unit. Without conversion, BT1 reading 32 (0 °C) was taken as +32 °C and BT25's 95 (35 °C) as
         a 95 °C flow temperature, driving weather compensation to minimum offset in midwinter.

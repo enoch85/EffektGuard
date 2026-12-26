@@ -19,7 +19,7 @@ from custom_components.effektguard.optimization.thermal_layer import (
 
 
 @dataclass
-class MockNibeState:
+class MockPumpState:
     """Mock NIBE state for testing."""
 
     degree_minutes: float = 0.0
@@ -59,7 +59,7 @@ class TestEmergencyLayerEvaluate:
     def test_returns_emergency_layer_decision(self):
         """Test that result is EmergencyLayerDecision with diagnostic fields."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(degree_minutes=-100, outdoor_temp=-5.0, indoor_temp=20.5)
+        nibe_state = MockPumpState(degree_minutes=-100, outdoor_temp=-5.0, indoor_temp=20.5)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -78,7 +78,7 @@ class TestEmergencyLayerEvaluate:
     def test_absolute_limit_triggers_emergency(self):
         """Past the immersion limit the tier is a no-cut floor and asks for no raise of its own."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=DM_THRESHOLD_IMMERSION_LIMIT - 10,  # -1510
             outdoor_temp=-10.0,
             indoor_temp=20.0,
@@ -108,7 +108,7 @@ class TestEmergencyLayerEvaluate:
     def test_the_room_decides_whether_the_tiers_recover(self, indoor, recovers):
         """A room at or above its floor gets no recovery raise, whatever degree minutes say."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-800,  # past the warning threshold for Stockholm at -5 °C
             outdoor_temp=-5.0,
             indoor_temp=indoor,
@@ -141,7 +141,7 @@ class TestEmergencyLayerTiers:
         """Test T3 tier triggers near absolute limit."""
         layer = self._create_layer()
         # T3 is close to the absolute limit
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-1400,  # Near absolute limit
             outdoor_temp=-10.0,
             indoor_temp=20.0,
@@ -163,7 +163,7 @@ class TestEmergencyLayerTiers:
     def test_ok_tier_for_normal_dm(self):
         """Test OK tier for normal DM values."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-50,  # Normal range
             outdoor_temp=5.0,
             indoor_temp=20.5,
@@ -204,7 +204,7 @@ class TestEmergencyLayerThermalMass:
         # DM -450 at 0 C:
         # - Concrete warns at -415, so -450 is past it -> the slab starts recovering
         # - Radiator warns at -540, so -450 is still within normal -> no need to act yet
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-450,
             outdoor_temp=0.0,
             indoor_temp=20.0,
@@ -303,7 +303,7 @@ class TestEmergencyLayerClimateAdaptation:
         )
 
         # Same DM at -20°C
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=-600,
             outdoor_temp=-20.0,
             indoor_temp=20.0,

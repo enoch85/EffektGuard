@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 
@@ -30,7 +30,7 @@ async def test_a_cycle_that_ends_late_dates_its_snapshot_at_the_read(freezer):
     freezer.move_to(READ_AT)
 
     async def read():
-        return NibeState(
+        return PumpState(
             outdoor_temp=-5.0,
             indoor_temp=21.0,
             supply_temp=35.0,

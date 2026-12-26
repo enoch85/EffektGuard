@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 
@@ -60,9 +60,9 @@ def coordinator():
     return coord
 
 
-def _metered_house(hour: int, power_kw: float) -> NibeState:
-    """A NibeState timestamped in the given hour. Power comes from the external meter."""
-    return NibeState(
+def _metered_house(hour: int, power_kw: float) -> PumpState:
+    """A PumpState timestamped in the given hour. Power comes from the external meter."""
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=42.0,

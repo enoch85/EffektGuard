@@ -21,7 +21,7 @@ from unittest.mock import MagicMock, Mock
 import pytest
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
     WeatherForecastHour,
@@ -80,8 +80,8 @@ def _weather(at: datetime) -> WeatherData:
     )
 
 
-def _state(at: datetime, indoor: float, degree_minutes: float, register: float) -> NibeState:
-    return NibeState(
+def _state(at: datetime, indoor: float, degree_minutes: float, register: float) -> PumpState:
+    return PumpState(
         outdoor_temp=OUTDOOR,
         indoor_temp=indoor,
         supply_temp=35.0,

@@ -14,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     CONF_ENABLE_OPTIMIZATION,
     DOMAIN,
@@ -53,7 +53,7 @@ async def _cycle(coordinator, freezer, at: datetime, prices: PriceData, hot_wate
     freezer.move_to(at)
     coordinator.gespot.get_prices = AsyncMock(return_value=prices)
     coordinator.nibe.get_current_state = AsyncMock(
-        return_value=NibeState(
+        return_value=PumpState(
             outdoor_temp=2.0,
             indoor_temp=21.0,
             supply_temp=35.0,

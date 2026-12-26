@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import (
     MODE_CONFIGS,
     OPTIMIZATION_MODE_BALANCED,
@@ -57,7 +57,7 @@ def _run(engine, degree_minutes, register: float = 0.0, **state):
     for i, dm in enumerate(degree_minutes):
         decisions.append(
             engine.calculate_decision(
-                nibe_state=NibeState(
+                nibe_state=PumpState(
                     outdoor_temp=-5.0,
                     indoor_temp=state.get("indoor_temp", FLOOR + 0.4),
                     supply_temp=35.0,

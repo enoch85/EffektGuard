@@ -26,7 +26,7 @@ from custom_components.effektguard.utils.emitter import en442_flow_temp
 
 # Mock existing EffektGuard components for testing
 @dataclass
-class MockNibeState:
+class MockPumpState:
     """Mock NIBE state for testing."""
 
     degree_minutes: float

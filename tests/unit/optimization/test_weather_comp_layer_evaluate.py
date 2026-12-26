@@ -24,7 +24,7 @@ from custom_components.effektguard.optimization.weather_layer import (
 
 
 @dataclass
-class MockNibeState:
+class MockPumpState:
     """Mock NIBE state for testing."""
 
     outdoor_temp: float = 0.0
@@ -86,7 +86,7 @@ class TestWeatherCompensationLayerEvaluate:
     def test_disabled_returns_zero(self):
         """Test that disabled feature returns zero offset/weight."""
         layer = self._create_layer()
-        nibe_state = MockNibeState()
+        nibe_state = MockPumpState()
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         result = layer.evaluate_layer(
@@ -108,7 +108,7 @@ class TestWeatherCompensationLayerEvaluate:
         flow) must not switch it off - it needs the outdoor temperature, not a forecast.
         """
         layer = self._create_layer()
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=25.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=25.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -127,7 +127,7 @@ class TestWeatherCompensationLayerEvaluate:
     def test_empty_forecast_still_runs_the_emitter_law(self):
         """Same defect, reached by the other path: an entity that returns no forecast hours."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=25.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=25.0)
         weather_data = MockWeatherData(forecast_hours=[])
 
         result = layer.evaluate_layer(
@@ -149,7 +149,7 @@ class TestWeatherCompensationLayerEvaluate:
         """
         learner = MagicMock()
         layer = self._create_layer(weather_learner=learner)
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=25.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=25.0)
 
         result = layer.evaluate_layer(
             nibe_state=nibe_state,
@@ -164,7 +164,7 @@ class TestWeatherCompensationLayerEvaluate:
     def test_returns_weather_compensation_layer_decision(self):
         """Test that result is WeatherCompensationLayerDecision with diagnostic fields."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=35.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=35.0)
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         result = layer.evaluate_layer(
@@ -186,7 +186,7 @@ class TestWeatherCompensationLayerEvaluate:
         """Test that offset is calculated from optimal vs current flow temp."""
         layer = self._create_layer()
         # Low outdoor temp should calculate higher optimal flow temp
-        nibe_state = MockNibeState(outdoor_temp=-10.0, flow_temp=30.0)
+        nibe_state = MockPumpState(outdoor_temp=-10.0, flow_temp=30.0)
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-10.0)])
 
         result = layer.evaluate_layer(
@@ -204,8 +204,8 @@ class TestWeatherCompensationLayerEvaluate:
     def test_weight_increased_during_cold_weather(self):
         """Test that weight is higher during cold weather."""
         layer = self._create_layer()
-        nibe_state_cold = MockNibeState(outdoor_temp=-15.0, flow_temp=35.0)
-        nibe_state_warm = MockNibeState(outdoor_temp=10.0, flow_temp=25.0)
+        nibe_state_cold = MockPumpState(outdoor_temp=-15.0, flow_temp=35.0)
+        nibe_state_warm = MockPumpState(outdoor_temp=10.0, flow_temp=25.0)
         weather_cold = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-15.0)])
         weather_warm = MockWeatherData(forecast_hours=[MockForecastHour(temperature=10.0)])
 
@@ -247,7 +247,7 @@ class TestWeatherCompensationDeferral:
     def test_no_deferral_when_no_thermal_debt(self):
         """Test that no deferral occurs when DM is positive."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(degree_minutes=0.0, outdoor_temp=-5.0, flow_temp=35.0)
+        nibe_state = MockPumpState(degree_minutes=0.0, outdoor_temp=-5.0, flow_temp=35.0)
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         result = layer.evaluate_layer(
@@ -263,7 +263,7 @@ class TestWeatherCompensationDeferral:
     def test_light_deferral_at_light_threshold(self):
         """Test light deferral when DM crosses light threshold."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=WEATHER_COMP_DEFER_DM_LIGHT - 10,
             outdoor_temp=-5.0,
             flow_temp=35.0,
@@ -284,7 +284,7 @@ class TestWeatherCompensationDeferral:
     def test_critical_deferral_at_critical_threshold(self):
         """Test critical deferral when DM crosses critical threshold."""
         layer = self._create_layer()
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             degree_minutes=WEATHER_COMP_DEFER_DM_CRITICAL - 10,
             outdoor_temp=-5.0,
             flow_temp=35.0,
@@ -309,7 +309,7 @@ class TestWeatherCompensationDeferral:
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         # No debt
-        nibe_no_debt = MockNibeState(degree_minutes=0.0, outdoor_temp=-5.0, flow_temp=35.0)
+        nibe_no_debt = MockPumpState(degree_minutes=0.0, outdoor_temp=-5.0, flow_temp=35.0)
         result_no_debt = layer.evaluate_layer(
             nibe_state=nibe_no_debt,
             weather_data=weather_data,
@@ -318,7 +318,7 @@ class TestWeatherCompensationDeferral:
         )
 
         # Critical debt
-        nibe_critical = MockNibeState(
+        nibe_critical = MockPumpState(
             degree_minutes=WEATHER_COMP_DEFER_DM_CRITICAL - 10,
             outdoor_temp=-5.0,
             flow_temp=35.0,
@@ -361,7 +361,7 @@ class TestWeatherCompensationUnusualWeather:
             weather_comp_weight=1.0,
         )
 
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=35.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=35.0)
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         # Provide a callable for get_current_datetime to avoid dt_util import
@@ -403,7 +403,7 @@ class TestWeatherCompensationUnusualWeather:
             weather_comp_weight=1.0,
         )
 
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=35.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=35.0)
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         mock_datetime = datetime(2024, 1, 15, 12, 0, 0)
@@ -440,7 +440,7 @@ class TestWeatherCompensationUserWeight:
             weather_comp_weight=1.0,
         )
 
-        nibe_state = MockNibeState(outdoor_temp=-5.0, flow_temp=35.0)
+        nibe_state = MockPumpState(outdoor_temp=-5.0, flow_temp=35.0)
         weather_data = MockWeatherData(forecast_hours=[MockForecastHour(temperature=-5.0)])
 
         result_half = layer_half.evaluate_layer(

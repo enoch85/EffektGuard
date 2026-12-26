@@ -19,7 +19,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.models.nibe import NibeF750Profile
 from custom_components.effektguard.optimization.decision_engine import DecisionEngine
@@ -50,9 +50,9 @@ def engine() -> DecisionEngine:
 
 
 @pytest.fixture
-def state() -> NibeState:
+def state() -> PumpState:
     """A house mildly in debt, on a cold-ish day. Nothing dramatic."""
-    return NibeState(
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=21.0,
         supply_temp=38.0,

@@ -23,7 +23,7 @@ from custom_components.effektguard.optimization.weather_layer import (
 )
 
 
-class _NibeState:
+class _PumpState:
     """Only the fields the emitter law reads. All of them come from the pump itself."""
 
     def __init__(self, outdoor_temp: float, flow_temp: float, degree_minutes: float = -30.0):
@@ -43,7 +43,7 @@ def _layer() -> WeatherCompensationLayer:
 def test_math_wc_still_votes_when_no_weather_entity_is_configured():
     """The bug. A blank optional dropdown silently switched off the primary control law."""
     decision = _layer().evaluate_layer(
-        nibe_state=_NibeState(outdoor_temp=-5.0, flow_temp=30.0),
+        nibe_state=_PumpState(outdoor_temp=-5.0, flow_temp=30.0),
         weather_data=None,  # exactly what WeatherAdapter returns with no entity configured
         target_temp=21.0,
     )
@@ -59,7 +59,7 @@ def test_math_wc_still_votes_when_no_weather_entity_is_configured():
 
 def test_the_offset_is_the_same_with_and_without_a_forecast():
     """It must not merely vote - it must compute the SAME answer. The forecast is not an input."""
-    nibe_state = _NibeState(outdoor_temp=-5.0, flow_temp=30.0)
+    nibe_state = _PumpState(outdoor_temp=-5.0, flow_temp=30.0)
 
     without = _layer().evaluate_layer(nibe_state=nibe_state, weather_data=None, target_temp=21.0)
     with_forecast = _layer().evaluate_layer(
@@ -86,7 +86,7 @@ def test_a_cold_house_is_still_told_to_add_heat_with_no_forecast(outdoor_temp):
     other layers pinned the offset at maximum, and the immersion heater picked up the difference.
     """
     decision = _layer().evaluate_layer(
-        nibe_state=_NibeState(outdoor_temp=outdoor_temp, flow_temp=22.0),
+        nibe_state=_PumpState(outdoor_temp=outdoor_temp, flow_temp=22.0),
         weather_data=None,
         target_temp=21.0,
     )
@@ -103,7 +103,7 @@ def test_the_forecast_layer_itself_still_stands_down_without_a_forecast():
     preheat = WeatherPredictionLayer(thermal_mass=1.0, forecast_horizon=12)
 
     decision = preheat.evaluate_layer(
-        nibe_state=_NibeState(outdoor_temp=-5.0, flow_temp=30.0),
+        nibe_state=_PumpState(outdoor_temp=-5.0, flow_temp=30.0),
         weather_data=None,
         thermal_trend={},
     )

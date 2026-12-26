@@ -3,7 +3,7 @@
 Two contracts are pinned:
 
 1. REQUIRED readings (outdoor, supply, degree minutes) missing/unavailable -> raise
-   UpdateFailed rather than substitute a plausible constant. A fabricated full NibeState
+   UpdateFailed rather than substitute a plausible constant. A fabricated full PumpState
    makes a broken install indistinguishable from a healthy one and still writes an offset.
    Degree minutes is never estimated (no `_estimate_degree_minutes`): it is the primary
    thermal-debt safety signal.

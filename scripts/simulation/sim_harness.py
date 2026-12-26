@@ -68,7 +68,7 @@ from custom_components.effektguard.utils.volatile_helpers import (
     gate_offset,
 )
 from custom_components.effektguard.utils.time_utils import QUARTERS_PER_HOUR, seconds_between
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
     WeatherForecastHour,
@@ -785,7 +785,7 @@ PROVENANCE: dict[str, str] = {
 def compressor_available(house: "HouseConfig", outdoor_c: float) -> bool:
     """Whether this machine's compressor can run at this outdoor temperature.
 
-    THE ONE RULE both the plant physics and the reported NibeState derive from. Zeroing capacity
+    THE ONE RULE both the plant physics and the reported PumpState derive from. Zeroing capacity
     alone left `compressor_on` True, so the plant reported compressor_hz > 0 and is_heating=True
     to the DecisionEngine for a machine that was physically stopped - the engine under test was
     being fed a lying plant state, and its decisions below -20 C were decisions about a fiction.
@@ -1910,7 +1910,7 @@ def simulate(
                 else None
             )
 
-            nibe = NibeState(
+            nibe = PumpState(
                 outdoor_temp=round(tout, 1),
                 indoor_temp=round(indoor, 2),
                 supply_temp=round(flow, 1),

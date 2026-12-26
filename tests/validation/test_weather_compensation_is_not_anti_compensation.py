@@ -25,7 +25,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.const import WEATHER_COMP_MAX_OFFSET
 from custom_components.effektguard.adapters.weather_adapter import (
     WeatherData,
@@ -104,7 +104,7 @@ def _evaluate(engine: DecisionEngine, outdoor: float):
         for h in range(1, 49)
     ]
     flow = _correct_curve_flow(outdoor)
-    state = NibeState(
+    state = PumpState(
         outdoor_temp=outdoor,
         indoor_temp=TARGET_INDOOR,  # exactly on target
         supply_temp=round(flow, 1),

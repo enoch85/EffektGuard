@@ -23,7 +23,7 @@ from custom_components.effektguard.optimization.weather_layer import (
 
 
 @dataclass
-class MockNibeState:
+class MockPumpState:
     """Mock NIBE state for testing."""
 
     outdoor_temp: float = 0.0
@@ -73,7 +73,7 @@ class TestWeatherLayerTempLuxSkip:
         DHW charging temperature (45-60°C) instead of space heating flow.
         """
         # DHW heating scenario: flow temp reads DHW charging temp (54.8°C)
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             flow_temp=54.8,  # DHW charging temp, NOT space heating
@@ -97,7 +97,7 @@ class TestWeatherLayerTempLuxSkip:
     def test_temp_lux_inactive_allows_weather_compensation(self, weather_layer):
         """When temp_lux_active=False, weather compensation should work normally."""
         # Normal space heating scenario
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             flow_temp=32.0,  # Normal space heating flow temp
@@ -120,7 +120,7 @@ class TestWeatherLayerTempLuxSkip:
 
     def test_temp_lux_default_is_false(self, weather_layer):
         """temp_lux_active parameter should default to False."""
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             outdoor_temp=5.0,
             indoor_temp=21.0,
             flow_temp=32.0,
@@ -147,7 +147,7 @@ class TestWeatherLayerTempLuxSkip:
         because weather comp thought the system was overheating.
         """
         # Reproduce the bug scenario from logs
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             outdoor_temp=6.0,
             indoor_temp=20.5,
             flow_temp=54.8,  # DHW charging temp
@@ -174,7 +174,7 @@ class TestWeatherLayerTempLuxSkip:
         When temp_lux_active=False but flow is high, weather comp should
         still calculate (this is legitimate overheating, not DHW).
         """
-        nibe_state = MockNibeState(
+        nibe_state = MockPumpState(
             outdoor_temp=6.0,
             indoor_temp=20.5,
             flow_temp=54.8,  # Unusually high for space heating

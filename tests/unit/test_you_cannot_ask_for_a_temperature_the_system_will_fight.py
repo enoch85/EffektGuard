@@ -19,7 +19,7 @@ from homeassistant.data_entry_flow import InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator, async_reload_entry
-from custom_components.effektguard.adapters.nibe_adapter import NibeState
+from custom_components.effektguard.adapters.nibe_adapter import PumpState
 from custom_components.effektguard.climate import EffektGuardClimate
 from custom_components.effektguard.const import (
     CONF_MIN_TEMP_LIMIT,
@@ -56,8 +56,8 @@ def _engine(target: float) -> DecisionEngine:
     )
 
 
-def _state(indoor: float) -> NibeState:
-    return NibeState(
+def _state(indoor: float) -> PumpState:
+    return PumpState(
         outdoor_temp=-5.0,
         indoor_temp=indoor,
         supply_temp=38.0,
