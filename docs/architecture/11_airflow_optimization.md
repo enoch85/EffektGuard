@@ -68,7 +68,8 @@ grace period is over:
 - Once enhanced, the fan stays enhanced for at least the decision's duration, never under 15 min
   (`NIBE_VENTILATION_MIN_ENHANCED_DURATION`), and after that until the decision returns `standard`.
   There is no maximum run time.
-- Once back at normal, it is not enhanced again for 15 min (`NIBE_VENTILATION_MIN_REST_DURATION`).
+- Once its boost has ended, by itself or because the household turned it off, the fan is not enhanced
+  again for 15 min (`NIBE_VENTILATION_MIN_REST_DURATION`).
 - `PumpAdapter.set_enhanced_ventilation` writes at most every 5 min and skips a write when the
   switch already shows the wanted state. The end of EffektGuard's own boost waits for neither.
 

@@ -301,7 +301,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         # How long the airflow optimizer asked this enhancement to run (15-60 min, by deficit).
         # This bounds the fan's minimum run time so a marginal decision cannot cycle it every tick.
         self._airflow_enhance_minutes: int = NIBE_VENTILATION_MIN_ENHANCED_DURATION
-        # When the fan last returned to normal, so it cannot be re-enhanced on the very next tick.
+        # When our boost last ended, by us or by the household: the next waits, it does not start on the
+        # very next tick.
         self._airflow_normal_since: datetime | None = None
         # Unsubscribes the fan switch's off watch - see _watch_the_fan
         self._fan_listener = None
@@ -2099,7 +2100,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 # From the last start, if the first never showed. Not ours any more if it read off.
                 if self._airflow_enhance_start is not None:
                     self._airflow_enhance_start = now
-                self._airflow_normal_since = None
                 # The optimizer's own recommendation, floored so a decision that carries no
                 # duration still cannot produce a five-minute burst.
                 self._airflow_enhance_minutes = max(
@@ -2136,8 +2136,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
     def _watch_the_fan(self) -> None:
         """Watch the fan switch for off between control cycles, as setup_lux_listener does the lux.
 
-        An off reading ends our claim: on again after it, the boost is the household's. Unavailable
-        or unknown says nothing - ours may well be running.
+        An off reading ends our claim: on again after it, the boost is the household's. And the fan
+        rests, as after our own stop. Unavailable or unknown says nothing - ours may well be running.
         """
         if self._fan_listener is not None:
             return
@@ -2145,8 +2145,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         @callback
         def _fan_changed(event) -> None:
             state = event.data["new_state"]
-            if state is not None and state.state == STATE_OFF:
-                self._airflow_enhance_start = None
+            if self._airflow_enhance_start is None or state is None or state.state != STATE_OFF:
+                return
+            self._airflow_enhance_start = None
+            self._airflow_normal_since = dt_util.utcnow()
 
         self._fan_listener = async_track_state_change_event(
             self.hass, [self.nibe.entity_cache["increased_ventilation"]], _fan_changed
@@ -2731,7 +2733,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         """The ONE way this integration commands the exhaust fan. Returns whether it wrote.
 
         And the one place that records a boost as ours, before the write: the switch can change again
-        while the pump answers. A start that failed is no new claim.
+        while the pump answers. A start that failed is no new claim, and brings no rest.
 
         Same race as the curve offset: written from the control loop, so it rides the same in-flight
         refresh. Worse on a reload - the dead coordinator can switch the fan ON while the new one
@@ -2743,6 +2745,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             return False
 
         newly_ours = enabled and self._airflow_enhance_start is None
+        resting_since = self._airflow_normal_since
         if newly_ours:
             self._airflow_enhance_start = dt_util.utcnow()
             self._watch_the_fan()
@@ -2750,6 +2753,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         written = await self.nibe.set_enhanced_ventilation(enabled, force_write=not enabled)
         if newly_ours and not written:
             self._airflow_enhance_start = None
+            self._airflow_normal_since = resting_since
         return written
 
     async def async_set_offset(self, offset: float, *, force_write: bool = False) -> int | None:
