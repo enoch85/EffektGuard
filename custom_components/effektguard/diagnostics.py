@@ -106,6 +106,7 @@ def _nibe(nibe: object) -> dict[str, object]:
             "indoor_temp",
             "outdoor_temp",
             "supply_temp",
+            "supply_target",
             "return_temp",
             "current_offset",
             "compressor_hz",

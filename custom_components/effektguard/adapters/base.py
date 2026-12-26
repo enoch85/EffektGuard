@@ -102,6 +102,9 @@ class PumpState:
     # heating curve - but comfort-reasoning layers must abstain rather than trust the
     # placeholder, which equals the usual target and yields a deviation of exactly 0.0.
     indoor_temp_valid: bool = True
+    # The supply that the pump aims at, offset included, from an adapter whose pump starts and stops
+    # and so swings the measured supply far around it - optional
+    supply_target: float | None = None
 
     @property
     def flow_temp(self) -> float:

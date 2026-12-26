@@ -29,6 +29,8 @@ offset 0, and each step of offset is 0.9 °C more or less, rounded to half degre
 
 - Leave the degree minutes empty. The pump does not show them, so EffektGuard computes them from
   the target supply temperature, the supply temperature and the controller's output.
+- EffektGuard judges the heating curve by the target supply temperature too. The measured one swings
+  between 25 and 40 °C as the compressor starts and stops.
 - Without a room unit the pump gives no room temperature. Pick your own room sensors under
   "Additional indoor temperature sensors", or EffektGuard can't see that a room is too cold.
 
