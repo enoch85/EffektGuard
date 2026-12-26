@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
     DEFAULT_INDOOR_TEMP,
     DM_RECOVERY_TIERS,

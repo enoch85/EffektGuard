@@ -5,7 +5,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from homeassistant.util import dt as dt_util
 
 

@@ -19,7 +19,7 @@ from homeassistant.data_entry_flow import InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator, async_reload_entry
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.climate import EffektGuardClimate
 from custom_components.effektguard.const import (
     CONF_MIN_TEMP_LIMIT,

@@ -41,9 +41,7 @@ def _adapter() -> tuple[NibeAdapter, dict]:
 
 
 async def _write_at(adapter: NibeAdapter, moment: datetime, offset: float, **kwargs):
-    with patch(
-        "custom_components.effektguard.adapters.nibe_adapter.dt_util.utcnow", return_value=moment
-    ):
+    with patch("custom_components.effektguard.adapters.base.dt_util.utcnow", return_value=moment):
         return await adapter.set_curve_offset(offset, **kwargs)
 
 

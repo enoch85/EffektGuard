@@ -1,6 +1,6 @@
 {
   "custom_components/effektguard/__init__.py": 9,
-  "custom_components/effektguard/adapters/nibe_adapter.py": 6,
+  "custom_components/effektguard/adapters/base.py": 6,
   "custom_components/effektguard/adapters/weather_adapter.py": 2,
   "custom_components/effektguard/coordinator.py": 6,
   "custom_components/effektguard/models/base.py": 7,

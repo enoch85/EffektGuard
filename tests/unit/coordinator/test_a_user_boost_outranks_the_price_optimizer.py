@@ -25,6 +25,7 @@ from homeassistant.const import STATE_ON
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import (
     CONF_NIBE_TEMP_LUX_ENTITY,
     DM_THRESHOLD_IMMERSION_LIMIT,
@@ -65,7 +66,7 @@ def _coordinator(lux_state: str = "off") -> EffektGuardCoordinator:
     coordinator._service_boost_until = None
     coordinator._last_dhw_control_time = NOW - timedelta(hours=2)
     coordinator._control_lock = asyncio.Lock()
-    coordinator.nibe = MagicMock()
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     coordinator.nibe.get_current_state = AsyncMock(return_value=SAFE_READING)
     coordinator.dhw_optimizer = MagicMock()
     coordinator.dhw_optimizer.hot_water_unsafe_reason = MagicMock(return_value=None)
@@ -119,11 +120,10 @@ class _House:
                 else None
             )
         )
-        nibe = MagicMock()
+        nibe = NibeAdapter(hass, {})
         nibe.get_current_state = AsyncMock(side_effect=read)
         nibe.set_curve_offset = AsyncMock(return_value=0)
         nibe.is_enhanced_ventilation_active = AsyncMock(return_value=False)
-        nibe.entity_cache = {}
         detector = ClimateZoneDetector(latitude=59.33)
         engine = MagicMock()
         engine.climate_detector = detector

@@ -3,7 +3,7 @@
 An MQTT/modbus sensor (both listed as NIBE sources in manifest.json) holds its last retained value
 indefinitely and is never marked unavailable, so if its publisher stops the adapter's other checks
 all pass while the number goes stale. Age is the only thing that separates a reading from a memory:
-`_read_entity_float` rejects a value older than NIBE_READING_MAX_AGE_MINUTES, and a required sensor
+`_read_entity_float` rejects a value older than PUMP_READING_MAX_AGE_MINUTES, and a required sensor
 that comes back None raises UpdateFailed - the pump is left on its last offset, the safe thing to do
 with a heat pump you can no longer see. The threshold stays generous enough not to break a slow but
 working NIBE integration.
@@ -18,7 +18,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
-from custom_components.effektguard.const import NIBE_READING_MAX_AGE_MINUTES
+from custom_components.effektguard.const import PUMP_READING_MAX_AGE_MINUTES
 
 
 def _adapter_with(entity_id: str, value: str, age: timedelta) -> NibeAdapter:
@@ -41,8 +41,8 @@ def test_the_max_age_is_generous_enough_not_to_break_a_working_setup():
     threshold cannot support five-minute heat-pump control anyway, so nothing that works today can
     be broken by it.
     """
-    assert NIBE_READING_MAX_AGE_MINUTES >= 15, (
-        f"A max age of {NIBE_READING_MAX_AGE_MINUTES} minutes is tight enough to reject a healthy "
+    assert PUMP_READING_MAX_AGE_MINUTES >= 15, (
+        f"A max age of {PUMP_READING_MAX_AGE_MINUTES} minutes is tight enough to reject a healthy "
         f"but slow NIBE integration, and refusing to control a working heat pump is a worse failure "
         f"than the one this guards against."
     )
@@ -61,7 +61,7 @@ async def test_a_fresh_reading_is_used():
 @pytest.mark.asyncio
 async def test_a_reading_nobody_has_confirmed_for_hours_is_not_a_reading():
     """The MQTT case: available, unchanged, and hours old."""
-    stale = timedelta(minutes=NIBE_READING_MAX_AGE_MINUTES + 60)
+    stale = timedelta(minutes=PUMP_READING_MAX_AGE_MINUTES + 60)
     adapter = _adapter_with("sensor.dm", "-150", age=stale)
 
     value = await adapter._read_entity_float("sensor.dm", default=None)

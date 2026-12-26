@@ -15,6 +15,7 @@ import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 
 LUX = "switch.temporary_lux_50004"
@@ -40,6 +41,7 @@ def _coordinator(lux_state: str | None, boost_is_ours: bool) -> EffektGuardCoord
 
     coordinator.hass = MagicMock()
     coordinator.hass.services.async_call = AsyncMock()
+    coordinator.nibe = NibeAdapter(coordinator.hass, {})
     if lux_state is None:
         coordinator.hass.states.get.return_value = None
     else:

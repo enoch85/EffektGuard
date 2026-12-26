@@ -14,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
     CONF_ENABLE_OPTIMIZATION,
     DOMAIN,

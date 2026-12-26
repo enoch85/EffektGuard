@@ -30,7 +30,7 @@ from .const import (
     DOMAIN,
     INDOOR_TEMP_METHODS,
     NIBE_DISCOVERY_PATTERNS,
-    NIBE_MANUAL_OVERRIDE_KEYS,
+    PUMP_MANUAL_OVERRIDE_KEYS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ SOURCE_ENTITY_DOMAINS = ["sensor", "number", "input_number"]
 
 # Manual override fields shown in optional_sensors and reconfigure
 # (single source of truth: the adapter's override map in const.py)
-MANUAL_SENSOR_OVERRIDE_FIELDS: tuple[str, ...] = tuple(NIBE_MANUAL_OVERRIDE_KEYS.values())
+MANUAL_SENSOR_OVERRIDE_FIELDS: tuple[str, ...] = tuple(PUMP_MANUAL_OVERRIDE_KEYS.values())
 
 # Heat pump model choices (setup step "model" and reconfigure)
 HEAT_PUMP_MODEL_OPTIONS: dict[str, str] = {

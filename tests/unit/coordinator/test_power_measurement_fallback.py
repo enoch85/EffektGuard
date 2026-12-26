@@ -13,7 +13,7 @@ import pytest
 from unittest.mock import MagicMock, AsyncMock
 from datetime import datetime
 
-from custom_components.effektguard.adapters.nibe_adapter import PumpState
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 from custom_components.effektguard.const import (
     POWER_STANDBY_KW,

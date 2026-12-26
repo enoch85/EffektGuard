@@ -17,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import (
     CONF_NIBE_ENTITY,
-    NIBE_UNKNOWN_VALUE_MARKERS,
+    PUMP_UNKNOWN_VALUE_MARKERS,
 )
 
 
@@ -53,13 +53,13 @@ class TestOffsetWriteBlocking:
 
     async def test_handler_failure_does_not_record_success(self):
         """A ServiceValidationError (HomeAssistantError subclass) must be
-        caught and must NOT advance _last_nibe_offset."""
+        caught and must NOT advance _last_offset."""
         adapter, hass = make_adapter(call_side_effect=HomeAssistantError("value out of range"))
         result = await adapter.set_curve_offset(3.0)
 
         assert result is None
         # bookkeeping not advanced to the failed value
-        assert adapter._last_nibe_offset == 0
+        assert adapter._last_offset == 0
         assert adapter._last_write is None
 
     async def test_handler_failure_never_raises(self):
@@ -108,7 +108,7 @@ class TestOffsetClamp:
     async def test_forced_neutral_write_bypasses_cooldown(self):
         """OFF must reach the pump even immediately after an ordinary write."""
         adapter, hass = make_adapter(offset_state="2")
-        adapter._last_nibe_offset = 2
+        adapter._last_offset = 2
         adapter._last_write = datetime.now(timezone.utc)
 
         result = await adapter.set_curve_offset(0.0, force_write=True)
@@ -133,5 +133,5 @@ class TestUnknownValueMarker:
         assert value == 99.0
 
     def test_both_markers_defined(self):
-        assert -32768.0 in NIBE_UNKNOWN_VALUE_MARKERS
-        assert -3276.8 in NIBE_UNKNOWN_VALUE_MARKERS
+        assert -32768.0 in PUMP_UNKNOWN_VALUE_MARKERS
+        assert -3276.8 in PUMP_UNKNOWN_VALUE_MARKERS

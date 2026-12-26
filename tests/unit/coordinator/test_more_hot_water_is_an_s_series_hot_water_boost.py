@@ -23,7 +23,7 @@ from custom_components.effektguard import (
     _create_coordinator,
     _service_last_called,
 )
-from custom_components.effektguard.adapters.nibe_adapter import hot_water_boost_is_on
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
 from custom_components.effektguard.const import (
     ATTR_DURATION,
@@ -167,7 +167,8 @@ async def test_a_boost_that_cannot_be_read_is_left_until_it_can(
 )
 def test_only_one_and_zero_read_as_on_and_off(reading, is_on):
     """Any other value says neither: what it means on the pump is not known."""
-    assert hot_water_boost_is_on(MORE_HOT_WATER, SimpleNamespace(state=reading)) is is_on
+    adapter = NibeAdapter(MagicMock(), {})
+    assert adapter.hot_water_boost_is_on(MORE_HOT_WATER, SimpleNamespace(state=reading)) is is_on
 
 
 @pytest.mark.parametrize(

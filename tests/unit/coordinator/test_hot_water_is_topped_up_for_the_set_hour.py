@@ -29,6 +29,7 @@ import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
 
 from custom_components.effektguard.adapters.gespot_adapter import PriceData, QuarterPeriod
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import DHW_MIN_RUN_MINUTES
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
@@ -93,6 +94,7 @@ class _House:
             SimpleNamespace(state=self.lux) if entity_id == LUX else None
         )
         coordinator.hass.services.async_call = AsyncMock(side_effect=switch)
+        coordinator.nibe = NibeAdapter(coordinator.hass, {})
         coordinator._shutdown_requested = False
         coordinator._service_boost_until = None
         coordinator._lux_boost_is_ours = False

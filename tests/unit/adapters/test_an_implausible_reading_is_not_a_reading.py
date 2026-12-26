@@ -27,10 +27,10 @@ from custom_components.effektguard.const import (
     INDOOR_SENSOR_PLAUSIBLE_MAX,
     INDOOR_SENSOR_PLAUSIBLE_MIN,
     LAYER_WEIGHT_SAFETY,
-    NIBE_OUTDOOR_PLAUSIBLE_MAX,
-    NIBE_OUTDOOR_PLAUSIBLE_MIN,
-    NIBE_WATER_PLAUSIBLE_MAX,
-    NIBE_WATER_PLAUSIBLE_MIN,
+    PUMP_OUTDOOR_PLAUSIBLE_MAX,
+    PUMP_OUTDOOR_PLAUSIBLE_MIN,
+    PUMP_WATER_PLAUSIBLE_MAX,
+    PUMP_WATER_PLAUSIBLE_MIN,
     SAFETY_EMERGENCY_OFFSET,
 )
 from custom_components.effektguard.models.nibe import NibeF750Profile
@@ -199,7 +199,7 @@ class TestTheRequiredSensors:
     @pytest.mark.asyncio
     async def test_the_outdoor_band_reaches_below_kiruna(self, outdoor, ok):
         """Kiruna reaches -40 C. The band must not reject a real Nordic winter."""
-        assert NIBE_OUTDOOR_PLAUSIBLE_MIN <= -45.0, "the band must accommodate Kiruna"
+        assert PUMP_OUTDOOR_PLAUSIBLE_MIN <= -45.0, "the band must accommodate Kiruna"
         adapter = _adapter({**HEALTHY, "sensor.bt1": str(outdoor)})
 
         if ok:
@@ -210,9 +210,9 @@ class TestTheRequiredSensors:
                 await adapter.get_current_state()
 
     def test_water_cannot_freeze_or_boil(self):
-        assert NIBE_WATER_PLAUSIBLE_MIN == 0.0
-        assert NIBE_WATER_PLAUSIBLE_MAX == 100.0
-        assert NIBE_OUTDOOR_PLAUSIBLE_MAX < NIBE_WATER_PLAUSIBLE_MAX
+        assert PUMP_WATER_PLAUSIBLE_MIN == 0.0
+        assert PUMP_WATER_PLAUSIBLE_MAX == 100.0
+        assert PUMP_OUTDOOR_PLAUSIBLE_MAX < PUMP_WATER_PLAUSIBLE_MAX
 
 
 class TestThePlaceholderNeverSeedsTheMedian:

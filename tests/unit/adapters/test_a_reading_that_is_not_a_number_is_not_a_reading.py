@@ -60,7 +60,7 @@ def _adapter(states: dict[str, str]) -> NibeAdapter:
     adapter._entity_cache.update(
         outdoor_temp="sensor.bt1", supply_temp="sensor.bt2", dhw_top_temp=BT7
     )
-    adapter._discover_nibe_entities = AsyncMock()
+    adapter.discover_entities = AsyncMock()
     return adapter
 
 

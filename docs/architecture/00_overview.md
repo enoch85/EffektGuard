@@ -42,7 +42,8 @@ All paths under `custom_components/effektguard/`.
 | Path | Role |
 |---|---|
 | `coordinator.py` | The 5-minute control loop; the only place that writes to the pump |
-| `adapters/nibe_adapter.py`, `adapters/gespot_adapter.py`, `adapters/weather_adapter.py` | Read the NIBE, price and weather entities |
+| `adapters/base.py`, `adapters/nibe_adapter.py` | Read and write the pump's entities: what every brand shares, and what is NIBE's own |
+| `adapters/gespot_adapter.py`, `adapters/weather_adapter.py` | Read the price and weather entities |
 | `optimization/decision_engine.py` | Runs the nine layers and aggregates them into one offset |
 | `optimization/thermal_layer.py` | `EmergencyLayer` (T1-T3, anti-windup, the EMERGENCY floor) and `ProactiveLayer` (Z1-Z5) |
 | `optimization/climate_zones.py` | `ClimateZoneDetector`: degree-minute thresholds from latitude and outdoor temperature |

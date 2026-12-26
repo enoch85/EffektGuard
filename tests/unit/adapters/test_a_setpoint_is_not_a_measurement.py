@@ -20,7 +20,7 @@ from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import (
     CONF_NIBE_ENTITY,
     NIBE_DISCOVERY_PATTERNS,
-    NIBE_TEMPERATURE_KEYS,
+    PUMP_TEMPERATURE_KEYS,
 )
 
 
@@ -45,7 +45,7 @@ def _consider(adapter: NibeAdapter, entity_id: str) -> dict[str, str]:
 def test_the_pattern_that_makes_this_reachable_is_still_there():
     """The premise. `room_temperature` matches a setpoint's entity id just as well as a sensor's."""
     assert "room_temperature" in NIBE_DISCOVERY_PATTERNS["indoor_temp"]
-    assert "indoor_temp" in NIBE_TEMPERATURE_KEYS
+    assert "indoor_temp" in PUMP_TEMPERATURE_KEYS
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_every_temperature_key_is_protected_not_just_the_indoor_one():
     """A setpoint bound as the SUPPLY temperature would drive weather compensation on a target."""
     adapter = _adapter()
 
-    for key in NIBE_TEMPERATURE_KEYS:
+    for key in PUMP_TEMPERATURE_KEYS:
         patterns = NIBE_DISCOVERY_PATTERNS.get(key, [])
         if not patterns:
             continue

@@ -118,7 +118,7 @@ def test_the_entity_that_drives_the_pump_takes_one_call_at_a_time():
 
 def _hass_and_entry() -> tuple[MagicMock, MagicMock]:
     """A coordinator that has just made a decision, wired the way the integration wires it."""
-    from custom_components.effektguard.adapters.nibe_adapter import PumpState
+    from custom_components.effektguard.adapters.base import PumpState
     from custom_components.effektguard.const import DOMAIN
     from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
     from custom_components.effektguard.models.nibe import NibeF750Profile

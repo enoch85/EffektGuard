@@ -50,7 +50,7 @@ def build_adapter(readings: dict[str, tuple[str, str | None]]) -> NibeAdapter:
 
     adapter = NibeAdapter(hass, {"nibe_entity": OFFSET})
     adapter._entity_cache = dict(CACHE)
-    adapter._discover_nibe_entities = _noop
+    adapter.discover_entities = _noop
     return adapter
 
 

@@ -23,6 +23,7 @@ from freezegun import freeze_time
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import CONF_NIBE_TEMP_LUX_ENTITY
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
@@ -63,7 +64,7 @@ def _coordinator(pump: dict, switch_calls: list) -> EffektGuardCoordinator:
             SimpleNamespace(state=pump["lux"], last_changed=NOW) if entity_id == LUX else None
         )
     )
-    nibe = MagicMock(entity_cache={})
+    nibe = NibeAdapter(hass, {})
     nibe.get_current_state = AsyncMock(side_effect=read)
     nibe.set_curve_offset = AsyncMock(return_value=0)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=False)
