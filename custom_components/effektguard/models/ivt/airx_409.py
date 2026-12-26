@@ -48,10 +48,6 @@ class IvtAirX409Profile(HeatPumpProfile):
     datasheet_source: str = 'IVT product sheet "IVT AirX 400", April 2018, "Teknisk fakta"'
 
     rated_power_kw: tuple[float, float] = (_MILD.heat_output_kw, _COLD.heat_output_kw)
-    typical_electrical_range_kw: tuple[float, float] = (
-        round(_MILD.heat_output_kw / _MILD.cop, 2),
-        round(_COLD.heat_output_kw / _COLD.cop, 2),
-    )  # PH/COP at those same points
     modulation_range: tuple[int, int] = IVT_AIRX_409_SPEED_RANGE_PCT
     modulation_type: str = "inverter"
 

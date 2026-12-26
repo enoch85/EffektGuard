@@ -1274,6 +1274,7 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
                     f"{model.rated_power_kw[0]}-{model.rated_power_kw[1]}"
                 )
                 attrs["cop_range"] = f"{model.typical_cop_range[0]}-{model.typical_cop_range[1]}"
+                attrs["datasheet_source"] = model.datasheet_source
                 attrs["optimal_flow_delta"] = model.optimal_flow_delta
                 compressor_type = getattr(model, "compressor_type", None)
                 if compressor_type:

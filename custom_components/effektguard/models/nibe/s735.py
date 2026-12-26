@@ -79,10 +79,6 @@ class NibeS735Profile(HeatPumpProfile):
     immersion_heater_kw: float = S735_IMMERSION_HEATER_KW
     heating_capacity_range_kw: tuple[float, float] = _OUTPUT_RANGE_KW
     rated_power_kw: tuple[float, float] = _OUTPUT_RANGE_KW
-    typical_electrical_range_kw: tuple[float, float] = (
-        round(_MIN_POINT.heat_output_kw / _MIN_POINT.cop, 2),
-        round(_MAX_POINT.heat_output_kw / _MAX_POINT.cop, 2),
-    )  # PH/COP at those same points
     modulation_range: tuple[int, int] = S735_BLOCK_FREQ_HZ
     publishes_max_frequency: bool = True  # "Max frequency compressor"
     modulation_type: str = "inverter"  # data sheet: "inverter-controlled exhaust air heat pump"

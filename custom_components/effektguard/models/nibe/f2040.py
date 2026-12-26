@@ -96,7 +96,6 @@ class NibeF2040Profile(HeatPumpProfile):
     datasheet_source: str = F2040_SOURCE
 
     rated_power_kw: tuple[float, float] = (3.86, 6.60)  # PH at A7/W35 .. A-7/W35, EN 14511
-    typical_electrical_range_kw: tuple[float, float] = (0.83, 2.46)  # Pin at those same points
     modulation_range: tuple[int, int] = (70, 120)
     modulation_type: str = "inverter"
 

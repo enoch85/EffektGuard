@@ -75,7 +75,6 @@ class NibeF750Profile(HeatPumpProfile):
         4.994,
     )  # the max-compressor-frequency point IS the maximum
     rated_power_kw: tuple[float, float] = (1.144, 4.994)  # PH min..max, EN 14511
-    typical_electrical_range_kw: tuple[float, float] = (0.27, 2.06)  # PH/COP at those same points
     modulation_range: tuple[int, int] = (70, 120)  # Hz (inverter compressor)
     modulation_type: str = "inverter"
 

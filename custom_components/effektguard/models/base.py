@@ -100,7 +100,6 @@ class HeatPumpProfile(ABC):
 
     # Power characteristics
     rated_power_kw: tuple[float, float]  # (min, max) heat output
-    typical_electrical_range_kw: tuple[float, float]  # Typical electrical consumption
     modulation_range: tuple[int, int]  # Hz or %
     modulation_type: str  # "inverter", "on_off", "staged"
 
@@ -229,6 +228,15 @@ class HeatPumpProfile(ABC):
             )
         return published
 
+    @property
+    def typical_electrical_range_kw(self) -> tuple[float, float]:
+        """The least and the most electricity it draws at its rating points: their output / COP.
+
+        Not the most it can draw: a ground-source pump's points are all at 50 Hz.
+        """
+        drawn = [point.heat_output_kw / point.cop for point in self.datasheet_points]
+        return round(min(drawn), 2), round(max(drawn), 2)
+
     def validate_power_consumption(
         self,
         current_power_kw: float,
@@ -237,8 +245,8 @@ class HeatPumpProfile(ABC):
     ) -> ValidationResult:
         """Validate if current power consumption is normal.
 
-        Unless a model knows better, only a draw that the machine cannot make is not: its
-        compressor's published maximum plus its heater.
+        Unless a model knows better, only a draw past what the machine can make is not: all the heat
+        of its compressor and its heater as delivered, and POWER_VALIDATION_MARGIN over it.
 
         Args:
             current_power_kw: Current electrical consumption (kW)
@@ -248,9 +256,7 @@ class HeatPumpProfile(ABC):
         Returns:
             ValidationResult with status and recommendations
         """
-        ceiling = (self.typical_electrical_range_kw[1] + self.immersion_heater_kw) * (
-            POWER_VALIDATION_MARGIN
-        )
+        ceiling = (self.max_heat_output_kw + self.immersion_heater_kw) * POWER_VALIDATION_MARGIN
         if current_power_kw > ceiling:
             return ValidationResult(
                 valid=False,

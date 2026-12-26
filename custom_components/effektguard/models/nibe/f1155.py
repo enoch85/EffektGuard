@@ -52,7 +52,7 @@ F1155_12_DATASHEET = (
 )
 F1155_12_SOURCE = (
     "NIBE F1155 installer manual, Output data according to EN 14511, "
-    "F1155_12 column. https://installer.nibe.eu/ "
+    "F1155_12 column, power and COP at 50 Hz. https://installer.nibe.eu/ "
     "(F1155: IHB EN 2008-5/331379 p.69; S1155: IHB EN 2001-1/531210 p.70. The two "
     "publish IDENTICAL EN 14511 data at every size - same platform.)"
 )
@@ -69,9 +69,8 @@ class NibeF1155Profile(NibeS1155Profile):
     **Technology**: Inverter-controlled compressor, adjusts to heating demand
     **Key Advantage**: Stable ground temperature (5-8°C year-round) = consistent high COP
 
-    Inherits flow-temperature and power-validation behavior from the S1155
-    sibling profile (same hydraulic family); only identity, sizing, and the
-    slightly lower COP curve differ. Baseline: mid-range 4-12 kW variant.
+    Inherits the S1155 sibling profile: the same hydraulic family, with the same
+    EN 14511 data. Baseline: the F1155-12.
     """
 
     model_name: str = "F1155"
@@ -90,7 +89,6 @@ class NibeF1155Profile(NibeS1155Profile):
     )  # datasheet "Heating capacity (PH)"
 
     rated_power_kw: tuple[float, float] = (3.0, 12.0)  # the PH modulation envelope, EN 14511
-    typical_electrical_range_kw: tuple[float, float] = (1.04, 2.5)  # PE at the rating points
     modulation_range: tuple[int, int] = (20, 120)
     publishes_max_frequency: bool = True  # 43123
 
