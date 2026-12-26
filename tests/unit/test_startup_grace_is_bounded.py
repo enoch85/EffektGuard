@@ -20,7 +20,7 @@ from custom_components.effektguard.coordinator import EffektGuardCoordinator
 def coordinator() -> EffektGuardCoordinator:
     """A coordinator whose NIBE never answers."""
     coord = EffektGuardCoordinator.__new__(EffektGuardCoordinator)
-    coord.nibe = MagicMock()
+    coord.nibe = MagicMock(manufacturer="NIBE")
     coord.nibe.get_current_state = AsyncMock(side_effect=UpdateFailed("no such entity"))
     coord._first_successful_update = False
     coord._control_lock = asyncio.Lock()  # a read waits for a control cycle in flight

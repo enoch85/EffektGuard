@@ -26,6 +26,8 @@ from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.billing_period import BillingPeriodAccumulator
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 
+from tests.conftest import create_mock_pump
+
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 
 
@@ -59,10 +61,9 @@ def _coordinator() -> EffektGuardCoordinator:
     hass.config.latitude = 59.33
     hass.config.longitude = 18.07
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe._power_sensor_entity = "sensor.house_power"
     nibe.power_sensor_entity = "sensor.house_power"
-    nibe.calculate_power_from_currents = MagicMock(return_value=9.0)
 
     entry = MagicMock()
     entry.data = {}

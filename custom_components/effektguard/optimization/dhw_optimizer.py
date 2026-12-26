@@ -269,6 +269,7 @@ class IntelligentDHWScheduler:
         self.price_analyzer = price_analyzer
         self.last_legionella_boost: datetime | None = None
         self.set_up_at: datetime | None = None  # when the owner set EffektGuard up
+        self.hygiene_hint: str = ""  # the adapter's, for the warning in RULE 2.3
         # A scheduled window that SAFETY refused. The owner asked for hot water and safety said not
         # yet - which is a debt to be settled the moment the house is out of danger, not a shower
         # silently cancelled. Cleared when the tank is where the window itself stops forcing heat.
@@ -1388,14 +1389,12 @@ class IntelligentDHWScheduler:
 
         if days_unseen is not None and days_unseen >= DHW_LEGIONELLA_OVERDUE_DAYS:
             (_LOGGER.debug if self._reported_hygiene_overdue else _LOGGER.warning)(
-                "No hot-water temperature above %.0f C observed for %.0f days. NIBE's periodic "
-                "increase (menu 2.9.1 on F-series, 2.4 on S-series) normally runs every %.0f days "
-                "and is enabled from the factory - check that it is still activated on the pump. "
-                "Until it runs, EffektGuard heats the tank with temporary lux in a stable cheap "
-                "period every %.0f days, to the pump's luxury stop temperature.",
+                "No hot-water temperature above %.0f C observed for %.0f days. %s Until it runs, "
+                "EffektGuard heats the tank with temporary lux in a stable cheap period every "
+                "%.0f days, to the pump's luxury stop temperature.",
                 DHW_LEGIONELLA_DETECT,
                 days_unseen,
-                DHW_LEGIONELLA_MAX_DAYS,
+                self.hygiene_hint,
                 DHW_LEGIONELLA_OVERDUE_DAYS,
             )
             self._reported_hygiene_overdue = True

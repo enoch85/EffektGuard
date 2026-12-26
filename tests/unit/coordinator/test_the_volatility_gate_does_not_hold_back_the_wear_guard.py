@@ -25,7 +25,7 @@ from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 from custom_components.effektguard.utils.volatile_helpers import OffsetVolatilityTracker
 
-from tests.conftest import create_mock_hass
+from tests.conftest import create_mock_hass, create_mock_pump
 
 START = datetime(2026, 1, 15, 2, 0, tzinfo=timezone.utc)
 CYCLE = timedelta(minutes=UPDATE_INTERVAL_MINUTES)
@@ -59,7 +59,7 @@ async def _registers(engine, register: int = 0, cycles: int = CYCLES) -> list[in
         pump["offset"] = int(offset)
         return pump["offset"]
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe.get_current_state = AsyncMock(side_effect=read)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=False)
     nibe.set_curve_offset = AsyncMock(side_effect=write)

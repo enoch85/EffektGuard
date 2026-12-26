@@ -34,6 +34,8 @@ from custom_components.effektguard.const import (
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.effect_layer import EffectManager, PeakEvent
 
+from tests.conftest import create_mock_pump
+
 STOCKHOLM = "Europe/Stockholm"
 DAYTIME = datetime(2026, 1, 15, 10, 0, tzinfo=timezone.utc)  # 11:00 in Stockholm
 DAYTIME_PERIOD = 44  # 11:00-11:15
@@ -47,7 +49,7 @@ def _coordinator(power_entity: str | None) -> EffektGuardCoordinator:
     hass.config.latitude = 59.33
     hass.config.longitude = 18.07
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe._power_sensor_entity = power_entity
     nibe.power_sensor_entity = power_entity
     nibe.calculate_power_from_currents.side_effect = lambda p1, p2, p3: (

@@ -14,8 +14,11 @@ derived from BE1/BE2/BE3 comes out ~4.3 % high, into the monthly peak history th
 peak protection.
 """
 
+from datetime import datetime, timezone
+
 import pytest
 
+from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.const import (
     PUMP_POWER_FACTOR,
     PUMP_VOLTAGE_PER_PHASE,
@@ -224,6 +227,14 @@ class TestNibePowerCalculationEdgeCases:
         # Current implementation doesn't check sign, so -5 + 5 + 5 = 5
         # Real implementation might need abs() for safety
         assert isinstance(power, float)
+
+
+def test_a_house_meter_is_not_the_pumps_own_power(nibe_adapter):
+    """With a house meter configured, power_kw is what the whole house draws."""
+    now = datetime(2026, 1, 15, tzinfo=timezone.utc)
+    pump = PumpState(5.0, 21.0, 35.0, 30.0, -50.0, 0.0, True, False, now, power_kw=5.5)
+
+    assert nibe_adapter.pump_power_kw(pump) is None
 
 
 class TestNibePowerCalculationCustomParameters:

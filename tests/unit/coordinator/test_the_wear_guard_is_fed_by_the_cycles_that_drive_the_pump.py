@@ -13,13 +13,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from homeassistant.const import STATE_ON
+from homeassistant.const import PERCENTAGE, STATE_ON
 
+from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import COMPRESSOR_HZ_MAX, CONF_NIBE_TEMP_LUX_ENTITY
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 
-from tests.conftest import create_mock_hass
+from tests.conftest import create_mock_hass, create_mock_pump
 
 START = datetime(2026, 1, 15, 2, 0, tzinfo=timezone.utc)
 CYCLES = 5
@@ -50,7 +51,7 @@ def _coordinator(hot_water: bool | None, enhanced, lux: bool) -> EffektGuardCoor
             current_offset=0.0,
         )
 
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe.get_current_state = AsyncMock(side_effect=read)
     nibe.is_enhanced_ventilation_active = AsyncMock(side_effect=lambda: enhanced(now["cycle"]))
     engine = MagicMock()
@@ -137,3 +138,15 @@ async def test_the_ventilation_switch_turning_ends_the_run():
     verdicts = await _verdicts(enhanced=lambda cycle: cycle == CYCLES - 1)
 
     assert verdicts[-2:] == [True, False]
+
+
+@pytest.mark.parametrize("unit, judged", [(NibeAdapter.compressor_unit, True), (PERCENTAGE, False)])
+@pytest.mark.asyncio
+async def test_a_speed_in_percent_is_not_judged_by_limits_in_hz(unit, judged):
+    """CompressorHealthMonitor warns from 80 and 100 Hz; at 100 % a pump runs as it should."""
+    coordinator = _coordinator(False, lambda cycle: False, False)
+    coordinator.nibe.compressor_unit = unit
+
+    await coordinator._drive_the_pump()
+
+    assert (coordinator.compressor_stats is not None) is judged

@@ -19,6 +19,8 @@ from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.decision_engine import OptimizationDecision
 from custom_components.effektguard.utils.immersion_start import ImmersionStart
 
+from tests.conftest import create_mock_pump
+
 
 def _make_minimal_hass() -> MagicMock:
     hass = MagicMock()
@@ -64,7 +66,7 @@ def _make_coordinator(decision: OptimizationDecision) -> EffektGuardCoordinator:
         phase2_current=None,
         phase3_current=None,
     )
-    nibe = MagicMock()
+    nibe = create_mock_pump()
     nibe.get_current_state = AsyncMock(return_value=nibe_data)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=None)
     nibe.set_curve_offset = AsyncMock(side_effect=lambda offset, **_: round(offset))

@@ -28,7 +28,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     BILLING_PERIOD_MINUTES,
@@ -215,14 +215,8 @@ SENSORS: tuple[EffektGuardSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda coordinator: (
-            coordinator.nibe.calculate_power_from_currents(
-                coordinator.data["nibe"].phase1_current,
-                coordinator.data["nibe"].phase2_current,
-                coordinator.data["nibe"].phase3_current,
-            )
-            if coordinator.data
-            and coordinator.data.get("nibe")
-            and coordinator.data["nibe"].phase1_current is not None
+            coordinator.nibe.pump_power_kw(coordinator.data["nibe"])
+            if coordinator.data and coordinator.data.get("nibe")
             else None
         ),
     ),
@@ -230,7 +224,6 @@ SENSORS: tuple[EffektGuardSensorEntityDescription, ...] = (
         key="compressor_frequency",
         translation_key="compressor_frequency",
         icon="mdi:engine",
-        native_unit_of_measurement="Hz",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda coordinator: (
@@ -595,11 +588,18 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
 
     @property
     def native_unit_of_measurement(self) -> str | None:
-        """Return the unit, following the user's own price data where money is involved."""
+        """Return the unit: the owner's price data gives the price's, the pump the compressor's."""
         if self.entity_description.key == "current_price":
             return self._spot_price_unit() or PRICE_UNIT_FALLBACK
+        if self.entity_description.key == "compressor_frequency":
+            return self.coordinator.nibe.compressor_unit
 
         return self.entity_description.native_unit_of_measurement
+
+    def _pump_sensor(self, reading: str) -> str:
+        """The pump's own sensor as its owner knows it, e.g. NIBE BT50."""
+        nibe = self.coordinator.nibe
+        return f"{nibe.manufacturer} {nibe.sensor_names[reading]}"
 
     def _add_weather_forecast_to_attrs(self, attrs: dict[str, Any], hours: int = 12) -> None:
         """Add weather forecast to attributes if available.
@@ -856,7 +856,8 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
             if "nibe" in self.coordinator.data:
                 nibe_data = self.coordinator.data["nibe"]
                 if nibe_data and hasattr(nibe_data, "indoor_temp"):
-                    attrs["nibe_bt50"] = nibe_data.indoor_temp
+                    pump_sensor = self._pump_sensor("indoor_temp")
+                    attrs[slugify(pump_sensor)] = nibe_data.indoor_temp
 
                     # Show if multi-sensor averaging is being used
                     try:
@@ -896,7 +897,7 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
 
                             attrs["additional_sensors"] = sensor_temps
                             attrs["all_sensors"] = {
-                                "nibe_bt50": nibe_data.indoor_temp,
+                                slugify(pump_sensor): nibe_data.indoor_temp,
                                 **{
                                     f"sensor_{i+1}": sensor_temps[f"sensor_{i+1}"]["temperature"]
                                     for i in range(len(sensor_temps))
@@ -908,7 +909,8 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
                             attrs["calculation_method"] = "single_sensor"
                             attrs["sensor_count"] = 1
                             attrs["note"] = (
-                                "Using NIBE BT50 sensor only. Add additional room sensors in configuration for better whole-house temperature."
+                                f"Using {pump_sensor} sensor only. Add additional room sensors in "
+                                "configuration for better whole-house temperature."
                             )
                     except AttributeError:
                         # Mock/test environment - just show basic info
@@ -934,7 +936,7 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
             if "nibe" in self.coordinator.data:
                 nibe_data = self.coordinator.data["nibe"]
                 if nibe_data and hasattr(nibe_data, "outdoor_temp"):
-                    attrs["nibe_bt1"] = nibe_data.outdoor_temp
+                    attrs[slugify(self._pump_sensor("outdoor_temp"))] = nibe_data.outdoor_temp
 
             # Add outdoor temperature trend data
             if "outdoor_trend" in self.coordinator.data:
@@ -1010,7 +1012,9 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
             # Human-readable source description
             source_descriptions = {
                 POWER_SOURCE_EXTERNAL_METER: "Whole-house power meter (best accuracy)",
-                POWER_SOURCE_NIBE_CURRENTS: "NIBE phase currents (NIBE only)",
+                POWER_SOURCE_NIBE_CURRENTS: (
+                    f"{self._pump_sensor('pump_power')} ({self.coordinator.nibe.manufacturer} only)"
+                ),
                 POWER_SOURCE_ESTIMATE: "Estimated from compressor (display only)",
                 POWER_SOURCE_NONE: "No measurement available yet",
             }
@@ -1082,22 +1086,25 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
             has_external_power = hasattr(self.coordinator.nibe, "power_sensor_entity") and bool(
                 self.coordinator.nibe.power_sensor_entity
             )
+            nibe = self.coordinator.nibe
             has_phase_currents = False
+            measures_itself = False
             if "nibe" in self.coordinator.data and self.coordinator.data["nibe"]:
                 nibe_data = self.coordinator.data["nibe"]
                 has_phase_currents = getattr(nibe_data, "phase1_current", None) is not None
+                measures_itself = has_phase_currents or nibe.pump_power_kw(nibe_data) is not None
 
             attrs["has_power_meter"] = has_external_power
             attrs["has_phase_currents"] = has_phase_currents
-            attrs["has_real_measurement"] = has_external_power or has_phase_currents
+            attrs["has_real_measurement"] = has_external_power or measures_itself
 
             # Provide helpful guidance if no real measurements
-            if not has_external_power and not has_phase_currents:
+            if not has_external_power and not measures_itself:
                 attrs["status"] = "No power measurement configured"
                 attrs["help"] = (
                     "Monthly peak tracking requires either: "
                     "(1) External power meter sensor, or "
-                    "(2) NIBE phase current sensors (BE1/BE2/BE3). "
+                    f"(2) {nibe.manufacturer} {nibe.power_hint}. "
                     "Configure a power sensor in EffektGuard settings to enable peak tracking."
                 )
                 attrs["billing_accuracy"] = "Not available - no measurement source"
@@ -1105,10 +1112,12 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
                 attrs["status"] = "Tracking with external power meter"
                 attrs["measurement_source"] = "external_meter"
                 attrs["billing_accuracy"] = "Whole-house measurement (best for billing)"
-            elif has_phase_currents:
-                attrs["status"] = "Tracking with NIBE phase currents"
+            elif measures_itself:
+                attrs["status"] = f"Tracking with {self._pump_sensor('pump_power')}"
                 attrs["measurement_source"] = "nibe_currents"
-                attrs["billing_accuracy"] = "NIBE heat pump only (other house loads not included)"
+                attrs["billing_accuracy"] = (
+                    f"{nibe.manufacturer} heat pump only (other house loads not included)"
+                )
 
             # Monthly reset info
             now = dt_util.now()

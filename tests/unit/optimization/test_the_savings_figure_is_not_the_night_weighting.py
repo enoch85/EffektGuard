@@ -224,7 +224,7 @@ async def test_the_heat_pumps_own_current_sensors_are_not_a_billing_baseline(mon
     nibe._power_sensor_entity = None
     nibe.power_sensor_entity = None
     # 3 x 8.7 A at 230 V is about 6 kW - of HEAT PUMP, not of house.
-    nibe.calculate_power_from_currents = MagicMock(return_value=6.0)
+    nibe.pump_power_kw = MagicMock(return_value=6.0)
 
     entry = MagicMock()
     entry.data = {"enable_optimization": False}

@@ -28,12 +28,14 @@ import re
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
+from homeassistant.const import UnitOfFrequency
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
 from ..const import (
     CONF_NIBE_ENTITY,
+    DHW_LEGIONELLA_MAX_DAYS,
     NIBE_COMPRESSOR_ACTIVE_HZ_THRESHOLD,
     NIBE_DISCOVERY_CORE_KEYS,
     NIBE_DISCOVERY_EXCLUDE,
@@ -86,6 +88,7 @@ class NibeAdapter(PumpAdapter):
     """Adapter for reading NIBE Myuplink entities."""
 
     manufacturer = "NIBE"
+    compressor_unit = UnitOfFrequency.HERTZ
     sources = "myuplink / nibe_heatpump / modbus"
     sensor_names = {
         "outdoor_temp": "BT1",
@@ -95,10 +98,25 @@ class NibeAdapter(PumpAdapter):
         "dhw_top_temp": "BT7",
         "dhw_charging_temp": "BT6",
         "phase_currents": "BE",
+        "pump_power": "phase currents",
     }
     implausible_hint = (
         "NIBE's Modbus registers hold DECI-degrees: if you configured this sensor by hand, check "
         "it has `scale: 0.1`."
+    )
+    power_hint = "phase current sensors (BE1/BE2/BE3)"
+    tank_hint = "the BT7/40013 sensor (enable the entity in nibe_heatpump/MyUplink)"
+    boost_hint = (
+        "MyUplink provides a temporary-lux switch on F-series pumps (parameter 50004), and a "
+        "generic Modbus switch on register 48132 works too; nibe_heatpump exposes 48132 as a "
+        "select on F-series, SMO and VVM pumps, which needs an input_boolean helper bridge, and "
+        "More hot water (40698) as a number on the S-series. Choose the switch, the helper or the "
+        "number under Reconfigure."
+    )
+    hygiene_hint = (
+        "NIBE's periodic increase (menu 2.9.1 on F-series, 2.4 on S-series) normally runs every "
+        f"{DHW_LEGIONELLA_MAX_DAYS:.0f} days and is enabled from the factory - check that it is "
+        "still activated on the pump."
     )
     core_keys = NIBE_DISCOVERY_CORE_KEYS
     late_keys = NIBE_DISCOVERY_LATE_KEYS

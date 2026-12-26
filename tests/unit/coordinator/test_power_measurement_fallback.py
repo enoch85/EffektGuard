@@ -13,12 +13,16 @@ import pytest
 from unittest.mock import MagicMock, AsyncMock
 from datetime import datetime
 
+from homeassistant.const import PERCENTAGE
+
 from custom_components.effektguard.adapters.base import PumpState
 from custom_components.effektguard.optimization.effect_layer import EffectManager
 from custom_components.effektguard.const import (
     POWER_STANDBY_KW,
     COMPRESSOR_POWER_MIN_KW,
 )
+
+from tests.conftest import create_mock_pump
 
 
 class TestCompressorHzPowerEstimation:
@@ -158,6 +162,12 @@ class TestPowerMeasurementPriority:
         assert coordinator.peak_today >= 6.0
         assert coordinator.peak_today <= 6.5
 
+        # Another brand's pump may measure its power without phase currents
+        coordinator.nibe.pump_power_kw = MagicMock(return_value=7.0)
+        nibe_data.phase1_current = None
+        await coordinator._update_peak_tracking(nibe_data)
+        assert coordinator.peak_today == 7.0
+
     @pytest.mark.asyncio
     async def test_priority_3_compressor_hz_when_no_currents(self):
         """Test that compressor Hz estimation works with EffectManager.
@@ -209,6 +219,12 @@ class TestPowerMeasurementPriority:
         # Fallback typically gives ~4 kW baseline
         assert coordinator.peak_today >= 2.0
         assert coordinator.peak_today <= 6.0
+
+        # A speed in percent gives no other: the estimate from a speed is for Hz
+        fallback = coordinator.peak_today
+        coordinator.nibe.compressor_unit, nibe_data.compressor_hz = PERCENTAGE, 100
+        await coordinator._update_peak_tracking(nibe_data)
+        assert coordinator.peak_today == fallback
 
 
 class TestKilowattMeterNotDividedTwice:
@@ -453,7 +469,7 @@ def coordinator_without_external_meter():
     hass = MagicMock()
     hass.config.latitude = 59.33  # Stockholm latitude for climate zone detection
     hass.config.longitude = 18.07  # Stockholm longitude
-    nibe_adapter = MagicMock()
+    nibe_adapter = create_mock_pump()
     nibe_adapter._power_sensor_entity = None  # No external meter
     nibe_adapter.power_sensor_entity = None
     # Mock calculate_power_from_currents method
