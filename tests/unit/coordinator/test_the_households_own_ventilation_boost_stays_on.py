@@ -16,6 +16,7 @@ from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import (
     CONF_ENABLE_AIRFLOW_OPTIMIZATION,
     NIBE_VENTILATION_MIN_ENHANCED_DURATION,
+    NIBE_VENTILATION_MIN_REST_DURATION,
     UPDATE_INTERVAL_MINUTES,
 )
 from custom_components.effektguard.optimization.airflow_optimizer import FlowDecision, FlowMode
@@ -226,6 +227,61 @@ async def test_an_off_reading_during_a_start_ends_the_claim(house, second_start)
     await house.airflow_off()
     assert house.boosted
     assert "turn_off" not in house.taken
+
+
+@pytest.mark.parametrize("while_it_starts", [False, True])
+async def test_a_boost_the_household_turned_off_is_not_started_again_at_once(
+    house, while_it_starts
+):
+    """The fan rests as long as after EffektGuard's own stop. It came back at the next cycle."""
+
+    async def household_stops():
+        house.shows(STATE_ON)
+        house.shows(STATE_OFF)
+        await house.hass.async_block_till_done()
+
+    if while_it_starts:
+        house.shows_late, house.during_write = True, household_stops
+        await house.cycle(boost=True)
+    else:
+        await house.cycle(boost=True)
+        await house.cycle(boost=True, minutes=NIBE_VENTILATION_MIN_REST_DURATION)
+        await household_stops()
+
+    for _ in range(
+        UPDATE_INTERVAL_MINUTES, NIBE_VENTILATION_MIN_REST_DURATION, UPDATE_INTERVAL_MINUTES
+    ):
+        await house.cycle(boost=True)
+        assert house.taken == ["turn_on"]
+    await house.cycle(boost=True)
+    assert house.taken == ["turn_on", "turn_on"]
+
+
+async def test_a_start_the_pump_refused_brings_no_rest(house):
+    """The switch reads off meanwhile, as it did before: there was no boost to turn off."""
+
+    async def reads_off():
+        house.shows(STATE_UNAVAILABLE)
+        house.shows(STATE_OFF)
+
+    house.refuses, house.during_write = True, reads_off
+    await house.cycle(boost=True)
+    house.refuses = False
+
+    await house.cycle(boost=True)
+    assert house.taken == ["turn_on"]
+
+
+async def test_after_the_households_own_boost_effektguard_need_not_wait(house):
+    """Only the end of one of its own starts the rest."""
+    await house.cycle(boost=True)
+    await house.household_boosts()
+    await house.cycle(minutes=NIBE_VENTILATION_MIN_REST_DURATION)
+    house.shows(STATE_OFF)
+    await house.hass.async_block_till_done()
+
+    await house.cycle(boost=True)
+    assert house.taken == ["turn_on", "turn_on"]
 
 
 async def test_taken_over_while_home_assistant_stops(house):
