@@ -44,6 +44,7 @@ def _coordinator(lux_entity: str | None) -> EffektGuardCoordinator:
     coordinator.entry = MagicMock()
     coordinator.entry.data = {"enable_hot_water_optimization": True}
     coordinator.entry.options = {}
+    coordinator.engine = MagicMock(target_temp=21.0)
 
     state = MagicMock()
     state.state = "off"

@@ -1858,7 +1858,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         airflow_decision = None
         if self.airflow_optimizer and nibe_data:
             try:
-                target_temp = self.held_target
+                target_temp = self.engine.target_temp
 
                 airflow_decision = self.airflow_optimizer.evaluate_from_nibe(
                     nibe_data=nibe_data,
@@ -1958,7 +1958,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             DHWRecommendation with recommendation text and detailed planning info
         """
         # Gather HA-specific data
-        target_indoor = self.held_target
+        target_indoor = self.engine.target_temp
         if nibe_data and not getattr(nibe_data, "indoor_temp_valid", True):
             # No room to judge: under a target above the placeholder it read as too cold all winter
             target_indoor = nibe_data.indoor_temp
@@ -2279,7 +2279,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if self.last_update_success and hasattr(self, "data") and self.data is not None
             else DEFAULT_INDOOR_TEMP
         )
-        target_indoor = self.held_target
+        target_indoor = self.engine.target_temp
 
         # EffektGuard's own boost runs DHW_MIN_RUN_MINUTES at least: each start runs the compressor
         # near full speed, and short runs wear it. Inside that only safety ends it - a refusal for
@@ -2910,11 +2910,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         except Exception:
             self.engine.clear_manual_override()
             raise
-
-    @property
-    def held_target(self) -> float:
-        """The indoor temperature being held, AWAY setback included."""
-        return held_target_of({**self.entry.data, **self.entry.options})
 
     async def async_update_config(self, options: "EffektGuardConfigDict") -> None:
         """Update configuration without full reload.

@@ -43,7 +43,8 @@ def _coordinator(lux: dict, *, ours: bool) -> EffektGuardCoordinator:
 
     coordinator.hass.services.async_call = AsyncMock(side_effect=switch)
     coordinator.nibe = NibeAdapter(coordinator.hass, {})
-    coordinator.entry = MagicMock(data={"target_indoor_temp": 21.0}, options={})
+    coordinator.entry = MagicMock(data={}, options={})
+    coordinator.engine = MagicMock(target_temp=21.0)
     coordinator.data = {"dhw_planning": {"thermal_debt": -400.0, "indoor_temperature": 21.0}}
     coordinator.last_update_success = True
     coordinator.temp_lux_entity = LUX
