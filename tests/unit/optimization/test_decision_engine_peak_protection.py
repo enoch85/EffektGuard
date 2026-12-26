@@ -80,7 +80,7 @@ async def decision_engine(hass_mock, mock_price_data):
     """Create DecisionEngine with all dependencies."""
     price_analyzer = PriceAnalyzer()
     effect_manager = EffectManager(hass_mock)
-    thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    thermal_model = ThermalModel(thermal_mass=1.0)
 
     # The keys the engine actually reads. An old fixture set "target_temperature" and
     # "tolerance" 5.0, neither of which the engine reads, so it silently ran on defaults.

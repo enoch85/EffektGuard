@@ -34,7 +34,7 @@ def create_engine_for_location(latitude: float, hass_mock) -> DecisionEngine:
     """Create DecisionEngine configured for specific latitude."""
     price_analyzer = PriceAnalyzer()
     effect_manager = EffectManager(hass_mock)
-    thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    thermal_model = ThermalModel(thermal_mass=1.0)
 
     config = {
         "latitude": latitude,

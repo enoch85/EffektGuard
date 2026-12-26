@@ -288,7 +288,6 @@ EFFECT_TARIFF_SEK_PER_KW = SWEDISH_EFFECT_TARIFF_SEK_PER_KW_MONTH
 class HouseConfig:
     name: str
     thermal_mass: float  # EffektGuard relative scale
-    insulation_quality: float
     hlc_w_per_k: float  # heat loss coefficient
     tau_hours: float  # thermal time constant
     profile: object
@@ -798,7 +797,6 @@ HOUSES = [
     HouseConfig(
         name="wooden_f750",  # exhaust air, radiators, light timber frame. ~130 m2.
         thermal_mass=0.7,
-        insulation_quality=1.0,
         hlc_w_per_k=127.0,  # F750 Pdesignh 5.0 kW at the EN 14825 COLD design point (-22 C)
         tau_hours=30.0,
         profile=NibeF750Profile(),
@@ -808,7 +806,6 @@ HOUSES = [
     HouseConfig(
         name="concrete_f1155",  # ground source, underfloor, heavy slab. A LARGE villa, ~280 m2.
         thermal_mass=1.8,
-        insulation_quality=1.2,
         hlc_w_per_k=286.0,  # F1155-12 Pdesignh 12 kW at -22 C. Was 180 - the pump was twice the house.
         tau_hours=80.0,
         profile=NibeF1155Profile(),
@@ -824,7 +821,6 @@ HOUSES = [
         # the pump has headroom to spare. The difference between this house and the other four is
         # now a STATED scenario rather than an accident of numbers nobody checked.
         thermal_mass=0.9,
-        insulation_quality=1.3,
         hlc_w_per_k=90.0,  # 2.7 kW load against a 5 kW pump: 1.8x oversized, on purpose
         tau_hours=45.0,
         profile=NibeF730Profile(),
@@ -834,7 +830,6 @@ HOUSES = [
     HouseConfig(
         name="villa_s1155",  # S-series ground source, timber underfloor. A large villa.
         thermal_mass=1.2,
-        insulation_quality=1.1,
         hlc_w_per_k=286.0,  # S1155-12 Pdesignh 12 kW at -22 C. Was 160 - the pump was 2.3x the house.
         tau_hours=55.0,
         profile=NibeS1155Profile(),
@@ -857,7 +852,6 @@ HOUSES = [
         # validated cold-end map or an upper/lower performance bound. Exhaust-air profiles also
         # need independent validation away from their stated rating conditions.
         thermal_mass=1.0,
-        insulation_quality=0.9,
         hlc_w_per_k=218.0,  # F2040-8 Pdesignh 9.0 kW (COLD climate, 35 C application)
         tau_hours=40.0,
         profile=NibeF2040Profile(),
@@ -1469,7 +1463,7 @@ def build_engine(
     # The harness has no Home Assistant storage; the peak history lives for the run only.
     effect._store = MagicMock()
     effect._store.async_save = AsyncMock()
-    thermal = ThermalModel(house.thermal_mass, house.insulation_quality)
+    thermal = ThermalModel(house.thermal_mass)
     config = {
         "target_indoor_temp": TARGET_INDOOR,
         "tolerance": COMFORT_TOLERANCE,
@@ -1481,7 +1475,6 @@ def build_engine(
         "heating_type": house.heating_type,
         "heat_loss_coefficient": house.hlc_w_per_k,
         "thermal_mass": house.thermal_mass,
-        "insulation_quality": house.insulation_quality,
     }
     # The predictor production runs (Home Assistant builds the engine with one: its learned
     # pre-heat vote, the room and outdoor trends the recovery damping, the Peak prediction and the
@@ -1497,11 +1490,10 @@ def build_engine(
         heat_pump_model=house.profile,
     )
     # And as setup does next (custom_components/effektguard/__init__.py): the engine's thermal model
-    # becomes the adaptive one, set to the owner's building settings, which the learned pre-heat
-    # asks for its learned parameters. simulate() records its hourly observations.
+    # becomes the adaptive one, set to the owner's thermal mass, which the learned pre-heat asks
+    # for its forecast. simulate() records its hourly observations.
     adaptive = AdaptiveThermalModel()
     adaptive.thermal_mass = thermal.thermal_mass
-    adaptive.insulation_quality = thermal.insulation_quality
     engine.thermal = adaptive
     return engine, effect
 

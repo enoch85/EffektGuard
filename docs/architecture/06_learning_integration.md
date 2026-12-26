@@ -86,10 +86,10 @@ leave the register lower, than a smaller one would.
 A proven forecast predicts one measured house in the conditions it has seen. It is not evidence
 of a saving.
 
-## The look-ahead follows the owner's settings
+## The look-ahead follows the owner's setting
 
 `__init__.py` hands the engine the `AdaptiveThermalModel` as its thermal model, set to the owner's
-thermal mass and insulation. Nothing learned changes them.
+thermal mass. Nothing learned changes it.
 
 - `thermal_mass` sets the `Spot Price` look-ahead (`PRICE_FORECAST_BASE_HORIZON` 5 h × thermal
   mass). The DM thermal-mass buffer reads `heating_type`, fixed from the configured thermal mass
@@ -103,11 +103,11 @@ thermal mass and insulation. Nothing learned changes them.
 `Store(hass, 1, "effektguard_learned_data")`: saved at most hourly when something changed, and on
 shutdown. The predictor and the price-timing comparison also have a save of their own, at most every
 5 minutes. Keys: `version`,
-`last_updated`, `last_offset`, `thermal_model` (the configured calibration and full bounded hourly
-observation window), `thermal_predictor`, `weather_patterns`, `weather_summary`, `dhw_state`,
+`last_updated`, `last_offset`, `thermal_model` (the thermal mass, the full bounded hourly
+observation window, and `learned_parameters` from older versions, kept but not used), `thermal_predictor`, `weather_patterns`, `weather_summary`, `dhw_state`,
 `immersion_start`, `price_comparison`.
 
 A restart restores the hourly history and its observation timestamp, the predictor's snapshots
 and the weather patterns. The room forecast is fitted again from the same history; the owner's
-current thermal mass and insulation settings still take precedence. Keys an older version stored
+current thermal mass setting still takes precedence. Keys an older version stored
 and this one no longer reads are ignored.

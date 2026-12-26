@@ -240,7 +240,7 @@ class TestPresetModes:
             "optimization_mode": OPTIMIZATION_MODE_COMFORT,
         }
 
-        thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+        thermal_model = ThermalModel(thermal_mass=1.0)
         effect_manager = EffectManager(hass_mock)
         price_analyzer = PriceAnalyzer()
 
@@ -265,7 +265,7 @@ class TestPresetModes:
             "optimization_mode": OPTIMIZATION_MODE_BALANCED,
         }
 
-        thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+        thermal_model = ThermalModel(thermal_mass=1.0)
         effect_manager = EffectManager(hass_mock)
         price_analyzer = PriceAnalyzer()
 
@@ -288,7 +288,7 @@ class TestPresetModes:
             "optimization_mode": OPTIMIZATION_MODE_SAVINGS,
         }
 
-        thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+        thermal_model = ThermalModel(thermal_mass=1.0)
         effect_manager = EffectManager(hass_mock)
         price_analyzer = PriceAnalyzer()
 

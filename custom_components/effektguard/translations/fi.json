@@ -110,12 +110,10 @@
             "name": "Rakennuksen ominaisuudet",
             "description": "Auttaa ennustamaan kotisi lämpökäyttäytymistä",
             "data": {
-              "thermal_mass": "Rakennuksen lämpömassa",
-              "insulation_quality": "Rakennuksen eristyslaatu"
+              "thermal_mass": "Rakennuksen lämpömassa"
             },
             "data_description": {
-              "thermal_mass": "Kuinka nopeasti rakennus reagoi muutoksiin (0,5=kevyt/puu, 1,0=normaali, 2,0=raskas/betoni)",
-              "insulation_quality": "Yleinen eristystaso (0,5=huono, 1,0=normaali, 2,0=erinomainen)"
+              "thermal_mass": "Kuinka nopeasti rakennus reagoi muutoksiin (0,5=kevyt/puu, 1,0=normaali, 2,0=raskas/betoni)"
             }
           },
           "domestic_hot_water": {

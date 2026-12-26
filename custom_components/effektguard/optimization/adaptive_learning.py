@@ -12,7 +12,6 @@ from datetime import datetime, timedelta
 from math import isfinite
 from typing import TypedDict
 
-import numpy as np
 from homeassistant.util import dt as dt_util
 
 from ..const import (
@@ -49,10 +48,10 @@ class AdaptiveModelStateDict(TypedDict):
 
 
 class AdaptiveThermalModel:
-    """The engine's thermal model in an installation: the owner's settings and the hourly history.
+    """The engine's thermal model in an installation: the owner's setting and the hourly history.
 
-    `thermal_mass` and `insulation_quality` are the owner's settings and nothing here changes
-    them: the price layer's look-ahead and the pre-heat horizons read them every cycle.
+    `thermal_mass` is the owner's setting and nothing here changes it: the price layer's look-ahead
+    and the pre-heat horizons read it every cycle.
     """
 
     def __init__(self, initial_thermal_mass: float = 1.0):
@@ -65,6 +64,7 @@ class AdaptiveThermalModel:
         self.observations: deque[AdaptiveThermalObservation] = deque(
             maxlen=LEARNING_OBSERVATION_WINDOW
         )
+        # What older versions stored: kept in the store, and no decision uses it
         self.learned_parameters: dict[str, float] = {}
         self._forecasts: dict[int, RoomForecast | None] = {}
         # The register between observations (track_applied_offset): what the pump holds and since
@@ -191,7 +191,6 @@ class AdaptiveThermalModel:
         """
         return {
             "thermal_mass": self.thermal_mass,
-            # The configured calibration (insulation_quality).
             "learned_parameters": dict(self.learned_parameters or {}),
             "observations": [
                 {
@@ -240,64 +239,3 @@ class AdaptiveThermalModel:
                 continue
 
         return model
-
-    @property
-    def insulation_quality(self) -> float:
-        """The owner's insulation setting, as ThermalModel gives it. Nothing learned changes it.
-
-        Returns:
-            Relative insulation quality (0.5-2.0 scale)
-            - 0.5 = poor insulation (360 W/°C heat loss)
-            - 1.0 = normal insulation (180 W/°C heat loss)
-            - 2.0 = excellent insulation (90 W/°C heat loss)
-
-        Notes:
-            Reads from learned_parameters["heat_loss_coefficient"], the key the setter and the
-            store use, and converts to the insulation_quality scale. 1.0 until it is set.
-        """
-        # The heat loss coefficient the setter stored
-        if self.learned_parameters and "heat_loss_coefficient" in self.learned_parameters:
-            heat_loss = self.learned_parameters["heat_loss_coefficient"]
-
-            # Convert heat loss coefficient to insulation quality
-            # Lower heat loss = better insulation
-            # Baseline: 180 W/°C = 1.0 quality (typical Swedish house)
-            quality = 180.0 / heat_loss
-            return float(np.clip(quality, 0.5, 2.0))
-        else:
-            # Default to normal insulation until configured
-            return 1.0
-
-    @insulation_quality.setter
-    def insulation_quality(self, value: float) -> None:
-        """Set the owner's insulation setting (setup and config reload).
-
-        Stored as a heat loss coefficient in learned_parameters.
-
-        Args:
-            value: Relative insulation quality (0.5-2.0)
-                   0.5 = poor, 1.0 = normal, 2.0 = excellent
-
-        Notes:
-            Method signature matches ThermalModel for polymorphic use.
-        """
-        # Validate range
-        if not 0.5 <= value <= 2.0:
-            _LOGGER.warning(
-                "Insulation quality %.2f outside valid range [0.5, 2.0], clamping", value
-            )
-            value = np.clip(value, 0.5, 2.0)
-
-        # Convert insulation quality to heat loss coefficient
-        # quality 0.5 → 360 W/°C (poor insulation)
-        # quality 1.0 → 180 W/°C (normal insulation)
-        # quality 2.0 → 90 W/°C (excellent insulation)
-        heat_loss = 180.0 / max(value, 0.5)
-
-        # Stored under the key the store has always used
-        if not self.learned_parameters:
-            self.learned_parameters = {}
-
-        self.learned_parameters["heat_loss_coefficient"] = heat_loss
-
-        _LOGGER.info("Insulation quality set to %.2f (heat loss: %.1f W/°C)", value, heat_loss)

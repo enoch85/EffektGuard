@@ -255,15 +255,10 @@ class ProactiveLayerDecision:
 class ThermalModel:
     """Model building thermal characteristics for predictive control.
 
-    Provides thermal mass and insulation quality parameters used by
-    DecisionEngine for heat loss calculations and comfort predictions.
+    Provides the thermal mass DecisionEngine looks ahead by.
     """
 
-    def __init__(
-        self,
-        thermal_mass: float = 1.0,  # Relative scale 0.5-2.0
-        insulation_quality: float = 1.0,  # Relative scale 0.5-2.0
-    ):
+    def __init__(self, thermal_mass: float = 1.0):  # Relative scale 0.5-2.0
         """Initialize thermal model.
 
         Args:
@@ -271,13 +266,8 @@ class ThermalModel:
                 - 0.5 = low mass (timber frame)
                 - 1.0 = normal mass (mixed construction)
                 - 2.0 = high mass (concrete/masonry)
-            insulation_quality: Relative insulation (1.0 = normal)
-                - 0.5 = poor insulation
-                - 1.0 = standard insulation
-                - 2.0 = excellent insulation
         """
         self.thermal_mass = thermal_mass
-        self.insulation_quality = insulation_quality
 
     def get_prediction_horizon(self) -> float:
         """How far ahead this house must look to act in time. See prediction_horizon_for."""

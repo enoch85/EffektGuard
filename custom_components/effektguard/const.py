@@ -36,7 +36,6 @@ CONF_TOLERANCE: Final = "tolerance"
 CONF_MIN_TEMP_LIMIT: Final = "min_temp_limit"
 CONF_OPTIMIZATION_MODE: Final = "optimization_mode"
 CONF_THERMAL_MASS: Final = "thermal_mass"
-CONF_INSULATION_QUALITY: Final = "insulation_quality"
 CONF_HEAT_PUMP_MODEL: Final = "heat_pump_model"
 
 # Defaults
@@ -44,7 +43,6 @@ DEFAULT_TOLERANCE: Final = 0.5
 DEFAULT_TARGET_TEMP: Final = 21.0
 DEFAULT_INDOOR_TEMP: Final = 21.0  # Fallback when sensor unavailable
 DEFAULT_THERMAL_MASS: Final = 1.0
-DEFAULT_INSULATION_QUALITY: Final = 1.0
 DEFAULT_HEAT_PUMP_MODEL: Final = "nibe_f750"  # Most common model
 DEFAULT_OPTIMIZATION_MODE: Final = "balanced"
 DEFAULT_WEATHER_COMPENSATION_WEIGHT: Final = 0.49  # User-configurable weight (matches layer weight)

@@ -41,7 +41,7 @@ def create_engine_with_predictor(hass_mock, latitude: float = 59.33):
     """Create DecisionEngine with thermal predictor for trend data."""
     price_analyzer = PriceAnalyzer()
     effect_manager = EffectManager(hass_mock)
-    thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    thermal_model = ThermalModel(thermal_mass=1.0)
 
     # Create mock thermal predictor
     thermal_predictor = MagicMock()

@@ -143,7 +143,7 @@ class TestAColdRoomGetsTheSafetyFloor:
         engine = DecisionEngine(
             price_analyzer=PriceAnalyzer(),
             effect_manager=EffectManager(MagicMock()),
-            thermal_model=ThermalModel(0.7, 1.0),
+            thermal_model=ThermalModel(0.7),
             config={"target_indoor_temp": 22.0, "tolerance": 0.5, "latitude": 59.33},
             heat_pump_model=NibeF750Profile(),
         )

@@ -16,7 +16,6 @@ from .const import (
     CONF_AIRFLOW_STANDARD_RATE,
     CONF_DHW_MIN_AMOUNT,
     CONF_HEAT_PUMP_MODEL,
-    CONF_INSULATION_QUALITY,
     CONF_MIN_TEMP_LIMIT,
     CONF_OPTIMIZATION_MODE,
     CONF_THERMAL_MASS,
@@ -25,7 +24,6 @@ from .const import (
     DEFAULT_DHW_MORNING_HOUR,
     DEFAULT_DHW_TARGET_TEMP,
     DEFAULT_HEAT_PUMP_MODEL,
-    DEFAULT_INSULATION_QUALITY,
     DEFAULT_OPTIMIZATION_MODE,
     DEFAULT_THERMAL_MASS,
     DEFAULT_TOLERANCE,
@@ -230,16 +228,6 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                             CONF_THERMAL_MASS,
                             default=self.config_entry.options.get(
                                 CONF_THERMAL_MASS, DEFAULT_THERMAL_MASS
-                            ),
-                        ): selector.NumberSelector(
-                            selector.NumberSelectorConfig(
-                                min=0.5, max=2.0, step=0.1, mode=selector.NumberSelectorMode.SLIDER
-                            )
-                        ),
-                        vol.Optional(
-                            CONF_INSULATION_QUALITY,
-                            default=self.config_entry.options.get(
-                                CONF_INSULATION_QUALITY, DEFAULT_INSULATION_QUALITY
                             ),
                         ): selector.NumberSelector(
                             selector.NumberSelectorConfig(

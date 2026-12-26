@@ -359,7 +359,7 @@ def _engine(
     engine = DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
-        thermal_model=ThermalModel(0.7, 1.0),
+        thermal_model=ThermalModel(0.7),
         config={
             "target_indoor_temp": target,
             "tolerance": tolerance,
@@ -368,7 +368,6 @@ def _engine(
             "heating_type": "radiator",
             "heat_loss_coefficient": 150.0,
             "thermal_mass": 0.7,
-            "insulation_quality": 1.0,
         },
         thermal_predictor=predictor,
     )

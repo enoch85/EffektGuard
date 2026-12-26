@@ -55,7 +55,7 @@ def hass_mock():
 @pytest.fixture
 def thermal_model():
     """Create thermal model for testing."""
-    return ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    return ThermalModel(thermal_mass=1.0)
 
 
 @pytest.fixture

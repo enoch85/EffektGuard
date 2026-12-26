@@ -126,7 +126,6 @@ async def decision_engine(hass_mock, expensive_price_data):
     effect_manager = EffectManager(hass_mock)
     thermal_model = ThermalModel(
         thermal_mass=1.0,  # Typical Swedish house
-        insulation_quality=1.0,  # Average insulation
     )
 
     config = {
@@ -307,7 +306,7 @@ class TestRealWorldScenario:
         for tolerance_setting, expected_factor in [(0.5, 0.2), (3.0, 1.0)]:
             price_analyzer = PriceAnalyzer()
             effect_manager = EffectManager(hass_mock)
-            thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+            thermal_model = ThermalModel(thermal_mass=1.0)
 
             config = {
                 "target_temperature": 21.0,

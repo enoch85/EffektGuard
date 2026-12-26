@@ -79,12 +79,11 @@ def engine() -> DecisionEngine:
         "heating_type": "radiator",
         "heat_loss_coefficient": HEAT_LOSS_COEFFICIENT,
         "thermal_mass": 0.7,
-        "insulation_quality": 1.0,
     }
     return DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
-        thermal_model=ThermalModel(0.7, 1.0),
+        thermal_model=ThermalModel(0.7),
         config=config,
         heat_pump_model=NibeF750Profile(),
     )

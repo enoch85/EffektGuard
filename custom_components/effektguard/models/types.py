@@ -46,7 +46,6 @@ class EffektGuardConfigDict(TypedDict, total=False):
     min_temp_limit: float
     tolerance: float
     thermal_mass: float
-    insulation_quality: float
     heat_loss_coefficient: float
     radiator_rated_output: float
     heating_type: str

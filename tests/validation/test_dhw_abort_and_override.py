@@ -150,7 +150,7 @@ def test_manual_override_applies_immediately():
     hass_mock = MagicMock()
     price_analyzer = PriceAnalyzer()
     effect_manager = EffectManager(hass_mock)
-    thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    thermal_model = ThermalModel(thermal_mass=1.0)
 
     config = {
         "target_indoor_temp": 21.0,
@@ -204,7 +204,7 @@ def test_manual_override_no_accumulation_between_cycles():
     hass_mock = MagicMock()
     price_analyzer = PriceAnalyzer()
     effect_manager = EffectManager(hass_mock)
-    thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    thermal_model = ThermalModel(thermal_mass=1.0)
 
     config = {"target_indoor_temp": 21.0, "tolerance": 5.0}
 
@@ -249,7 +249,7 @@ def test_manual_override_expires():
     hass_mock = MagicMock()
     price_analyzer = PriceAnalyzer()
     effect_manager = EffectManager(hass_mock)
-    thermal_model = ThermalModel(thermal_mass=1.0, insulation_quality=1.0)
+    thermal_model = ThermalModel(thermal_mass=1.0)
 
     config = {"target_indoor_temp": 21.0, "tolerance": 5.0}
 

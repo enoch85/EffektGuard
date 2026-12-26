@@ -1,4 +1,4 @@
-"""The thermal mass and insulation the owner set are what the engine runs with from setup.
+"""The thermal mass the owner set is what the engine runs with from setup.
 
 Setup built the engine from the options, then swapped in the AdaptiveThermalModel as `engine.thermal`
 without them: the price layer's look-ahead and the learned pre-heat read 1.0, or the thermal mass
@@ -14,7 +14,6 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
 from custom_components.effektguard.const import (
-    CONF_INSULATION_QUALITY,
     CONF_THERMAL_MASS,
     DOMAIN,
     LEARNING_STORAGE_VERSION,
@@ -22,7 +21,6 @@ from custom_components.effektguard.const import (
 )
 
 CONCRETE_SLAB_MASS = 1.8
-POOR_INSULATION = 0.7
 LEARNED_LAST_SESSION = 0.5
 
 
@@ -47,18 +45,13 @@ async def test_the_engine_runs_on_the_owner_s_building_settings_from_setup(
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={},
-        options={CONF_THERMAL_MASS: CONCRETE_SLAB_MASS, CONF_INSULATION_QUALITY: POOR_INSULATION},
+        options={CONF_THERMAL_MASS: CONCRETE_SLAB_MASS},
     )
     entry.add_to_hass(hass)
 
     engine = (await _create_coordinator(hass, entry)).engine
 
-    assert (engine.thermal.thermal_mass, engine.thermal.insulation_quality) == pytest.approx(
-        (CONCRETE_SLAB_MASS, POOR_INSULATION)
-    ), (
-        f"options say thermal mass {CONCRETE_SLAB_MASS}, insulation {POOR_INSULATION}; the engine's "
-        f"thermal model holds {engine.thermal.thermal_mass}, {engine.thermal.insulation_quality}"
-    )
+    assert engine.thermal.thermal_mass == CONCRETE_SLAB_MASS
 
 
 def _derived(engine) -> dict:

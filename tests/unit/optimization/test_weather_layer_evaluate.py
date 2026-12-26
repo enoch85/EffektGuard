@@ -389,7 +389,7 @@ def test_the_past_day_is_measured_only_while_readings_cover_it(ages, measured):
     engine = DecisionEngine(
         price_analyzer=PriceAnalyzer(),
         effect_manager=EffectManager(MagicMock()),
-        thermal_model=ThermalModel(0.7, 1.0),
+        thermal_model=ThermalModel(0.7),
         config={"target_indoor_temp": 21.0, "latitude": 59.33, "heating_type": "radiator"},
         thermal_predictor=_restored(ages),
     )
