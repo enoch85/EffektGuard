@@ -8,7 +8,7 @@ The details behind the [README](../README.md).
 |---|---|
 | Home Assistant 2026.11 or newer | Not supported |
 | Your heat pump in Home Assistant: [MyUplink](https://www.home-assistant.io/integrations/myuplink/), [nibe_heatpump](https://www.home-assistant.io/integrations/nibe_heatpump/) (turn on its entities) or [Modbus](https://www.home-assistant.io/integrations/modbus/) ([how](LOCAL_MODBUS.md)) | Nothing works |
-| A model profile: NIBE F730, F750, F1155, F2040, S1155 or S735 | Pick the closest |
+| A model profile: NIBE F730, F750, F1155, F1255, F2040, S1155 or S735, any size | Pick the closest |
 | [GE-Spot](https://github.com/enoch85/ge-spot), which gets prices from Nord Pool, ENTSO-E and others | No price optimization |
 | A weather entity with an hourly forecast: Met.no (comes with Home Assistant), SMHI, OpenWeatherMap, AccuWeather or others (optional) | No heating ahead of a colder day |
 | A whole-house power meter (optional) | Peak protection uses the pump's current readings, if it has them |
@@ -33,15 +33,15 @@ The setup asks five things and finds the rest itself:
 2. Price sensor: GE-Spot's current price, and whether to follow the price.
 3. Pump model: F750 by default.
 4. Weather entity (optional), and whether peak protection is on.
-5. More sensors: degree minutes, the power meter, the hot-water boost switch (on nibe_heatpump an
-   `input_boolean` helper for its select), extra room sensors and how to combine them, and manual
-   picks if it found the wrong ones.
+5. More sensors: degree minutes, the power meter (yours to pick: the one for the whole house), the
+   hot-water boost switch (on nibe_heatpump an `input_boolean` helper for its select), extra room
+   sensors and how to combine them, and manual picks if it found the wrong ones.
 
 To change something later, go to Settings → Devices & services → EffektGuard:
 
 | To change | Click |
 |---|---|
-| Mode, tolerance, house, hot water, ventilation | The gear icon (see [Settings](#settings)) |
+| Mode, tolerance, safety floor, house, hot water, ventilation | The gear icon (see [Settings](#settings)) |
 | An entity or the pump model | ⋮ → Reconfigure |
 | Price optimization or peak protection | Their switches on the EffektGuard device |
 
@@ -54,11 +54,11 @@ ones: a new install names them in Home Assistant's language.
 
 | Choose | What happens |
 |---|---|
-| Target | Your room temperature, 18.5-25 °C |
+| Target | Your room temperature, 18.5-25 °C, or down to 15.5 °C if you lower the [safety floor](#settings) |
 | Heat | On |
 | Off | Paused: EffektGuard keeps the heat setting at 0, the pump's normal curve, and does nothing else, not even safety |
 | Preset none, comfort, eco | Balanced, Comfort or Savings [mode](#settings) |
-| Preset away | Savings, 3 °C below your target (never below 18.5 °C). The thermostat keeps showing your target, and hot water is unchanged |
+| Preset away | Savings, 3 °C below your target (never below the lowest target). The thermostat keeps showing your target, and hot water is unchanged |
 
 To see why it did something, look at `sensor.effektguard_optimization_reasoning`: each part's vote,
 how much it counts, and why. `Spot Price +3.5@0.80 (very cheap night → +1.7, price +71% in 2h →
@@ -75,9 +75,10 @@ Under the gear icon:
 |---|---|---|
 | Mode | Comfort, Balanced, Savings (Balanced) | Comfort keeps the room at your target or above, and follows the price least. Balanced may let it dip about 0.2 °C below your target to save more. Savings may let it dip about 1 °C below, and follows the price most |
 | Tolerance | 0.5-3.0 (0.5) | How far the room may drift to save money: 0.4 × this value, but no more than 0.3 °C above your target. Higher also makes the price steps bigger, from 20 % (0.5) to 100 % (3.0), but a price never takes more than 2 °C off |
+| Safety floor | 15-18 °C (18) | Below it, EffektGuard calls for full heat. Lower it to keep the house cooler than 18.5 °C: the lowest target is 0.5 °C above it |
 | Thermal mass | 0.5-2.0 (1.0) | Your house. 1.5 or more is a concrete slab, 1.2 or more timber floor heating |
 | Hot water | Target 45-60 °C (50), amount 1-30 min (5), ready at 07:00 and 18:00 | See [Hot water](#hot-water) |
-| Ventilation | Normal 100-300, boosted 150-400 m³/h (150, 252) | NIBE F750 and F730 only |
+| Ventilation | Normal 100-300, boosted 150-400 m³/h (150, 252) | NIBE F750 and F730 only. A boost you turn on yourself is left alone. To take over one of EffektGuard's, turn it off, and on again once Home Assistant shows it off |
 
 Switches on by default: Enable Optimization, Price Optimization, Peak Protection, Weather
 Prediction. Off by default: Hot Water Optimization, Airflow Optimization.
@@ -99,9 +100,9 @@ Every 5 minutes it sets the heat, in whole degrees, from:
   6 hours, it turns the heat right down until the cheaper hours, or until the room has cooled to
   that level. The heat already in the floor and the warmer day keep the room up meanwhile.
 - Warmer weather: with radiators, while the measured room is at least 0.1 °C above the level
-  your mode keeps, no more than 0.5 °C under your target and at least 0.7 °C above 18 °C, it
-  turns the heat down before a warm afternoon. This needs a complete hourly forecast for the next
-  12 hours and Weather Prediction on. It stops asking for the cut when the room loses that
+  your mode keeps, no more than 0.5 °C under your target and at least 0.7 °C above the safety
+  floor, it turns the heat down before a warm afternoon. This needs a complete hourly forecast for
+  the next 12 hours and Weather Prediction on. It stops asking for the cut when the room loses that
   headroom; the pump's setting follows within the usual limits on changes, and recovery and
   safety guards still apply.
 - Colder weather: when a colder day is coming, it heats ahead, earlier in a heavy house. Only at
@@ -140,8 +141,9 @@ still heats a cold tank by itself.
 
 ## Safety
 
-- Room below 18 °C: full heat (+10). If the room is already warming up quickly (over 0.3 °C an
-  hour), it eases to +7.5 so it doesn't overshoot. This needs a room sensor.
+- Room below the safety floor (18 °C unless you lower it): it calls for full heat (+10). If the room
+  is already warming up quickly (over 0.3 °C an hour), it eases to +7.5 so it doesn't overshoot. This
+  needs a room sensor.
 - Pump very far behind (past -1500 degree minutes): it never runs cooler than normal, unless the
   room is at or above the level your mode keeps. It adds no heat just to catch up: the compressor
   is already flat out, so the extra would come from the immersion heater.

@@ -99,7 +99,7 @@ class WeatherAdapter:
             WeatherData with forecast, or None if unavailable
         """
         if not self._weather_entity:
-            _LOGGER.info("Weather forecast disabled - no entity configured in setup")
+            _LOGGER.debug("Weather forecast disabled - no entity configured in setup")
             return None
 
         now = dt_util.utcnow()
@@ -313,7 +313,7 @@ class WeatherAdapter:
                 forecast_count,
             )
         else:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "Weather forecast from %s: %d hours available (sufficient for optimization)",
                 self._weather_entity,
                 forecast_count,

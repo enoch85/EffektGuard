@@ -10,7 +10,9 @@ effect tariff system.
 """
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
@@ -57,6 +59,7 @@ from .optimization.decision_engine import DecisionEngine
 from .optimization.effect_layer import EffectManager
 from .optimization.price_layer import PriceAnalyzer
 from .optimization.thermal_layer import ThermalModel
+from .switch import SWITCHES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -243,21 +246,33 @@ def _async_unregister_services(hass: HomeAssistant) -> None:
     _LOGGER.info("EffektGuard services unregistered successfully")
 
 
+def _chosen(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What a setup is built from: entry.data without the switches' feature flags and empty fields.
+
+    Settings are in entry.options.
+    """
+    feature_flags = {description.config_key for description in SWITCHES}
+    return {key: value for key, value in data.items() if value and key not in feature_flags}
+
+
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle a config-entry update by hot-reloading runtime settings.
+    """Handle a config-entry update: reload for other entities, hot-reload runtime settings.
 
     Hot-reloading (not tearing the entry down) preserves the startup grace period whose reset
     would block offset application, the entities that would otherwise flicker, and accumulated
     state (compressor stats, trends, thermal predictor).
 
-    HA fires this listener on ANY entry change - data or options - and switch.py writes feature
-    flags into entry.data. Handling only runtime settings is still correct: switch flags are read
-    from entry.data at the point of use, and entity selections go through the reconfigure flow,
-    which schedules a FULL reload that rebuilds the adapters.
+    HA fires this listener on ANY entry change - data or options. entry.data holds the feature flags
+    switch.py writes, read at the point of use, and what the adapters are built from at setup: the
+    chosen entities, the pump model and how the room sensors combine. Only those need a full reload.
     """
     coordinator: EffektGuardCoordinator = hass.data[DOMAIN].get(entry.entry_id)
     if not coordinator:
         _LOGGER.warning("No coordinator found for options update")
+        return
+
+    if _chosen(entry.data) != _chosen(coordinator.data_at_setup):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
         return
 
     # Merge data and options - options override data for runtime settings

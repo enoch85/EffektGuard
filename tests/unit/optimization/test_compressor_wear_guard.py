@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.effektguard.adapters.nibe_adapter import NibeState
 from custom_components.effektguard.const import (
     COMPRESSOR_HZ_MAX,
-    MIN_TARGET_TEMP,
+    DEFAULT_TOLERANCE,
     MIN_TEMP_LIMIT,
     PRICE_TOLERANCE_MAX,
     SAFETY_EMERGENCY_OFFSET,
@@ -457,7 +457,7 @@ class TestTheCap:
     def test_the_absolute_safety_floor_still_wins(self):
         """With the lowest target and the widest slider the band's edge sits under MIN_TEMP_LIMIT,
         so the comfort share alone would let only part of the safety offset through."""
-        engine = _engine(target=MIN_TARGET_TEMP, tolerance=PRICE_TOLERANCE_MAX)
+        engine = _engine(target=MIN_TEMP_LIMIT + DEFAULT_TOLERANCE, tolerance=PRICE_TOLERANCE_MAX)
 
         offset = _offset(True, engine=engine, indoor_temp=MIN_TEMP_LIMIT - 0.1)
 

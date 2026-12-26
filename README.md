@@ -44,7 +44,7 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 | You need | Details |
 |---|---|
 | Home Assistant | 2026.11 or newer |
-| Heat pump | NIBE F730, F750, F1155, F2040, S1155 or S735, through MyUplink, nibe_heatpump or [Modbus](docs/LOCAL_MODBUS.md). Another model? [Ask for it](https://github.com/enoch85/EffektGuard/issues/new?labels=enhancement) |
+| Heat pump | NIBE F730, F750, F1155, F1255, F2040, S1155 or S735, through MyUplink, nibe_heatpump or [Modbus](docs/LOCAL_MODBUS.md). Another model? [Ask for it](https://github.com/enoch85/EffektGuard/issues/new?labels=enhancement) |
 | Electricity price | [GE-Spot](https://github.com/enoch85/ge-spot), with prices from Nord Pool, ENTSO-E, Energy-Charts, Energi Data Service, Strømligning, OMIE, AEMO, ComEd or Amber |
 | Weather forecast | Met.no, which comes with Home Assistant. SMHI, OpenWeatherMap, AccuWeather and others with an hourly forecast work too |
 | Power meter | Optional, for peak protection (otherwise the pump's own current readings) |
@@ -66,10 +66,10 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 
 | Thermostat | What happens |
 |---|---|
-| Target | Your room temperature, 18.5-25 °C |
+| Target | Your room temperature, 18.5-25 °C, or down to 15.5 °C if you lower the safety floor in the settings |
 | Heat or Off | On, or paused with the pump on its normal curve |
 | Preset | Comfort, Balanced (none) or Savings (eco) |
-| Away | Savings, 3 °C below your target, never below 18.5 °C |
+| Away | Savings, 3 °C below your target, never below the lowest target |
 
 > [!NOTE]
 > Wondering why the heat changed? `sensor.effektguard_optimization_reasoning` shows the reason
@@ -77,7 +77,7 @@ It works with NIBE heat pumps today. Other brands are welcome, see
 
 ## Safety
 
-- Room below 18 °C: it calls for full heat.
+- Room below the safety floor (18 °C, or lower if you set it): it calls for full heat.
 - Pump far behind on heat: it never runs cooler than normal, unless the room is already warm enough.
 - If it can't read the pump, it leaves the heating as it is and tries again. If that fails too, it
   stops its own hot-water boost, if it can still see the boost is on.

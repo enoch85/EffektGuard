@@ -25,7 +25,7 @@ Each returns an offset, a weight and a reason. The engine runs them in this orde
 
 | Layer | Code | What it does |
 |---|---|---|
-| Safety | `DecisionEngine._safety_layer` | Room below 18 °C: +10 at full weight. Needs a room reading |
+| Safety | `DecisionEngine._safety_layer` | Room below the safety floor (18 °C by default): +10 at full weight. Needs a room reading |
 | Thermal debt | `EmergencyLayer` | T1-T3: raises while the room is below its floor. Past DM -1500 (EMERGENCY): floors the offset at 0 unless the room is above its band, and raises nothing itself. Anti-windup |
 | Proactive | `ProactiveLayer` | Z1-Z5: smaller, earlier raises as degree minutes start to fall |
 | Peak | `EffectManager` | Lowers the offset near a new monthly power peak |
@@ -54,7 +54,7 @@ All paths under `custom_components/effektguard/`.
 | `optimization/dhw_optimizer.py` | Hot-water scheduling through the temporary-lux switch |
 | `optimization/airflow_optimizer.py` | Exhaust-air ventilation (F750/F730) |
 | `utils/offset.py`, `utils/volatile_helpers.py` | The integer the register receives; the volatility gate |
-| `models/` | Heat pump profiles: F730, F750, F1155, F2040, S1155, S735 |
+| `models/` | Heat pump profiles: F730, F750, F1155, F1255, F2040, S1155, S735 |
 | `climate.py`, `sensor.py`, `switch.py`, `services.yaml` | The Home Assistant entities and services |
 | `const.py` | Every numeric value |
 

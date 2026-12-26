@@ -33,7 +33,6 @@ def _coordinator() -> EffektGuardCoordinator:
     nibe.set_curve_offset = AsyncMock(return_value=2)
     nibe.set_enhanced_ventilation = AsyncMock(return_value=True)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=False)
-    nibe.has_ventilation_control = False
 
     entry = MagicMock()
     entry.data = {}

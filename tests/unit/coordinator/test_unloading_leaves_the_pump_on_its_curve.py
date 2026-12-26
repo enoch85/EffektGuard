@@ -33,7 +33,6 @@ def _setup(optimization_enabled: bool = True):
     nibe.set_curve_offset = AsyncMock(return_value=0)
     nibe.set_enhanced_ventilation = AsyncMock(return_value=True)
     nibe.is_enhanced_ventilation_active = AsyncMock(return_value=False)
-    nibe.has_ventilation_control = False
 
     entry = MagicMock()
     entry.entry_id = "test-entry"
@@ -72,8 +71,8 @@ async def test_unloading_puts_the_offset_back_to_zero_before_the_coordinator_sto
 @pytest.mark.asyncio
 async def test_unloading_returns_an_enhanced_fan_to_normal():
     hass, entry, coordinator, nibe = _setup()
-    nibe.has_ventilation_control = True
-    nibe.is_enhanced_ventilation_active = AsyncMock(return_value=True)
+    await coordinator._write_enhanced_ventilation(True)
+    nibe.set_enhanced_ventilation.reset_mock()
 
     await async_unload_entry(hass, entry)
 

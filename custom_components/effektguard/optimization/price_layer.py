@@ -240,7 +240,7 @@ class PriceAnalyzer:
         spread = p90 - p10
         scale = max(abs(median), abs(p10), abs(p90))
         if scale <= 0.0 or spread < scale * PRICE_FLAT_DAY_SPREAD_FRACTION:
-            _LOGGER.info(
+            _LOGGER.debug(
                 "Price spread %.3f is negligible against a scale of %.3f - classifying every "
                 "period NORMAL rather than chasing ranking noise",
                 spread,
@@ -563,7 +563,7 @@ class PriceAnalyzer:
             savings_vs_current=savings_vs_current,
         )
 
-        _LOGGER.info(
+        _LOGGER.debug(
             "Optimal window: %s (Q%d-Q%d) @ %.1före/kWh, %.1fh away%s",
             result.start_time.strftime("%H:%M"),
             result.quarters[0],

@@ -43,6 +43,7 @@ class EffektGuardConfigDict(TypedDict, total=False):
 
     # Thermal settings
     target_indoor_temp: float
+    min_temp_limit: float
     tolerance: float
     thermal_mass: float
     heat_loss_coefficient: float

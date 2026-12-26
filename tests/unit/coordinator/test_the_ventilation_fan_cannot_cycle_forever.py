@@ -25,6 +25,7 @@ from custom_components.effektguard.const import (
 )
 from custom_components.effektguard.coordinator import EffektGuardCoordinator
 from custom_components.effektguard.optimization.airflow_optimizer import FlowDecision, FlowMode
+from tests.conftest import create_mock_hass
 
 START = datetime(2026, 1, 15, 10, 0, tzinfo=timezone.utc)
 
@@ -43,6 +44,7 @@ class _Fan:
     """A NIBE whose ventilation switch actually remembers what it was told."""
 
     def __init__(self) -> None:
+        self.entity_cache = {"increased_ventilation": "switch.f750_increased_ventilation"}
         self.enhanced = False
         self.changes = 0
 
@@ -58,7 +60,9 @@ class _Fan:
 
 def _coordinator(fan: _Fan) -> EffektGuardCoordinator:
     coordinator = EffektGuardCoordinator.__new__(EffektGuardCoordinator)
+    coordinator.hass = create_mock_hass()
     coordinator.nibe = fan
+    coordinator._fan_listener = None
     coordinator._airflow_enhance_start = None
     coordinator._airflow_enhance_minutes = NIBE_VENTILATION_MIN_ENHANCED_DURATION
     coordinator._airflow_normal_since = None

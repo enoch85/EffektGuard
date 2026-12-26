@@ -71,6 +71,6 @@ spot-price layer's base offset for that quarter, not a full decision.
 4. The override expires by time (`_check_manual_override`), or after that one write when the
    duration is 0 (`consume_manual_override`). Then the layers resume.
 
-The absolute safety floor (`DecisionEngine._absolute_safety_floor`) still applies: indoor below
-18 °C means +10, and degree minutes at or past -1500 mean not below 0. An override below the floor
-is raised to it, with a warning in the log; one above it is applied as asked.
+The absolute safety floor (`DecisionEngine._absolute_safety_floor`) still applies: indoor below the
+owner's safety floor means +10, and degree minutes at or past -1500 mean not below 0. An override
+below the floor is raised to it, with a warning in the log; one above it is applied as asked.

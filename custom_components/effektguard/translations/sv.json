@@ -94,14 +94,16 @@
         "sections": {
           "optimization_settings": {
             "name": "Optimeringsinställningar",
-            "description": "Välj optimeringsläge och temperaturtolerans",
+            "description": "Välj optimeringsläge, temperaturtolerans och säkerhetsgolv",
             "data": {
               "optimization_mode": "Optimeringsläge",
-              "tolerance": "Temperaturtolerans"
+              "tolerance": "Temperaturtolerans",
+              "min_temp_limit": "Säkerhetsgolv"
             },
             "data_description": {
               "optimization_mode": "**Komfort**: Tight temperaturkontroll, minimal prisoptimering, prioriterar stabil värme. **Balanserad**: Måttlig optimering som tillåter små temperaturvariationer för kostnadsbesparingar. **Besparingar**: Maximal prisoptimering med större temperatursvängningar under billiga/dyra perioder",
-              "tolerance": "Styr tillåten temperaturavvikelse från mål (±0,2°C dödzon bibehålls alltid). Högre värden tillåter mer aggressiv kostnadsoptimering men större temperatursvängningar"
+              "tolerance": "Styr tillåten temperaturavvikelse från mål (±0,2°C dödzon bibehålls alltid). Högre värden tillåter mer aggressiv kostnadsoptimering men större temperatursvängningar",
+              "min_temp_limit": "Under den här rumstemperaturen ber EffektGuard om full värme. Det lägsta mål du kan ställa in är 0,5°C över den"
             }
           },
           "building_characteristics": {

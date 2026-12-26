@@ -16,6 +16,7 @@ from .const import (
     CONF_AIRFLOW_STANDARD_RATE,
     CONF_DHW_MIN_AMOUNT,
     CONF_HEAT_PUMP_MODEL,
+    CONF_MIN_TEMP_LIMIT,
     CONF_OPTIMIZATION_MODE,
     CONF_THERMAL_MASS,
     CONF_TOLERANCE,
@@ -31,9 +32,12 @@ from .const import (
     DHW_MIN_AMOUNT_MAX,
     DHW_MIN_AMOUNT_MIN,
     MIN_DHW_TARGET_TEMP,
+    MIN_TEMP_LIMIT,
+    MIN_TEMP_LIMIT_LOWEST,
     OPTIMIZATION_MODE_BALANCED,
     OPTIMIZATION_MODE_COMFORT,
     OPTIMIZATION_MODE_SAVINGS,
+    TEMP_STEP,
 )
 from .models import HeatPumpModelRegistry
 
@@ -78,6 +82,10 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
             schedules = validated.pop("dhw_schedules")
             validated["dhw_morning_enabled"] = "morning" in schedules
             validated["dhw_evening_enabled"] = "evening" in schedules
+
+        # To the 0.1 °C the thermostat shows: the box beside the slider takes any value in its range
+        if CONF_MIN_TEMP_LIMIT in validated:
+            validated[CONF_MIN_TEMP_LIMIT] = round(validated[CONF_MIN_TEMP_LIMIT], 1)
 
         # Validate DHW target temperature
         if "dhw_target_temp" in validated:
@@ -192,6 +200,20 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                         ): selector.NumberSelector(
                             selector.NumberSelectorConfig(
                                 min=0.5, max=3.0, step=0.1, mode=selector.NumberSelectorMode.SLIDER
+                            )
+                        ),
+                        vol.Optional(
+                            CONF_MIN_TEMP_LIMIT,
+                            default=self.config_entry.options.get(
+                                CONF_MIN_TEMP_LIMIT, MIN_TEMP_LIMIT
+                            ),
+                        ): selector.NumberSelector(
+                            selector.NumberSelectorConfig(
+                                min=MIN_TEMP_LIMIT_LOWEST,
+                                max=MIN_TEMP_LIMIT,
+                                step=TEMP_STEP,
+                                mode=selector.NumberSelectorMode.SLIDER,
+                                unit_of_measurement="°C",
                             )
                         ),
                     }

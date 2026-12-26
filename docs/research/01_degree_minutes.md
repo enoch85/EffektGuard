@@ -141,7 +141,7 @@ coordinator's volatility gate, which holds a reversal for 45 minutes, lets that 
 the target, all of it at the band's lower edge, where immersion heat is the heat the house is short
 of. (Starting the share at the target left a house the guard had kept from banking immersion heat
 colder than its band through a savings-mode peak cut or a ventilation boost.) A cut stands, and
-below `MIN_TEMP_LIMIT` the house still gets everything. Withdrawing a raise drops S1 under what the
+below the safety floor the house still gets everything. Withdrawing a raise drops S1 under what the
 compressor can deliver, so the frequency backs off and the guard lets go until the next window
 proves the ceiling again: the compressor does not sit at its ceiling throughout, and some of the
 heat it would have made is given up with the immersion heat. `CompressorHealthMonitor.assess_risk()`

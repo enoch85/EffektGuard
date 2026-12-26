@@ -68,6 +68,7 @@ def mock_coordinator(mock_hass, mock_config_entry):
     coordinator = Mock(spec=EffektGuardCoordinator)
     coordinator.hass = mock_hass
     coordinator.entry = mock_config_entry
+    coordinator.data_at_setup = mock_config_entry.data
     coordinator.async_request_refresh = AsyncMock()
     coordinator.async_update_config = AsyncMock()
 
