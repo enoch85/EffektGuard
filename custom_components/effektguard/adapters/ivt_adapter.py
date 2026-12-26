@@ -161,7 +161,8 @@ class IvtAdapter(PumpAdapter):
 
     def _check_operating_mode(self) -> None:
         """Warn once when the pump leaves manual mode: its room setting stays writable."""
-        mode = self._word("operating_mode")
+        # A setting is reported when it changes, so its age says nothing
+        mode = self._word("operating_mode", check_age=False)
         left_manual = mode not in (None, IVT_MODE_MANUAL)
         if left_manual and not self._left_manual:
             _LOGGER.warning(
@@ -192,14 +193,14 @@ class IvtAdapter(PumpAdapter):
         """What the entity is, by its unique id (ivt_entities)."""
         return [key for key, found in self._entities.items() if found.entity_id == entity_id]
 
-    def _word(self, key: str) -> str | None:
+    def _word(self, key: str, *, check_age: bool = True) -> str | None:
         """The word that an entity reads, or None when it is not there, unread or stale."""
         entry = self._entities.get(key)
         state = self.hass.states.get(entry.entity_id) if entry else None
         if (
             state is None
             or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
-            or self._is_stale(entry.entity_id, state)
+            or (check_age and self._is_stale(entry.entity_id, state))
         ):
             return None
         return state.state
