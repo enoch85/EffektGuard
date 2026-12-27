@@ -14,13 +14,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from homeassistant.const import STATE_UNAVAILABLE, UnitOfTemperature
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import TemperatureConverter
 
 from ..const import (
     CONF_ADDITIONAL_INDOOR_SENSORS,
@@ -59,6 +58,7 @@ from ..const import (
 from ..utils.offset import integer_offset_for
 from ..utils.power import power_kw_from_state
 from ..utils.room_temperature import combine_room_temperatures
+from ..utils.temperature import TEMPERATURE_UNITS, to_celsius
 
 if TYPE_CHECKING:
     from ..models.types import AdapterConfigDict
@@ -1147,19 +1147,14 @@ class PumpAdapter(ABC):
             return default
 
         unit = state.attributes.get("unit_of_measurement")
-        if unit is None or unit == UnitOfTemperature.CELSIUS:
-            return value
-
-        try:
-            return TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS)
-        except (HomeAssistantError, ValueError, TypeError):
+        if unit is not None and str(unit) not in TEMPERATURE_UNITS:
             _LOGGER.warning(
                 "Unrecognised temperature unit %r on %s - treating %.1f as °C",
                 unit,
                 entity_id,
                 value,
             )
-            return value
+        return to_celsius(value, unit)
 
     async def get_power_consumption(self) -> tuple[float | None, bool]:
         """Get current power consumption of heat pump.
@@ -1186,12 +1181,8 @@ class PumpAdapter(ABC):
                 return power, False
 
         # Fall back to estimation from supply temperature
-        supply_temp = await self._read_entity_float(
-            self._entity_cache.get("supply_temp"), default=None
-        )
-        outdoor_temp = await self._read_entity_float(
-            self._entity_cache.get("outdoor_temp"), default=None
-        )
+        supply_temp = await self._read_temperature(self._entity_cache.get("supply_temp"))
+        outdoor_temp = await self._read_temperature(self._entity_cache.get("outdoor_temp"))
 
         if supply_temp is not None and outdoor_temp is not None:
             estimated_power = self._estimate_power_from_temps(supply_temp, outdoor_temp)

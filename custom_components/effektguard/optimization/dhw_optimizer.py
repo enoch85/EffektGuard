@@ -71,6 +71,7 @@ from homeassistant.util import dt as dt_util
 from ..adapters.gespot_adapter import index_containing
 from ..utils.episode import Episode
 from ..utils.price_math import price_savings_fraction
+from ..utils.temperature import to_celsius
 from ..utils.time_utils import after, seconds_between
 from .thermal_layer import estimate_dm_recovery_time, get_thermal_debt_status
 from .price_layer import PriceAnalyzer
@@ -619,7 +620,7 @@ class IntelligentDHWScheduler:
             # Get recorder instance
             if not recorder.is_entity_recorded(hass, bt7_entity_id):
                 _LOGGER.warning(
-                    "BT7 sensor %s not recorded by Home Assistant - cannot load history",
+                    "Tank sensor %s not recorded by Home Assistant - cannot load history",
                     bt7_entity_id,
                 )
                 return
@@ -629,7 +630,7 @@ class IntelligentDHWScheduler:
             start_time = end_time - timedelta(days=DHW_LEGIONELLA_MAX_DAYS)
 
             _LOGGER.debug(
-                "Loading BT7 temperature history from %s to %s (%.0f days)",
+                "Loading tank temperature history from %s to %s (%.0f days)",
                 start_time,
                 end_time,
                 DHW_LEGIONELLA_MAX_DAYS,
@@ -645,7 +646,7 @@ class IntelligentDHWScheduler:
             )
 
             if not states or bt7_entity_id not in states:
-                _LOGGER.info("No BT7 history available for Legionella detection")
+                _LOGGER.info("No tank temperature history available for Legionella detection")
                 return
 
             # Process states and populate bt7_history
@@ -660,6 +661,7 @@ class IntelligentDHWScheduler:
                     # float() reads "nan" and "inf" too: not a temperature, as the adapter refuses it
                     if not math.isfinite(temp):
                         continue
+                    temp = to_celsius(temp, state.attributes.get("unit_of_measurement"))
                     timestamp = state.last_changed
 
                     self.bt7_history.append((timestamp, temp))
@@ -679,7 +681,7 @@ class IntelligentDHWScheduler:
                     continue
 
             _LOGGER.info(
-                "Loaded %d BT7 temperature readings from past %.0f days (max: %.1f°C at %s)",
+                "Loaded %d tank temperature readings from past %.0f days (max: %.1f°C at %s)",
                 len(state_list),
                 DHW_LEGIONELLA_MAX_DAYS,
                 max_temp_seen,
@@ -702,7 +704,9 @@ class IntelligentDHWScheduler:
 
         except Exception as err:
             _LOGGER.error(
-                "Failed to load BT7 history for Legionella detection: %s", err, exc_info=True
+                "Failed to load tank temperature history for Legionella detection: %s",
+                err,
+                exc_info=True,
             )
 
     def should_start_dhw(
