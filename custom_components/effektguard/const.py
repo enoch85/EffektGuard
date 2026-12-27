@@ -66,9 +66,12 @@ INDOOR_TEMP_METHODS: Final = (
 )
 DEFAULT_INDOOR_TEMP_METHOD: Final = INDOOR_TEMP_METHOD_INTERQUARTILE_MEAN
 # The config entry version. Minor 2: the median the setup stored by default became the
-# interquartile mean (async_migrate_entry).
+# interquartile mean (async_migrate_entry). Minor 3: a new setup has stored files of its own. An
+# older entry stays at 2, which says that its files are the ones that all setups shared.
 CONFIG_ENTRY_VERSION: Final = 1
-CONFIG_ENTRY_MINOR_VERSION: Final = 2
+CONFIG_ENTRY_MINOR_VERSION: Final = 3
+INTERQUARTILE_MEAN_MINOR_VERSION: Final = 2
+SHARED_FILES_MINOR_VERSIONS: Final = (1, 2)
 # The share of sensors the interquartile mean drops at EACH end, rounded down: none of three, one of
 # four to seven, two of the owner's nine.
 INDOOR_SENSOR_TRIM_FRACTION: Final = 0.25

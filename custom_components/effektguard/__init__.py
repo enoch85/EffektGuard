@@ -15,15 +15,14 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HassJob, HomeAssistant, SupportsResponse
 from homeassistant.exceptions import (
-    ConfigEntryNotReady,
     HomeAssistantError,
     ServiceValidationError,
 )
-from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .adapters import PUMP_ADAPTERS
@@ -36,15 +35,17 @@ from .const import (
     CONF_HEAT_PUMP_MODEL,
     CONF_INDOOR_TEMP_METHOD,
     CONF_NIBE_TEMP_LUX_ENTITY,
-    CONFIG_ENTRY_MINOR_VERSION,
     DHW_BOOST_COOLDOWN_MINUTES,
     DHW_BOOST_DEFAULT_DURATION_MINUTES,
     DHW_BOOST_MAX_DURATION_MINUTES,
     DHW_BOOST_MIN_DURATION_MINUTES,
     DOMAIN,
+    EFFECT_STORAGE_VERSION,
     HEATING_BOOST_COOLDOWN_MINUTES,
     INDOOR_TEMP_METHOD_INTERQUARTILE_MEAN,
     INDOOR_TEMP_METHOD_MEDIAN,
+    INTERQUARTILE_MEAN_MINOR_VERSION,
+    LEARNING_STORAGE_VERSION,
     MAX_OFFSET,
     MIN_OFFSET,
     SERVICE_BOOST_DHW,
@@ -54,6 +55,8 @@ from .const import (
     SERVICE_RATE_LIMIT_MINUTES,
     SERVICE_RESET_PEAK_TRACKING,
     SERVICE_RESET_PRICE_COMPARISON,
+    STORAGE_KEY,
+    STORAGE_KEY_LEARNING,
 )
 from .coordinator import EffektGuardCoordinator, held_target_of
 from .models import HeatPumpModelRegistry
@@ -62,6 +65,7 @@ from .optimization.effect_layer import EffectManager
 from .optimization.price_layer import PriceAnalyzer
 from .optimization.thermal_layer import ThermalModel
 from .switch import SWITCHES
+from .utils.stored_as import stored_as
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,7 +132,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     1.1 -> 1.2: the median, which the setup stored by default, becomes the interquartile mean (see
     DEFAULT_INDOOR_TEMP_METHOD). Median and average stay selectable in Reconfigure.
     """
-    if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
+    if entry.minor_version < INTERQUARTILE_MEAN_MINOR_VERSION:
         data = dict(entry.data)
         if data.get(CONF_INDOOR_TEMP_METHOD) == INDOOR_TEMP_METHOD_MEDIAN:
             data[CONF_INDOOR_TEMP_METHOD] = INDOOR_TEMP_METHOD_INTERQUARTILE_MEAN
@@ -137,7 +141,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "(Reconfigure offers the median again)"
             )
         hass.config_entries.async_update_entry(
-            entry, data=data, minor_version=CONFIG_ENTRY_MINOR_VERSION
+            entry, data=data, minor_version=INTERQUARTILE_MEAN_MINOR_VERSION
         )
 
     return True
@@ -159,16 +163,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Wait for first successful data fetch
     # This validates that all dependencies (MyUplink, spot price) are available
     # If not ready, raises ConfigEntryNotReady and HA will retry automatically
-    try:
-        await coordinator.async_config_entry_first_refresh()
-    except (UpdateFailed, TimeoutError, OSError) as err:
-        # Clean up on failure
-        hass.data[DOMAIN].pop(entry.entry_id, None)
-        raise ConfigEntryNotReady(
-            "Failed to connect to NIBE heat pump. Ensure your NIBE integration "
-            "(MyUplink, nibe_heatpump, or Modbus) is loaded and its entities "
-            "are available."
-        ) from err
+    await coordinator.async_config_entry_first_refresh()
 
     # Set up power sensor availability listener AFTER first refresh
     # This ensures coordinator is fully initialized before setting up event listeners
@@ -227,6 +222,26 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _async_unregister_services(hass)
 
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete what this setup has stored."""
+    # Home Assistant stops one that never started, but does not unload it: the actions would go to it,
+    # not to the next setup. One whose unload failed or was interrupted runs on until the restart.
+    if entry.state is ConfigEntryState.NOT_LOADED:
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    for version, key in (
+        (EFFECT_STORAGE_VERSION, STORAGE_KEY),
+        (LEARNING_STORAGE_VERSION, STORAGE_KEY_LEARNING),
+    ):
+        # Also the one without an id, which a removal up to v1.0.2 left
+        in_use = {stored_as(key, other) for other in hass.config_entries.async_entries(DOMAIN)}
+        for name in {stored_as(key, entry), key} - in_use:
+            store = Store(hass, version, name)
+            try:
+                await store.async_remove()
+            except OSError as err:
+                _LOGGER.error("Could not delete %s: %s", store.path, err)
 
 
 def _async_unregister_services(hass: HomeAssistant) -> None:
@@ -311,7 +326,7 @@ async def _create_coordinator(
 
     # Create optimization components
     price_analyzer = PriceAnalyzer()
-    effect_manager = EffectManager(hass)
+    effect_manager = EffectManager(hass, stored_as(STORAGE_KEY, entry))
     thermal_model = ThermalModel(thermal_mass=entry.options.get("thermal_mass", 1.0))
 
     # Create decision engine with all dependencies

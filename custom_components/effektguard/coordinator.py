@@ -96,6 +96,7 @@ from .optimization.weather_learning import WeatherPatternLearner
 from .utils.compressor_monitor import CompressorHealthMonitor, CompressorSaturation
 from .utils.episode import Episode
 from .utils.power import power_kw_from_state
+from .utils.stored_as import stored_as
 from .utils.time_utils import control_cycle, get_current_billing_period, seconds_between
 from .utils.volatile_helpers import OffsetVolatilityTracker, gate_offset
 
@@ -332,7 +333,9 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 _LOGGER.debug("Could not format DHW periods: %s", err)
 
         # Learning storage
-        self.learning_store = Store(hass, LEARNING_STORAGE_VERSION, STORAGE_KEY_LEARNING)
+        self.learning_store = Store(
+            hass, LEARNING_STORAGE_VERSION, stored_as(STORAGE_KEY_LEARNING, entry)
+        )
         self._learning_store_lock = asyncio.Lock()
 
         # State tracking
