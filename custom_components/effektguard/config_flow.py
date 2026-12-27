@@ -571,6 +571,25 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         entities.append(entity_id)
                         break
 
+        # A setting of nibe_heatpump's stands still, such as "smart energy source ... start DM". Its
+        # entities keep the title from NIBE's list, where only the degree minutes begin with it ("Limit
+        # DM", 40019, in older lists). Where a setting comes first, those of the pump whose offset was
+        # picked are suggested instead, or none.
+        entries = [ent_reg.async_get(entity_id) for entity_id in entities]
+        local = [entry for entry in entries if entry and entry.platform == "nibe_heatpump"]
+        readings = [
+            entry
+            for entry in local
+            if str(entry.original_name).lower().startswith(("degree minutes", "limit dm"))
+        ]
+        if entries and entries[0] in local and entries[0] not in readings:
+            offset = ent_reg.async_get(self._data.get(CONF_NIBE_ENTITY, ""))
+            return [
+                entry.entity_id
+                for entry in readings
+                if offset and offset.config_entry_id == entry.config_entry_id
+            ]
+
         return entities
 
     def _discover_temp_lux_entities(self) -> list[str]:

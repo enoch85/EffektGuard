@@ -2,14 +2,47 @@
 
 import pytest
 from unittest.mock import MagicMock, patch
+from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 from conftest import make_mock_async_all
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
 from custom_components.effektguard.const import (
     CONF_DEGREE_MINUTES_ENTITY,
+    CONF_HEAT_PUMP_MODEL,
+    CONF_NIBE_ENTITY,
     CONF_POWER_SENSOR_ENTITY,
+    DOMAIN,
 )
+
+# Entity, integration, whose, and its title in NIBE's list
+OFFSET = ("number.heat_offset_s1_47011", "nibe_heatpump", "the pump", "Heat Offset S1")
+SETTING = (
+    "sensor.smart_energy_source_energy_source_prio_7_start_dm_41393",
+    "nibe_heatpump",
+    "the pump",
+    "Smart energy source, energy source prio 7, start DM",
+)
+COOLING = ("number.cool_degree_minutes_44266", "nibe_heatpump", "the pump", "Cool Degree Minutes")
+FROM_32_BITS = (
+    "number.degree_minutes_32_bit_40940",
+    "nibe_heatpump",
+    "the pump",
+    "Degree Minutes (32 bit)",
+)
+FROM_16_BITS = ("number.limit_dm_40019", "nibe_heatpump", "the pump", "Degree minutes (16 bit)")
+OLD_TITLE = ("number.limit_dm_40019", "nibe_heatpump", "the pump", "Limit DM")
+OF_ANOTHER_PUMP = (
+    "number.degree_minutes_40012",
+    "nibe_heatpump",
+    "another pump",
+    "Degree minutes (32 bit)",
+)
+HELPER = ("sensor.degree_minutes_maximum", "statistics", "a helper", "Degree minutes maximum")
+MYUPLINK_GM = ("sensor.cooling_gm_now", "myuplink", "a pump called Cooling", "GM now")
+MYUPLINK_DM = ("sensor.cooling_dm_now", "myuplink", "a pump called Cooling", "DM now")
 
 
 @pytest.fixture
@@ -131,6 +164,46 @@ class TestOptionalFeaturesDiscovery:
 
         assert len(entities) == 0
 
+    @pytest.mark.parametrize(
+        "entities, found",
+        [
+            pytest.param([SETTING, COOLING, FROM_32_BITS], [FROM_32_BITS], id="F1155"),
+            pytest.param([COOLING, FROM_32_BITS], [FROM_32_BITS], id="only cooling's before it"),
+            pytest.param([SETTING, FROM_16_BITS], [FROM_16_BITS], id="S1155, only 40019 on"),
+            pytest.param([SETTING, HELPER, FROM_32_BITS], [FROM_32_BITS], id="a helper between"),
+            pytest.param([SETTING, OF_ANOTHER_PUMP], [], id="another pump's"),
+            pytest.param([SETTING], [], id="only settings"),
+            pytest.param([OLD_TITLE], [OLD_TITLE], id="40019 in an older list"),
+            pytest.param([HELPER, SETTING, FROM_32_BITS], None, id="no setting is first"),
+            pytest.param([OF_ANOTHER_PUMP, FROM_32_BITS], None, id="two pumps, no setting"),
+            pytest.param([MYUPLINK_GM, MYUPLINK_DM], None, id="MyUplink"),
+        ],
+    )
+    async def test_a_setting_of_nibe_heatpump_is_not_suggested(self, hass, entities, found):
+        """What the last step suggests is the first, and accepted it goes before everything else.
+
+        Without a setting in the first place it is what the names find, in their order."""
+        registry, pumps = er.async_get(hass), {}
+        for entity_id, platform, pump, title in [OFFSET, *entities]:
+            if pump not in pumps:
+                pumps[pump] = MockConfigEntry(domain=platform)
+                pumps[pump].add_to_hass(hass)
+            domain, name = entity_id.split(".")
+            registry.async_get_or_create(
+                domain,
+                platform,
+                name,
+                suggested_object_id=name,
+                original_name=title,
+                config_entry=pumps[pump],
+            )
+            hass.states.async_set(entity_id, "0")
+        config_flow = EffektGuardConfigFlow()
+        config_flow.hass, config_flow._data = hass, {CONF_NIBE_ENTITY: OFFSET[0]}
+
+        expected = entities if found is None else found
+        assert config_flow._discover_degree_minutes_entities() == [e[0] for e in expected]
+
 
 class TestOptionalSensorsConfigFlow:
     """Test config flow for optional sensors step."""
@@ -205,6 +278,48 @@ class TestOptionalSensorsConfigFlow:
             assert mock_create.called
             assert config_flow._data.get(CONF_DEGREE_MINUTES_ENTITY) is None
             assert config_flow._data.get(CONF_POWER_SENSOR_ENTITY) is None
+
+
+async def test_a_setup_accepted_as_it_comes_reads_the_pumps_own_degree_minutes(hass):
+    """An F1155's setting "... start DM" comes first and stands still. Suggested, it was accepted."""
+    async_mock_service(hass, "number", "set_value")
+    registry, pump = er.async_get(hass), MockConfigEntry(domain="nibe_heatpump")
+    pump.add_to_hass(hass)
+    celsius = {"unit_of_measurement": "°C", "device_class": "temperature"}
+    limits = {"min": -10, "max": 10, "step": 1}
+    for entity_id, title, state, attributes in (
+        (SETTING[0], SETTING[3], "0", {}),
+        ("sensor.bt1_outdoor_temperature_40004", "BT1 Outdoor Temperature", "-10", celsius),
+        ("sensor.bt2_supply_temp_s1_40008", "BT2 Supply temp S1", "35", celsius),
+        (FROM_32_BITS[0], FROM_32_BITS[3], "-1000", {}),
+        (OFFSET[0], OFFSET[3], "0", limits),
+    ):
+        domain, name = entity_id.split(".")
+        registry.async_get_or_create(
+            domain,
+            "nibe_heatpump",
+            name,
+            suggested_object_id=name,
+            original_name=title,
+            config_entry=pump,
+        )
+        hass.states.async_set(entity_id, state, attributes)
+
+    flows, picked = hass.config_entries.flow, {CONF_HEAT_PUMP_MODEL: "nibe_f1155"}
+    step = await flows.async_init(DOMAIN, context={"source": SOURCE_USER})
+    while step["type"] == "form":
+        assert not step["errors"]
+        fields = step["data_schema"].schema
+        shown = {key: key.description["suggested_value"] for key in fields if key.description}
+        shown |= {key: picked[key] for key in fields if key in picked}
+        step = await flows.async_configure(step["flow_id"], shown)
+        picked = {CONF_NIBE_ENTITY: OFFSET[0]}
+    await hass.async_block_till_done()
+
+    entry = step["result"]
+    assert entry.data[CONF_DEGREE_MINUTES_ENTITY] == FROM_32_BITS[0]
+    assert hass.data[DOMAIN][entry.entry_id].data["nibe"].degree_minutes == -1000
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 class TestOptionalFeaturesStatusSensor:
