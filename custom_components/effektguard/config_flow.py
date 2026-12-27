@@ -369,12 +369,16 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data=self._data,
             )
 
-        # Auto-detect degree minutes sensor
-        dm_entities = self._discover_degree_minutes_entities()
+        model = HeatPumpModelRegistry.get_model_or_default(self._data.get(CONF_HEAT_PUMP_MODEL))
+        if model.manufacturer == IvtAdapter.manufacturer:
+            # Only the picked pump's own: a search by name finds another pump's too
+            dm_entities = []  # it shows none
+            boost = ivt_entities(self.hass, self._data[CONF_NIBE_ENTITY]).get("hot_water_boost")
+            temp_lux_entities = [boost.entity_id] if boost and not boost.disabled else []
+        else:
+            dm_entities = self._discover_degree_minutes_entities()
+            temp_lux_entities = self._discover_temp_lux_entities()
         auto_detected_dm = dm_entities[0] if dm_entities else None
-
-        # Auto-detect temporary lux switch (DHW control)
-        temp_lux_entities = self._discover_temp_lux_entities()
         auto_detected_temp_lux = temp_lux_entities[0] if temp_lux_entities else None
 
         schema_dict: dict[Any, Any] = {}
@@ -430,7 +434,6 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             _indoor_temp_method_selector()
         )
 
-        model = HeatPumpModelRegistry.get_model_or_default(self._data.get(CONF_HEAT_PUMP_MODEL))
         return self.async_show_form(
             step_id="optional_sensors",
             data_schema=vol.Schema(schema_dict),
@@ -585,15 +588,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         nibe_heatpump gives an S-series no such switch: its boost is the number More hot water,
         register 40698. It is suggested where no lux switch is found and nibe_heatpump made the
         chosen offset entity too, for the same pump. Otherwise the owner selects it.
-
-        An IVT's extra hot water is the switch of the pump whose room setting was picked.
         """
-        ivt_boost = ivt_entities(self.hass, self._data.get(CONF_NIBE_ENTITY, "")).get(
-            "hot_water_boost"
-        )
-        if ivt_boost and not ivt_boost.disabled:
-            return [ivt_boost.entity_id]
-
         entities = []
         numbers = []
         ent_reg = er.async_get(self.hass)
