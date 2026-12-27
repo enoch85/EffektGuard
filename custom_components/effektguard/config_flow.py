@@ -170,18 +170,6 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         # Discover NIBE entities (but don't abort if none found - entities may still load)
         nibe_entities = self._discover_nibe_entities()
 
-        # Build helpful description based on discovery results
-        if nibe_entities:
-            info_msg = f"Found {len(nibe_entities)} NIBE offset entity(ies). Select the heating curve offset control."
-        else:
-            info_msg = (
-                "No NIBE offset entities auto-detected. "
-                "If your NIBE integration (MyUplink, nibe_heatpump, Modbus) just "
-                "loaded, wait a moment and try again. Otherwise, manually select "
-                "the number entity that controls the heating curve offset "
-                "(register 47011 on F-series)."
-            )
-
         return self.async_show_form(
             step_id="nibe",
             data_schema=vol.Schema(
@@ -195,10 +183,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
-            description_placeholders={
-                "nibe_count": str(len(nibe_entities)),
-                "info": info_msg,
-            },
+            description_placeholders={"nibe_count": str(len(nibe_entities))},
         )
 
     async def async_step_ivt(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -264,24 +249,11 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             selector.BooleanSelector()
         )
 
-        # Create description message
-        if gespot_entities:
-            detection_msg = f"Auto-detected {len(gespot_entities)} spot price sensor(s)"
-            if auto_detected_gespot:
-                detection_msg += f". Selected: {auto_detected_gespot.split('.')[-1]}"
-        else:
-            detection_msg = (
-                "No spot price sensors detected. Please configure a spot price integration first."
-            )
-
         return self.async_show_form(
             step_id="gespot",
             data_schema=vol.Schema(schema_dict),
             errors=errors,
-            description_placeholders={
-                "gespot_count": str(len(gespot_entities)),
-                "detection_info": detection_msg,
-            },
+            description_placeholders={"gespot_count": str(len(gespot_entities))},
         )
 
     async def async_step_model(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

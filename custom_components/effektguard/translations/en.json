@@ -3,7 +3,7 @@
     "step": {
       "nibe": {
         "title": "Configure NIBE Integration",
-        "description": "Select the number entity that controls your heating curve offset.\n\n{info}\n\nWorks with MyUplink (cloud), nibe_heatpump (local Modbus/NibeGW), or a template number wrapping modbus.write_register.",
+        "description": "Select the number entity that controls your heating curve offset.\n\nLikely entities found: {nibe_count}. If the right one is missing, your NIBE integration may still be loading: wait a moment and try again. You can also pick one that is not counted here.\n\nWorks with MyUplink (cloud), nibe_heatpump (local Modbus/NibeGW), or a template number wrapping modbus.write_register.",
         "data": {
           "nibe_entity": "NIBE Heating Curve Offset Entity"
         },
@@ -25,7 +25,7 @@
       },
       "gespot": {
         "title": "Configure Spot Price Integration",
-        "description": "Optionally configure spot price for 15-minute price optimization.\n\n{detection_info}\n\n**Recommended:** Use `current_price` sensor for real-time quarter-hour pricing.",
+        "description": "Choose GE-Spot's `current_price` sensor for your electricity area.\n\nPossible price sensors: {gespot_count}. If yours is missing, clear the suggestion or leave the field empty. You can pick the sensor later under Reconfigure. Until then, EffektGuard does not follow the price.",
         "data": {
           "gespot_entity": "Spot Price Sensor (Current Price Recommended)",
           "enable_price_optimization": "Enable price optimization"
@@ -44,6 +44,9 @@
         "data": {
           "weather_entity": "Weather Entity",
           "enable_peak_protection": "Enable peak protection"
+        },
+        "data_description": {
+          "weather_entity": "Pick one with an hourly forecast for your home. If it is left empty, EffektGuard cannot see colder or warmer days coming."
         }
       },
       "optional_sensors": {
@@ -329,6 +332,19 @@
         "interquartile_mean": "Interquartile mean (recommended)",
         "median": "Median",
         "average": "Average"
+      }
+    },
+    "optimization_mode": {
+      "options": {
+        "comfort": "Comfort",
+        "balanced": "Balanced",
+        "savings": "Savings"
+      }
+    },
+    "dhw_schedules": {
+      "options": {
+        "morning": "Morning heating",
+        "evening": "Evening heating"
       }
     }
   }

@@ -190,6 +190,7 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                                     OPTIMIZATION_MODE_SAVINGS,
                                 ],
                                 mode=selector.SelectSelectorMode.DROPDOWN,
+                                translation_key=CONF_OPTIMIZATION_MODE,
                             )
                         ),
                         vol.Optional(
@@ -275,12 +276,10 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                             default=default_schedules,
                         ): selector.SelectSelector(
                             selector.SelectSelectorConfig(
-                                options=[
-                                    {"value": "morning", "label": "Morning heating"},
-                                    {"value": "evening", "label": "Evening heating"},
-                                ],
+                                options=["morning", "evening"],
                                 mode=selector.SelectSelectorMode.LIST,
                                 multiple=True,
+                                translation_key="dhw_schedules",
                             )
                         ),
                         vol.Optional(

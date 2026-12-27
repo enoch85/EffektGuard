@@ -151,12 +151,10 @@ class TestConfigFlowNibeStep:
 
         result = await config_flow.async_step_nibe()
 
-        # Should show form with warning message, not abort
+        # Should show form and say that none was found, not abort
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "nibe"
-        # Check for warning content, not emoji (to avoid Unicode issues)
-        assert "No NIBE offset entities auto-detected" in result["description_placeholders"]["info"]
-        assert "MyUplink, nibe_heatpump, Modbus" in result["description_placeholders"]["info"]
+        assert result["description_placeholders"] == {"nibe_count": "0"}
 
     async def test_nibe_step_valid_submission(self, mock_hass):
         """Test valid NIBE entity submission proceeds to spot price step."""

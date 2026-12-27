@@ -3,7 +3,7 @@
     "step": {
       "nibe": {
         "title": "Konfigurer NIBE-integration",
-        "description": "Vælg number-entiteten der styrer din varmekurves forskydning.\n\n{info}\n\nVirker med MyUplink (sky), nibe_heatpump (lokal Modbus/NibeGW) eller et template-number omkring modbus.write_register.",
+        "description": "Vælg number-entiteten der styrer din varmekurves forskydning.\n\nSandsynlige entiteter: {nibe_count}. Mangler den rigtige, er NIBE-integrationen måske stadig ved at starte: vent et øjeblik, og prøv igen. Du kan også vælge en entitet, der ikke er talt med.\n\nVirker med MyUplink (sky), nibe_heatpump (lokal Modbus/NibeGW) eller et template-number omkring modbus.write_register.",
         "data": {
           "nibe_entity": "NIBE Varmekurvejusteringsenhed"
         },
@@ -25,7 +25,7 @@
       },
       "gespot": {
         "title": "Konfigurer spotpris-integration",
-        "description": "Valgfrit konfigurer spotpris til 15-minutters prisoptimering.\n\n{detection_info}\n\n**Anbefalet:** Brug `current_price` sensor til realtids kvarterspriser.",
+        "description": "Vælg GE-Spots `current_price`-sensor for dit elområde.\n\nMulige prissensorer: {gespot_count}. Mangler din, så ryd forslaget, eller lad feltet være tomt. Du kan vælge sensoren senere under Genkonfigurér. Indtil da tager EffektGuard ikke højde for elprisen.",
         "data": {
           "gespot_entity": "Spotpris-sensor (Current Price Anbefalet)",
           "enable_price_optimization": "Aktiver prisoptimering"
@@ -37,6 +37,9 @@
         "data": {
           "weather_entity": "Vejrenhed",
           "enable_peak_protection": "Aktiver effektbeskyttelse"
+        },
+        "data_description": {
+          "weather_entity": "Vælg en med timeprognose for dit hjem. Er feltet tomt, kan EffektGuard ikke se, at det bliver koldere eller varmere."
         }
       },
       "model": {
@@ -316,11 +319,11 @@
   "issues": {
     "no_price_source": {
       "title": "Ingen elpriskilde",
-      "description": "EffektGuard mangler elprisdata, så prisoptimeringen kører ikke - varmekurven styres kun af komfort og sikkerhed. Vælg en GE-Spot-prissensor under Omkonfigurer på EffektGuard-integrationen for at aktivere den."
+      "description": "EffektGuard mangler elprisdata, så prisoptimeringen kører ikke - varmekurven styres kun af komfort og sikkerhed. Vælg en GE-Spot-prissensor under Genkonfigurér på EffektGuard-integrationen for at aktivere den."
     },
     "no_dhw_control_entity": {
       "title": "Ingen entitet til varmtvandsstyring",
-      "description": "EffektGuard styrer varmt vand ved at tænde og slukke pumpens midlertidige luksus eller ekstra varmt vand, og ingen entitet til det er konfigureret - varmtvandsoptimeringen kører IKKE, og en planlagt kørsel, som sensorerne viser, vil ikke ske. MyUplink har en kontakt til midlertidig luksus på F-seriens pumper (parameter 50004). På pumper i F-serien, SMO og VVM eksponerer den lokale integration nibe_heatpump i stedet Temporary Lux (register 48132) som en select-entitet, som EffektGuard ikke kan styre direkte: opret en input_boolean-hjælper og en automatisering, der sætter select-entiteten til \"ONE TIME INCREASE\", når hjælperen tændes, og til \"OFF\", når den slukkes. På S-seriens pumper aktiverer du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Bosch/Buderus Home Comfort har kontakten Ekstra varmt vand. Vælg kontakten, hjælperen eller number-entiteten under Omkonfigurer. Varmeoptimeringen påvirkes ikke."
+      "description": "EffektGuard styrer varmt vand ved at tænde og slukke pumpens midlertidige luksus eller ekstra varmt vand, og ingen entitet til det er konfigureret - varmtvandsoptimeringen kører IKKE, og en planlagt kørsel, som sensorerne viser, vil ikke ske. MyUplink har en kontakt til midlertidig luksus på F-seriens pumper (parameter 50004). På pumper i F-serien, SMO og VVM eksponerer den lokale integration nibe_heatpump i stedet Temporary Lux (register 48132) som en select-entitet, som EffektGuard ikke kan styre direkte: opret en input_boolean-hjælper og en automatisering, der sætter select-entiteten til \"ONE TIME INCREASE\", når hjælperen tændes, og til \"OFF\", når den slukkes. På S-seriens pumper aktiverer du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Bosch/Buderus Home Comfort har kontakten Ekstra varmt vand. Vælg kontakten, hjælperen eller number-entiteten under Genkonfigurér. Varmeoptimeringen påvirkes ikke."
     }
   },
   "selector": {
@@ -329,6 +332,19 @@
         "interquartile_mean": "Interkvartilt gennemsnit (anbefalet)",
         "median": "Median",
         "average": "Gennemsnit"
+      }
+    },
+    "optimization_mode": {
+      "options": {
+        "comfort": "Komfort",
+        "balanced": "Balanceret",
+        "savings": "Besparelser"
+      }
+    },
+    "dhw_schedules": {
+      "options": {
+        "morning": "Opvarmning om morgenen",
+        "evening": "Opvarmning om aftenen"
       }
     }
   }
