@@ -3,7 +3,7 @@
     "step": {
       "nibe": {
         "title": "Määritä NIBE-integraatio",
-        "description": "Valitse number-entiteetti joka ohjaa lämpökäyrän siirtymää.\n\n{info}\n\nToimii MyUplinkin (pilvi), nibe_heatpumpin (paikallinen Modbus/NibeGW) tai modbus.write_register-palvelua käyttävän template-numberin kanssa.",
+        "description": "Valitse number-entiteetti joka ohjaa lämpökäyrän siirtymää.\n\nTodennäköisiä entiteettejä: {nibe_count}. Jos oikea puuttuu, NIBE-integraatio saattaa vielä olla käynnistymässä: odota hetki ja yritä uudelleen. Voit valita myös entiteetin, jota ei laskettu mukaan.\n\nToimii MyUplinkin (pilvi), nibe_heatpumpin (paikallinen Modbus/NibeGW) tai modbus.write_register-palvelua käyttävän template-numberin kanssa.",
         "data": {
           "nibe_entity": "NIBE Lämmityskäyrän säätöyksikkö"
         },
@@ -25,7 +25,7 @@
       },
       "gespot": {
         "title": "Määritä spot-hinta-integraatio",
-        "description": "Määritä valinnainen spot-hinta 15 minuutin hintojen optimointiin.\n\n{detection_info}\n\n**Suositus:** Käytä `current_price` sensoria reaaliaikaiseen neljännesvuosihintaan.",
+        "description": "Valitse GE-Spotin `current_price`-sensori omalle hinta-alueellesi.\n\nMahdollisia hintasensoreita: {gespot_count}. Jos omasi puuttuu, poista ehdotus tai jätä kenttä tyhjäksi. Voit valita sensorin myöhemmin kohdassa Uudelleenmääritä. Siihen asti EffektGuard ei ota sähkön hintaa huomioon.",
         "data": {
           "gespot_entity": "Spot-hinta-sensori (Current Price Suositeltu)",
           "enable_price_optimization": "Ota käyttöön hintojen optimointi"
@@ -37,6 +37,9 @@
         "data": {
           "weather_entity": "Sääyksikkö",
           "enable_peak_protection": "Ota käyttöön tehon suojaus"
+        },
+        "data_description": {
+          "weather_entity": "Valitse sellainen, jolla on kotisi tuntiennuste. Jos kenttä jätetään tyhjäksi, EffektGuard ei näe ennalta sään kylmenemistä tai lämpenemistä."
         }
       },
       "model": {
@@ -316,11 +319,11 @@
   "issues": {
     "no_price_source": {
       "title": "Ei sähkön hintalähdettä",
-      "description": "EffektGuardilla ei ole sähkön hintatietoja, joten hintaoptimointi ei ole käynnissä - lämpökäyrää ohjataan vain mukavuuden ja turvallisuuden perusteella. Valitse GE-Spot-hintasensori EffektGuard-integraation uudelleenmäärityksessä ottaaksesi sen käyttöön."
+      "description": "EffektGuardilla ei ole sähkön hintatietoja, joten hintaoptimointi ei ole käynnissä - lämpökäyrää ohjataan vain mukavuuden ja turvallisuuden perusteella. Valitse GE-Spot-hintasensori EffektGuard-integraation kohdassa Uudelleenmääritä ottaaksesi sen käyttöön."
     },
     "no_dhw_control_entity": {
       "title": "Lämpimän veden ohjausentiteettiä ei löytynyt",
-      "description": "EffektGuard ohjaa lämmintä vettä kytkemällä pumpun väliaikaisen luksuksen tai lisälämpimän käyttöveden päälle ja pois, eikä sille ole määritetty entiteettiä - lämpimän veden optimointi EI ole käynnissä, eikä sensorien näyttämä ajastettu ajo toteudu. MyUplink tarjoaa väliaikaisen luksuksen kytkimen F-sarjan lämpöpumpuille (parametri 50004). F-sarjan, SMO- ja VVM-pumpuilla paikallinen nibe_heatpump-integraatio tuo sen sijaan Temporary Lux -rekisterin (48132) esiin select-entiteettinä, jota EffektGuard ei voi ohjata suoraan: luo input_boolean-apuri ja automaatio, joka asettaa select-entiteetin arvoon \"ONE TIME INCREASE\", kun apuri kytkeytyy päälle, ja arvoon \"OFF\", kun se kytkeytyy pois. S-sarjan pumpuilla ota käyttöön nibe_heatpump-integraation More hot water (40698), number-entiteetti. Bosch/Buderus Home Comfort -integraatiossa on kytkin Lisälämmin käyttövesi. Valitse kytkin, apuri tai number-entiteetti uudelleenmäärityksessä. Lämmityksen optimointiin tämä ei vaikuta."
+      "description": "EffektGuard ohjaa lämmintä vettä kytkemällä pumpun väliaikaisen luksuksen tai lisälämpimän käyttöveden päälle ja pois, eikä sille ole määritetty entiteettiä - lämpimän veden optimointi EI ole käynnissä, eikä sensorien näyttämä ajastettu ajo toteudu. MyUplink tarjoaa väliaikaisen luksuksen kytkimen F-sarjan lämpöpumpuille (parametri 50004). F-sarjan, SMO- ja VVM-pumpuilla paikallinen nibe_heatpump-integraatio tuo sen sijaan Temporary Lux -rekisterin (48132) esiin select-entiteettinä, jota EffektGuard ei voi ohjata suoraan: luo input_boolean-apuri ja automaatio, joka asettaa select-entiteetin arvoon \"ONE TIME INCREASE\", kun apuri kytkeytyy päälle, ja arvoon \"OFF\", kun se kytkeytyy pois. S-sarjan pumpuilla ota käyttöön nibe_heatpump-integraation More hot water (40698), number-entiteetti. Bosch/Buderus Home Comfort -integraatiossa on kytkin Lisälämmin käyttövesi. Valitse kytkin, apuri tai number-entiteetti kohdassa Uudelleenmääritä. Lämmityksen optimointiin tämä ei vaikuta."
     }
   },
   "selector": {
@@ -329,6 +332,19 @@
         "interquartile_mean": "Kvartiilivälin keskiarvo (suositeltu)",
         "median": "Mediaani",
         "average": "Keskiarvo"
+      }
+    },
+    "optimization_mode": {
+      "options": {
+        "comfort": "Mukavuus",
+        "balanced": "Tasapainotettu",
+        "savings": "Säästöt"
+      }
+    },
+    "dhw_schedules": {
+      "options": {
+        "morning": "Lämmitys aamulla",
+        "evening": "Lämmitys illalla"
       }
     }
   }
