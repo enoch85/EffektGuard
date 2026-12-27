@@ -137,7 +137,7 @@
           },
           "domestic_hot_water": {
             "name": "Varmt brugsvand (DHW)",
-            "description": "Planlæg hvornår det varme vand skal være klar, og hvor meget du har brug for",
+            "description": "Planlæg hvornår det varme vand skal være klar, og hvor varmt det skal være",
             "data": {
               "dhw_target_temp": "Varmtvand måltemperatur",
               "dhw_min_amount": "Mindste mængde varmt vand på det planlagte tidspunkt",

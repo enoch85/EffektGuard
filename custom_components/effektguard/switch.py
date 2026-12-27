@@ -23,12 +23,10 @@ from .const import (
     CONF_ENABLE_PEAK_PROTECTION,
     CONF_ENABLE_PRICE_OPTIMIZATION,
     CONF_ENABLE_WEATHER_PREDICTION,
-    CONF_HEAT_PUMP_MODEL,
-    DEFAULT_HEAT_PUMP_MODEL,
     DOMAIN,
 )
 from .coordinator import EffektGuardCoordinator
-from .models import HeatPumpModelRegistry
+from .features import has_feature
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +53,7 @@ class EffektGuardSwitchEntityDescription(SwitchEntityDescription):
     unit_of_measurement: None = None
     # EffektGuard specific
     config_key: str | None = None
+    feature: str | None = None  # Only for a pump that has it (features.py)
 
 
 SWITCHES: tuple[EffektGuardSwitchEntityDescription, ...] = (
@@ -99,6 +98,7 @@ SWITCHES: tuple[EffektGuardSwitchEntityDescription, ...] = (
         translation_key="airflow_optimization",
         icon="mdi:fan",
         config_key=CONF_ENABLE_AIRFLOW_OPTIMIZATION,
+        feature="airflow",
     ),
 )
 
@@ -111,28 +111,11 @@ async def async_setup_entry(
     """Set up EffektGuard switch entities from a config entry."""
     coordinator: EffektGuardCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # Check if heat pump supports exhaust airflow optimization
-    model_id = entry.data.get(CONF_HEAT_PUMP_MODEL, DEFAULT_HEAT_PUMP_MODEL)
-    supports_airflow = False
-    try:
-        model_profile = HeatPumpModelRegistry.get_model(model_id)
-        supports_airflow = getattr(model_profile, "supports_exhaust_airflow", False)
-    except ValueError:
-        _LOGGER.warning("Unknown heat pump model: %s, airflow optimization disabled", model_id)
-
-    # Filter switches based on heat pump capabilities
-    entities = []
-    for description in SWITCHES:
-        # Only show airflow optimization switch for exhaust air heat pumps
-        if description.key == "airflow_optimization" and not supports_airflow:
-            _LOGGER.debug(
-                "Hiding airflow optimization switch - model %s does not support exhaust airflow",
-                model_id,
-            )
-            continue
-        entities.append(EffektGuardSwitch(coordinator, entry, description))
-
-    async_add_entities(entities)
+    async_add_entities(
+        EffektGuardSwitch(coordinator, entry, description)
+        for description in SWITCHES
+        if has_feature(coordinator.heat_pump_model, description.feature)
+    )
 
 
 class EffektGuardSwitch(CoordinatorEntity, SwitchEntity):

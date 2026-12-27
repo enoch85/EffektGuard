@@ -34,6 +34,12 @@ offset 0, and each step of offset is 0.9 °C more or less, rounded to half degre
 - Without a room unit the pump gives no room temperature. Pick your own room sensors under
   "Additional indoor temperature sensors", or EffektGuard can't see that a room is too cold.
 
+## What an IVT does not show
+
+The setting "Minimum Hot Water at Scheduled Time" and the sensor Compressor Health Status: this pump
+reports no minutes of hot water, and gives its compressor's speed in percent instead of Hz. If the
+sensor was there before, Home Assistant keeps it as unavailable until you delete it.
+
 ## Not seen on a real pump yet
 
 A defrost, and the electric heater starting while the pump heats the house. EffektGuard assumes that

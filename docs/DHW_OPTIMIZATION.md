@@ -22,7 +22,7 @@ Options (Configure, section "Domestic Hot Water (DHW)"):
 | Option | Range | Default |
 |---|---|---|
 | DHW target temperature | 45-60 °C | 50 °C |
-| Minimum hot water at scheduled time | 1-30 min | 5 min |
+| Minimum hot water at scheduled time (NIBE only) | 1-30 min | 5 min |
 | Morning heating, evening heating | each on or off | both on |
 | Morning availability hour | 00:00-23:00 | 07:00 |
 | Evening availability hour | 00:00-23:00 | 18:00 |

@@ -137,7 +137,7 @@
           },
           "domestic_hot_water": {
             "name": "Varmvatten (DHW)",
-            "description": "Schemalägg när varmvattnet ska vara klart och hur mycket du behöver",
+            "description": "Schemalägg när varmvattnet ska vara klart och hur varmt det ska vara",
             "data": {
               "dhw_target_temp": "Varmvatten måltemperatur",
               "dhw_min_amount": "Minsta mängd varmvatten vid schemalagd tid",

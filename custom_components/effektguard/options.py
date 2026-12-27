@@ -23,7 +23,6 @@ from .const import (
     DEFAULT_DHW_EVENING_HOUR,
     DEFAULT_DHW_MORNING_HOUR,
     DEFAULT_DHW_TARGET_TEMP,
-    DEFAULT_HEAT_PUMP_MODEL,
     DEFAULT_OPTIMIZATION_MODE,
     DEFAULT_THERMAL_MASS,
     DEFAULT_TOLERANCE,
@@ -39,6 +38,7 @@ from .const import (
     OPTIMIZATION_MODE_SAVINGS,
     TEMP_STEP,
 )
+from .features import has_feature
 from .models import HeatPumpModelRegistry
 
 if TYPE_CHECKING:
@@ -172,6 +172,28 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
         if self.config_entry.options.get("dhw_evening_enabled", True):
             default_schedules.append("evening")
 
+        model = HeatPumpModelRegistry.get_model_or_default(
+            self.config_entry.data.get(CONF_HEAT_PUMP_MODEL)
+        )
+        hot_water_minutes = {}
+        if has_feature(model, "hot_water_minutes"):
+            hot_water_minutes[
+                vol.Optional(
+                    CONF_DHW_MIN_AMOUNT,
+                    default=self.config_entry.options.get(
+                        CONF_DHW_MIN_AMOUNT, DHW_MIN_AMOUNT_DEFAULT
+                    ),
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=DHW_MIN_AMOUNT_MIN,
+                    max=DHW_MIN_AMOUNT_MAX,
+                    step=1,
+                    mode=selector.NumberSelectorMode.SLIDER,
+                    unit_of_measurement="min",
+                )
+            )
+
         schema_dict = {
             # Optimization Settings Section
             vol.Required("optimization_settings"): section(
@@ -257,20 +279,7 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
                                 unit_of_measurement="°C",
                             )
                         ),
-                        vol.Optional(
-                            CONF_DHW_MIN_AMOUNT,
-                            default=self.config_entry.options.get(
-                                CONF_DHW_MIN_AMOUNT, DHW_MIN_AMOUNT_DEFAULT
-                            ),
-                        ): selector.NumberSelector(
-                            selector.NumberSelectorConfig(
-                                min=DHW_MIN_AMOUNT_MIN,
-                                max=DHW_MIN_AMOUNT_MAX,
-                                step=1,
-                                mode=selector.NumberSelectorMode.SLIDER,
-                                unit_of_measurement="min",
-                            )
-                        ),
+                        **hot_water_minutes,
                         vol.Optional(
                             "dhw_schedules",
                             default=default_schedules,
@@ -310,16 +319,7 @@ class EffektGuardOptionsFlow(config_entries.OptionsFlow):
             ),
         }
 
-        # Only show airflow section for exhaust air heat pumps (F750, F730)
-        model_id = self.config_entry.data.get(CONF_HEAT_PUMP_MODEL, DEFAULT_HEAT_PUMP_MODEL)
-        supports_airflow = False
-        try:
-            model_profile = HeatPumpModelRegistry.get_model(model_id)
-            supports_airflow = getattr(model_profile, "supports_exhaust_airflow", False)
-        except ValueError:
-            _LOGGER.debug("Unknown heat pump model: %s", model_id)
-
-        if supports_airflow:
+        if has_feature(model, "airflow"):
             schema_dict[vol.Required("airflow_optimization")] = section(
                 vol.Schema(
                     {

@@ -137,7 +137,7 @@
           },
           "domestic_hot_water": {
             "name": "Lämmin käyttövesi (DHW)",
-            "description": "Ajoita milloin lämpimän veden tulee olla valmiina ja kuinka paljon sitä tarvitset",
+            "description": "Ajoita milloin lämpimän veden tulee olla valmiina ja kuinka lämmintä sen tulee olla",
             "data": {
               "dhw_target_temp": "Lämpimän veden tavoitelämpötila",
               "dhw_min_amount": "Vähimmäismäärä lämmintä vettä ajoitettuna ajankohtana",
