@@ -52,9 +52,6 @@ def _coordinator(power_entity: str | None) -> EffektGuardCoordinator:
     nibe = create_mock_pump()
     nibe._power_sensor_entity = power_entity
     nibe.power_sensor_entity = power_entity
-    nibe.calculate_power_from_currents.side_effect = lambda p1, p2, p3: (
-        240 * (p1 + (p2 or 0) + (p3 or 0)) * 0.95 / 1000 if p1 is not None else None
-    )
 
     entry = MagicMock()
     entry.data = {}

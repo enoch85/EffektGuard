@@ -25,6 +25,7 @@ def coordinator() -> EffektGuardCoordinator:
     coord._first_successful_update = False
     coord._control_lock = asyncio.Lock()  # a read waits for a control cycle in flight
     coord._startup_grace_attempts = 0
+    coord.current_offset = None
     coord._schedule_aligned_refresh = MagicMock()
     coord.hass = MagicMock()
     coord.entry = MagicMock()

@@ -336,7 +336,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         self._learning_store_lock = asyncio.Lock()
 
         # State tracking
-        self.current_offset: float = 0.0
+        self.current_offset: float | None = None  # None until the pump answers or takes one
         self.last_applied_offset: float | None = None  # Last offset written to NIBE
         self.last_offset_timestamp: datetime | None = None  # When offset was last applied
         # Daily high-water mark (display + diagnostics). Monotonically non-decreasing
@@ -1277,7 +1277,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                     "price": None,
                     "weather": None,
                     "decision": None,
-                    "offset": 0.0,
+                    "offset": self.current_offset,
                     "peak_today": 0.0,
                     "peak_this_month": 0.0,
                     "startup_pending": True,  # Flag for entities to show proper status
@@ -1823,24 +1823,17 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 dhw_decision = dhw_result.decision
         else:
             # DHW sensor not available - provide basic recommendation
-            if nibe_data:
-                _LOGGER.warning(
-                    "DHW sensor (%s) not found - ensure your %s integration exposes %s or "
-                    "select it manually via Reconfigure in EffektGuard",
-                    self.nibe.sensor_names["dhw_top_temp"],
-                    self.nibe.manufacturer,
-                    self.nibe.tank_hint,
-                )
-                dhw_recommendation = (
-                    f"DHW sensor not found - check {self.nibe.manufacturer} integration"
-                )
-                dhw_planning_summary = "DHW sensor not found"
-                dhw_planning_details = {}
-            else:
-                _LOGGER.warning("NIBE data not available")
-                dhw_recommendation = "NIBE data unavailable"
-                dhw_planning_summary = "NIBE data unavailable"
-                dhw_planning_details = {}
+            _LOGGER.warning(
+                "DHW sensor (%s) not found - ensure your %s integration exposes %s or "
+                "select it manually via Reconfigure in EffektGuard",
+                self.nibe.sensor_names["dhw_top_temp"],
+                self.nibe.manufacturer,
+                self.nibe.tank_hint,
+            )
+            dhw_recommendation = (
+                f"DHW sensor not found - check {self.nibe.manufacturer} integration"
+            )
+            dhw_planning_summary = "DHW sensor not found"
 
         # Apply DHW control (if hot water optimization enabled) - with or without a decision: no
         # decision (no tank reading, or the optimiser failed) stops a boost the optimiser started.
