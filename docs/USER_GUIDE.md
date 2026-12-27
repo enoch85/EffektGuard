@@ -66,7 +66,9 @@ how much it counts, and why. `Spot Price +3.5@0.80 (very cheap night → +1.7, p
 pre-heat +2.0, room 0.7°C over → -0.2)` asks for +3.5 °C and counts 0.80. Its details show one part
 per line. After a restart it waits a cycle or two before changing anything.
 
-Disabling or removing EffektGuard puts the pump back on its normal curve, as Off does.
+Disabling or removing EffektGuard puts the pump back on its normal curve, as Off does. If you remove
+it, the next setup starts from zero: this month's peaks, the price-timing comparison and all it has
+learned about your house are gone. Disabling keeps them.
 
 ## Settings
 

@@ -272,14 +272,15 @@ class EffectStore(Store):
 class EffectManager:
     """Manage effect tariff optimization on 15-minute billing periods."""
 
-    def __init__(self, hass: HomeAssistant):
+    def __init__(self, hass: HomeAssistant, storage_key: str = STORAGE_KEY):
         """Initialize effect manager.
 
         Args:
             hass: Home Assistant instance for storage
+            storage_key: The file of the setup that the peaks belong to
         """
         self.hass = hass
-        self._store = EffectStore(hass, EFFECT_STORAGE_VERSION, STORAGE_KEY)
+        self._store = EffectStore(hass, EFFECT_STORAGE_VERSION, storage_key)
         self._monthly_peaks: list[PeakEvent] = []  # Top 3 peaks this month
         self._current_peak: float = 0.0
 

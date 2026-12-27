@@ -100,7 +100,7 @@ thermal mass. Nothing learned changes it.
 
 ## Storage
 
-`Store(hass, 1, "effektguard_learned_data")`: saved at most hourly when something changed, and on
+`Store(hass, 1, "effektguard_learned_data.<entry id>")`: saved at most hourly when something changed, and on
 shutdown. The predictor and the price-timing comparison also have a save of their own, at most every
 5 minutes. Keys: `version`,
 `last_updated`, `last_offset`, `thermal_model` (the thermal mass, the full bounded hourly
@@ -111,3 +111,8 @@ A restart restores the hourly history and its observation timestamp, the predict
 and the weather patterns. The room forecast is fitted again from the same history; the owner's
 current thermal mass setting still takes precedence. Keys an older version stored
 and this one no longer reads are ignored.
+
+Every setup has this file and one for the month's peaks, `effektguard_state.<entry id>`. Removing
+EffektGuard deletes both. A cycle that ends after that saves once more and leaves a file. A new setup
+never reads it. A setup made with v1.0.2 or older keeps its two files without an id, which all setups
+shared then (`utils/stored_as.py`).
