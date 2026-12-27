@@ -1,11 +1,11 @@
 """NIBE heat pump model profiles.
 
 Supported models:
-- F730: 6kW ASHP (widely used, replaced by F735 in current lineup)
-- F750: 8kW ASHP (widely used, not in current NIBE lineup)
+- F730: exhaust air (widely used, replaced by F735 in current lineup)
+- F750: exhaust air (widely used, not in current NIBE lineup)
 - F1155: 4-12kW GSHP mid-range (F-series, local Modbus/NibeGW users - issue #18)
 - F1255: the F1155 with a water heater built in
-- F2040: 12-16kW ASHP (widely used, not in current NIBE lineup)
+- F2040: air/water (widely used, not in current NIBE lineup)
 - S1155: 3-12kW GSHP mid-range (VERIFIED - current NIBE model)
 - S735: exhaust air, S-series (current NIBE model)
 """

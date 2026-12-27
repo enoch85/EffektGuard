@@ -109,7 +109,7 @@ class TestNibeF750Profile:
         """Test basic F750 attributes."""
         assert f750.model_name == "F750"
         assert f750.manufacturer == "NIBE"
-        assert f750.model_type == "F-series ASHP"
+        assert f750.model_type == "F-series EAHP"
         assert f750.modulation_type == "inverter"
         assert f750.supports_modulation is True
 

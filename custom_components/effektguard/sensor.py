@@ -855,7 +855,13 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
             # Show all temperature sources and calculation method
             if "nibe" in self.coordinator.data:
                 nibe_data = self.coordinator.data["nibe"]
-                if nibe_data and hasattr(nibe_data, "indoor_temp"):
+                if nibe_data and not getattr(nibe_data, "indoor_temp_valid", True):
+                    attrs["sensor_count"] = 0
+                    attrs["note"] = (
+                        "No room sensor can be read. This is a placeholder, not your room's "
+                        "temperature. Pick your room sensors under Reconfigure."
+                    )
+                elif nibe_data and hasattr(nibe_data, "indoor_temp"):
                     pump_sensor = self._pump_sensor("indoor_temp")
                     attrs[slugify(pump_sensor)] = nibe_data.indoor_temp
 
@@ -1156,21 +1162,17 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
                 return attrs
             config = config_entry.data
 
-            # Degree minutes status
-            dm_entity = config.get("degree_minutes_entity")
-            if dm_entity:
-                dm_state = self.coordinator.hass.states.get(dm_entity)
+            # Degree minutes status: read from a sensor, or computed by the adapter of an IVT
+            nibe_data = self.coordinator.data.get("nibe")
+            if nibe_data:
+                dm_entity = nibe_data.degree_minutes_entity
                 attrs["degree_minutes"] = {
-                    "status": "detected" if dm_state else "configured_but_unavailable",
+                    "status": "detected" if dm_entity else "computed",
                     "entity": dm_entity,
-                    "value": dm_state.state if dm_state else None,
+                    "value": nibe_data.degree_minutes,
                 }
             else:
-                attrs["degree_minutes"] = {
-                    "status": "estimated",
-                    "entity": None,
-                    "note": "Using thermal model estimation",
-                }
+                attrs["degree_minutes"] = {"status": "unavailable", "entity": None, "value": None}
 
             # Power meter status
             power_entity = config.get("power_sensor_entity")

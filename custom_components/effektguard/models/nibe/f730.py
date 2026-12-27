@@ -1,6 +1,6 @@
 """NIBE F730 heat pump profile.
 
-6kW ASHP - Smaller model for 80-120m² houses or well-insulated properties.
+EXHAUST-AIR heat pump for 80-120m² houses or well-insulated properties.
 """
 
 from dataclasses import dataclass
@@ -47,7 +47,7 @@ F730_SOURCE = (
 @HeatPumpModelRegistry.register("nibe_f730")
 @dataclass
 class NibeF730Profile(HeatPumpProfile):
-    """NIBE F730 6kW Air Source Heat Pump.
+    """NIBE F730 EXHAUST-AIR heat pump.
 
     **Target Market**: 80-120m² or well-insulated houses
     **Electrical**: Single-phase 16A or 3-phase
@@ -55,8 +55,8 @@ class NibeF730Profile(HeatPumpProfile):
 
     model_name: str = "F730"
     manufacturer: str = "NIBE"
-    model_type: str = "F-series ASHP"
-    setup_note: str = "6kW ASHP"
+    model_type: str = "F-series EAHP"
+    setup_note: str = "exhaust air"
 
     # SOURCED: F730 Installer Manual, menu 4.9.3 "start addition" factory default -700,
     # same additive-heat control as the F750.

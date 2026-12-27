@@ -21,7 +21,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from ..const import CONF_WEATHER_ENTITY, WEATHER_FORECAST_PERIOD_HOURS
+from ..const import (
+    CONF_WEATHER_ENTITY,
+    UPDATE_INTERVAL_MINUTES,
+    WEATHER_FORECAST_PERIOD_HOURS,
+)
+from ..utils.time_utils import control_cycle
 
 if TYPE_CHECKING:
     from ..models.types import AdapterConfigDict
@@ -65,6 +70,7 @@ class WeatherAdapter:
         self._next_random_attempt: datetime | None = None  # Next scheduled random attempt
         # An outage is reported when it begins and when it ends, not on every cycle it lasts.
         self._entity_unavailable: bool = False
+        self._empty_since: datetime | None = None  # When the answers began to have no forecast
 
     def _schedule_next_random_attempt(self) -> None:
         """Schedule next random forecast attempt within the next hour.
@@ -90,10 +96,10 @@ class WeatherAdapter:
         - OpenWeatherMap: requires weather.get_forecasts service call
         - AccuWeather: forecast attribute
 
-        Implements smart retry logic:
-        - If forecast unavailable, retry at random times each hour
-        - Checks before calling to avoid unnecessary API calls
-        - Rate limiting to prevent API abuse
+        After a restart the entity, or its forecast, can be there later than EffektGuard: it is asked
+        for again at the next cycle. A call that fails, or that has had no forecast for a whole
+        update interval, is tried again at random times each hour. Each call can make the weather
+        integration ask its provider, so nothing in between asks: no other refresh, no command.
 
         Returns:
             WeatherData with forecast, or None if unavailable
@@ -115,9 +121,6 @@ class WeatherAdapter:
                 state.state if state else "missing",
             )
             self._entity_unavailable = True
-            # Schedule next random attempt if not already scheduled
-            if self._next_random_attempt is None:
-                self._schedule_next_random_attempt()
             return None
         if self._entity_unavailable:
             _LOGGER.info("Weather entity %s is available again", self._weather_entity)
@@ -146,6 +149,11 @@ class WeatherAdapter:
 
         # If no forecast attribute, try service call (OpenWeatherMap, etc.)
         if not forecast_raw:
+            asked = self._last_service_call_time
+            if self._empty_since and control_cycle(asked) == control_cycle(now):
+                _LOGGER.debug("No forecast from %s yet, asked in this cycle", self._weather_entity)
+                return None
+
             # Check if we should attempt service call now
             # Conditions:
             # 1. No next attempt scheduled (first try), OR
@@ -190,28 +198,14 @@ class WeatherAdapter:
                 # Response format: {entity_id: {"forecast": [...]}}
                 if forecast_data and self._weather_entity in forecast_data:
                     forecast_raw = forecast_data[self._weather_entity].get("forecast", [])
-                    if forecast_raw:
-                        _LOGGER.debug(
-                            "Weather forecast retrieved via service call: %d hours",
-                            len(forecast_raw),
-                        )
-                        # Success! Reset random attempt timer
-                        self._next_random_attempt = None
-                        source_method = "service_call"
-                    else:
-                        _LOGGER.warning(
-                            "Service call succeeded but returned no forecast data. Response: %s",
-                            forecast_data,
-                        )
-                        # Schedule next random attempt
-                        self._schedule_next_random_attempt()
-                else:
-                    _LOGGER.warning(
-                        "Service call succeeded but returned no forecast data. Response: %s",
-                        forecast_data,
+                if forecast_raw:
+                    _LOGGER.debug(
+                        "Weather forecast retrieved via service call: %d hours",
+                        len(forecast_raw),
                     )
-                    # Schedule next random attempt
-                    self._schedule_next_random_attempt()
+                    # Success! Reset random attempt timer
+                    self._next_random_attempt = None
+                    source_method = "service_call"
             except (
                 HomeAssistantError,
                 AttributeError,
@@ -239,6 +233,12 @@ class WeatherAdapter:
                 return None
 
         if not forecast_raw:
+            # Timed, not counted: the second cycle can come seconds after the first
+            self._empty_since = self._empty_since or now
+            if now - self._empty_since < timedelta(minutes=UPDATE_INTERVAL_MINUTES):
+                _LOGGER.debug("No forecast from %s yet", self._weather_entity)
+                return None
+            self._schedule_next_random_attempt()
             _LOGGER.warning(
                 "No forecast data available from %s. "
                 "Possible reasons: "
@@ -251,6 +251,7 @@ class WeatherAdapter:
                 self._weather_entity,
             )
             return None
+        self._empty_since = None
 
         # Parse forecast hours
         forecast_hours = []

@@ -296,11 +296,11 @@ class TestConfigFlowModelStep:
 
         assert list(options.items()) == [
             ("ivt_airx_409", "IVT AirX 409 (9kW ASHP)"),
-            ("nibe_f730", "NIBE F730 (6kW ASHP)"),
-            ("nibe_f750", "NIBE F750 (8kW ASHP - Most Common)"),
+            ("nibe_f730", "NIBE F730 (exhaust air)"),
+            ("nibe_f750", "NIBE F750 (exhaust air)"),
             ("nibe_f1155", "NIBE F1155 (GSHP)"),
             ("nibe_f1255", "NIBE F1255 (GSHP)"),
-            ("nibe_f2040", "NIBE F2040 (12-16kW ASHP)"),
+            ("nibe_f2040", "NIBE F2040 (air/water)"),
             ("nibe_s1155", "NIBE S1155 (GSHP)"),
             ("nibe_s735", "NIBE S735 (exhaust air)"),
         ]
