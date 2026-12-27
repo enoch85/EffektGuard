@@ -5,12 +5,14 @@ from unittest.mock import patch
 import pytest
 import voluptuous as vol
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 from conftest import add_ivt
 from custom_components.effektguard.config_flow import EffektGuardConfigFlow
 from custom_components.effektguard.const import (
     CONF_BASE_ROOM_SETPOINT,
+    CONF_DEGREE_MINUTES_ENTITY,
     CONF_HEAT_PUMP_MODEL,
     CONF_NIBE_ENTITY,
     CONF_NIBE_TEMP_LUX_ENTITY,
@@ -77,17 +79,37 @@ async def test_an_ivt_needs_its_integration_first(hass):
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "ivt_not_found")
 
 
-async def test_the_last_step_suggests_the_pumps_own_boost(hass):
-    ivt = add_ivt(hass)
-
-    form = await flow_for(hass, **{CONF_NIBE_ENTITY: ivt["offset"]}).async_step_optional_sensors()
-
-    suggested = {
+async def suggested_in_the_last_step(flow):
+    form = await flow.async_step_optional_sensors()
+    return {
         str(field): field.description["suggested_value"]
         for field in form["data_schema"].schema
         if field.description
     }
-    assert suggested == {CONF_NIBE_TEMP_LUX_ENTITY: ivt["hot_water_boost"]}
+
+
+@pytest.mark.parametrize("its_boost_is", ["on", "turned off", "not there"])
+async def test_the_last_step_suggests_nothing_of_another_pump(hass, its_boost_is):
+    """A NIBE in the same home: the IVT would be controlled by its degree minutes, and a hot-water
+    boost would start on it. Nor of another IVT."""
+    a_nibes = {
+        CONF_DEGREE_MINUTES_ENTITY: "sensor.f750_degree_minutes_40940",
+        CONF_NIBE_TEMP_LUX_ENTITY: "switch.f750_temporary_lux",
+    }
+    for entity_id in a_nibes.values():
+        hass.states.async_set(entity_id, "0")
+    add_ivt(hass, gateway="100")
+    ivt = add_ivt(hass, turned_off=("hot_water_boost",) if its_boost_is == "turned off" else ())
+    if its_boost_is == "not there":
+        er.async_get(hass).async_remove(ivt["hot_water_boost"])
+    flow = flow_for(hass)
+    form = await flow.async_step_model(AIRX_409)
+    await flow.async_step_ivt(form["data_schema"]({CONF_NIBE_ENTITY: ivt["offset"]}))
+
+    own = {CONF_NIBE_TEMP_LUX_ENTITY: ivt["hot_water_boost"]} if its_boost_is == "on" else {}
+    assert await suggested_in_the_last_step(flow) == own
+    f750 = {CONF_HEAT_PUMP_MODEL: "nibe_f750", CONF_NIBE_ENTITY: A_CURVE_OFFSET}
+    assert await suggested_in_the_last_step(flow_for(hass, **f750)) == a_nibes
 
 
 async def test_reconfigure_keeps_the_brand_and_changes_the_base(hass):
