@@ -8,11 +8,14 @@ driving weather compensation to minimum offset in winter. Conversion must happen
 the unknown-value marker check, so a raw -32768 marker is dropped, not converted.
 """
 
-from unittest.mock import MagicMock
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.core import State
 
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
+from custom_components.effektguard.optimization.dhw_optimizer import IntelligentDHWScheduler
 
 OUTDOOR = "sensor.nibe_bt1_outdoor"
 SUPPLY = "sensor.nibe_bt25_supply"
@@ -101,13 +104,14 @@ class TestFahrenheitIsConvertedToCelsius:
         assert state.indoor_temp == pytest.approx(20.6)
 
     @pytest.mark.asyncio
-    async def test_missing_unit_is_assumed_celsius(self):
+    @pytest.mark.parametrize("unit", [None, "degC", ["°C"]], ids=["none", "unknown", "a list"])
+    async def test_missing_unit_is_assumed_celsius(self, unit):
         """Modbus/template sensors often carry no unit. Celsius is the right assumption."""
         adapter = build_adapter(
             {
-                OUTDOOR: ("-8.4", None),
-                SUPPLY: ("38.2", None),
-                INDOOR: ("20.6", None),
+                OUTDOOR: ("-8.4", unit),
+                SUPPLY: ("38.2", unit),
+                INDOOR: ("20.6", unit),
                 DEGREE_MINUTES: ("-420", None),
                 OFFSET: ("0", None),
             }
@@ -139,3 +143,78 @@ class TestFahrenheitIsConvertedToCelsius:
         # The marker must be treated as "no reading", not converted into a temperature.
         assert state.indoor_temp_valid is False
         assert state.indoor_temp > 0  # the placeholder, not -18204
+
+
+@pytest.mark.parametrize("unit", ["°F", "F"])
+@pytest.mark.parametrize(
+    "celsius, fahrenheit, kw, starts",
+    [
+        (("-10", "50"), ("14", "122"), 7.2917, False),
+        (("1", "55"), ("33.8", "131"), 6.0, True),
+        (("-1.9444444444444444", "51.72222222222222"), ("28.5", "125.1"), 6.0001, False),
+    ],
+    ids=["above the limit", "at the limit", "just above it"],
+)
+async def test_the_power_estimate_decides_the_same_in_both_units(
+    celsius, fahrenheit, kw, starts, unit
+):
+    """Without a power reading it decides whether hot water may start: above 6 kW it waits."""
+    now = datetime(2026, 1, 15, 10, 0, tzinfo=timezone.utc)
+    scheduler = IntelligentDHWScheduler()
+    scheduler.last_legionella_boost = now - timedelta(days=1)
+    for (outdoor, supply), shown in ((celsius, "°C"), (fahrenheit, unit)):
+        adapter = build_adapter(
+            {
+                OUTDOOR: (outdoor, shown),
+                SUPPLY: (supply, shown),
+                DEGREE_MINUTES: ("-100", None),
+                OFFSET: ("0", None),
+            }
+        )
+        pump = await adapter.get_current_state()
+        decision = scheduler.should_start_dhw(
+            current_dhw_temp=46.0,
+            space_heating_demand_kw=pump.power_kw,
+            thermal_debt_dm=pump.degree_minutes,
+            indoor_temp=21.0,
+            target_indoor_temp=21.0,
+            outdoor_temp=pump.outdoor_temp,
+            price_classification="cheap",
+            current_time=now,
+        )
+
+        assert pump.power_kw == pytest.approx(kw, abs=1e-4)
+        assert decision.should_heat is starts, decision.priority_reason
+
+
+@pytest.mark.parametrize(
+    "hot, unit",
+    [
+        ("56", "°C"),
+        ("56", "C"),
+        ("56", None),
+        ("56", "degC"),
+        ("56", ["°C"]),
+        ("132.8", "°F"),
+        ("132.8", "F"),
+    ],
+)
+async def test_the_tank_history_is_read_in_celsius(hot, unit, freezer):
+    """114.8 °F is 46 °C. As 114.8 °C it was a hygiene cycle, and an overdue one was not made up for."""
+    now = datetime(2026, 1, 15, 10, 0, tzinfo=timezone.utc)
+    freezer.move_to(now)
+    tank, cycle, today = "sensor.nibe_bt7_hw_top", now - timedelta(days=9), now - timedelta(hours=1)
+    history = [
+        State(tank, hot, {"unit_of_measurement": unit} if unit else {}, last_changed=cycle),
+        State(tank, "114.8", {"unit_of_measurement": "°F"}, last_changed=today),
+    ]
+    scheduler = IntelligentDHWScheduler()
+    with (
+        patch("homeassistant.components.recorder.is_entity_recorded", return_value=True),
+        patch("homeassistant.components.recorder.get_instance") as recorder,
+    ):
+        recorder.return_value.async_add_executor_job = AsyncMock(return_value={tank: history})
+        await scheduler.initialize_from_history(MagicMock(), tank)
+
+    assert list(scheduler.bt7_history) == [(cycle, 56.0), (today, 46.0)]
+    assert scheduler.last_legionella_boost == cycle
