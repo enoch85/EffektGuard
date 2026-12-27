@@ -105,6 +105,8 @@ class PumpState:
     # The supply that the pump aims at, offset included, from an adapter whose pump starts and stops
     # and so swings the measured supply far around it - optional
     supply_target: float | None = None
+    # The sensor that the degree minutes were read from. None: the adapter computed them - optional
+    degree_minutes_entity: str | None = None
 
     @property
     def flow_temp(self) -> float:
@@ -171,6 +173,7 @@ class PumpAdapter(ABC):
         """
         self.hass = hass
         self._degree_minutes_entity = config.get(CONF_DEGREE_MINUTES_ENTITY)  # Optional
+        self._degree_minutes_source: str | None = None  # The sensor last read for them
         self._power_sensor_entity = config.get(CONF_POWER_SENSOR_ENTITY)  # Optional
         self._additional_indoor_sensors = config.get(CONF_ADDITIONAL_INDOOR_SENSORS, [])  # Optional
         self._indoor_temp_method = config.get(CONF_INDOOR_TEMP_METHOD, DEFAULT_INDOOR_TEMP_METHOD)
@@ -431,6 +434,7 @@ class PumpAdapter(ABC):
             supply_temp=supply_temp,
             return_temp=return_temp,
             degree_minutes=degree_minutes,
+            degree_minutes_entity=self._degree_minutes_source,
             current_offset=current_offset,
             is_heating=is_heating,
             is_hot_water=is_hot_water,
@@ -952,11 +956,13 @@ class PumpAdapter(ABC):
         emergency layer on fiction.
         """
         degree_minutes = None
+        self._degree_minutes_source = None
         if self._degree_minutes_entity:
             degree_minutes = await self._read_entity_float(
                 self._degree_minutes_entity, default=None
             )
             if degree_minutes is not None:
+                self._degree_minutes_source = self._degree_minutes_entity
                 _LOGGER.debug(
                     "Using configured degree minutes sensor: %s = %.1f",
                     self._degree_minutes_entity,
@@ -968,6 +974,7 @@ class PumpAdapter(ABC):
                 self._entity_cache.get("degree_minutes"), default=None
             )
             if degree_minutes is not None:
+                self._degree_minutes_source = self._entity_cache["degree_minutes"]
                 _LOGGER.debug("Using auto-discovered degree minutes sensor: %.1f", degree_minutes)
 
         return degree_minutes
