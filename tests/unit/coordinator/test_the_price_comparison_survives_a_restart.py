@@ -7,11 +7,16 @@ use until one had ended in the new run (a forum user's question, 2026-12-06).
 
 from __future__ import annotations
 
+import asyncio
 import sys
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from itertools import product
+from unittest.mock import patch
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.effektguard import _create_coordinator
@@ -168,7 +173,11 @@ async def test_a_stored_comparison_that_cannot_be_read_is_left_out_alone(
 
 UNREADABLE = {
     "a string": "not what was stored",
-    "a number for its list": {"observations": 5, "state_history": 5, "patterns": 5},
+    "a number for its list": {"observations": 5, "state_history": 5, "patterns": 5, "starts": 5},
+    "a number": 5,
+    "a word for its number": {"value": "not a number"},
+    "too large a number": {"lookback_hours": sys.maxsize},
+    "an empty reading": {"state_history": [{}]},
 }
 
 
@@ -176,7 +185,16 @@ UNREADABLE = {
     ("section", "stored_as"),
     [
         (None, None),
-        *product(("thermal_model", "thermal_predictor", "weather_patterns"), UNREADABLE),
+        *product(
+            ("thermal_model", "thermal_predictor", "weather_patterns"),
+            ("a string", "a number for its list"),
+        ),
+        ("thermal_predictor", "too large a number"),
+        ("thermal_predictor", "an empty reading"),
+        ("last_offset", "a string"),
+        ("last_offset", "a word for its number"),
+        ("dhw_state", "a number"),
+        ("immersion_start", "a number for its list"),
     ],
 )
 async def test_a_stored_section_that_cannot_be_read_does_not_take_the_others_with_it(
@@ -193,10 +211,11 @@ async def test_a_stored_section_that_cannot_be_read_does_not_take_the_others_wit
     before.engine.immersion_start.restore({"starts": [[SAVED_AT.isoformat(), -820.0]]})
     before.savings_calculator.update_baseline_peak(6.0)  # kW
     before.thermal_predictor.record_state(SAVED_AT, 21.0, -5.0, 0.0, 35.0, -150.0)
+    before.last_applied_offset = OFFSET_ON_THE_PUMP
     await before.async_shutdown()
     stored = hass_storage[STORAGE_KEY_LEARNING]["data"]
-    assert {"thermal_model", "thermal_predictor", "weather_patterns"} <= stored.keys()  # anchor
     if section:
+        assert section in stored  # anchor
         stored[section] = UNREADABLE[stored_as]
 
     after = await _create_coordinator(hass, entry)  # restart
@@ -208,8 +227,36 @@ async def test_a_stored_section_that_cannot_be_read_does_not_take_the_others_wit
         after.savings_calculator.baseline_monthly_peak,
         len(after.thermal_predictor.state_history),
     )
-    snapshots = 0 if section == "thermal_predictor" else 1
-    assert (kept, _books(after)) == (
-        (9.5, SAVED_AT, -820.0, 6.0, snapshots),
-        pytest.approx(STILL_TODAY),
+    expected = (
+        *((None, None) if section == "dhw_state" else (9.5, SAVED_AT)),
+        None if section == "immersion_start" else -820.0,
+        6.0,
+        0 if section == "thermal_predictor" else 1,
     )
+    assert (kept, _books(after)) == (expected, pytest.approx(STILL_TODAY))
+
+
+@pytest.mark.parametrize(
+    "failure", [HomeAssistantError("Input/output error"), asyncio.CancelledError()], ids=repr
+)
+async def test_a_start_that_ends_before_it_has_read_the_store_leaves_it_alone(
+    hass, hass_storage, freezer, failure
+):
+    """Home Assistant shuts down what a failed start had set up. That saved learning which had not
+    been read, so nothing at all, over all that was stored.
+    """
+    freezer.move_to(SAVED_AT)
+    entry, before = await _a_run_with_books(hass)
+    await before.async_shutdown()
+    stored = deepcopy(hass_storage[STORAGE_KEY_LEARNING])
+    load = Store.async_load
+
+    async def fail(store):
+        if store.key == STORAGE_KEY_LEARNING:
+            raise failure
+        return await load(store)
+
+    with patch.object(Store, "async_load", fail):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+
+    assert hass_storage[STORAGE_KEY_LEARNING] == stored

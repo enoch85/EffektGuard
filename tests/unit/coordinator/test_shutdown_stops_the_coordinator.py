@@ -28,9 +28,7 @@ def make_coordinator() -> EffektGuardCoordinator:
     coordinator._shutdown_requested = False
     coordinator._unsub_aligned_refresh = None
     coordinator._power_sensor_listener = None
-    coordinator.adaptive_learning = None
-    coordinator.thermal_predictor = None
-    coordinator.weather_learner = None
+    coordinator._learning_loaded = False
     coordinator.effect = MagicMock()
     coordinator.effect.async_save = AsyncMock()
     coordinator._save_learned_data = AsyncMock()

@@ -373,6 +373,7 @@ class TestLearningDataPersistence:
         # Setup
         coordinator = mock_coordinator
         coordinator._save_learned_data = AsyncMock()
+        coordinator._learning_loaded = True
         coordinator.adaptive_learning = Mock()
         coordinator.thermal_predictor = Mock()
         coordinator.weather_learner = Mock()

@@ -27,9 +27,7 @@ def _coordinator(lux_state: str | None, boost_is_ours: bool) -> EffektGuardCoord
     coordinator._shutdown_requested = False
     coordinator._unsub_aligned_refresh = None
     coordinator._power_sensor_listener = None
-    coordinator.adaptive_learning = None
-    coordinator.thermal_predictor = None
-    coordinator.weather_learner = None
+    coordinator._learning_loaded = False
     coordinator.effect = MagicMock()
     coordinator.effect.async_save = AsyncMock()
     coordinator._save_learned_data = AsyncMock()
