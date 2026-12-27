@@ -144,6 +144,55 @@ async def test_every_jump_waits_for_itself(hass, freezer):
         assert (await adapter.get_current_state()).degree_minutes == degree_minutes
 
 
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param(
+            [
+                (0, "32.0", "30.1", "44", -280),
+                (5, "32.0", "39.1", "90", -280),
+                (5, "32.0", "49.0", "71", -280),
+                (5, "17.0", "46.7", "37", -280),
+                (5, "17.0", "43.7", "19", -280),
+                (5, "17.0", "42.6", "1", -181),
+            ],
+            id="the pump's own log, 26 December 2026, from 22:24 UTC",
+        ),
+        pytest.param(
+            [(0, "32.0", "30.1", "44", -280), (25, "17.0", "42.6", "1", -181)],
+            id="the same with a gap",
+        ),
+        pytest.param(
+            [
+                (0, "40.0", "40.0", "45", -300),
+                (5, "40.0", "45.0", "90", -300),
+                (5, "40.0", "40.6", "90", -300),
+                (5, "40.0", "40.5", "90", -297),
+                (5, "40.0", "40.5", "90", -603),
+            ],
+            id="the pump keeps it when the supply is back at its target",
+        ),
+        pytest.param(
+            [
+                (0, "40.0", "40.0", "45", -300),
+                (5, "40.0", "45.0", "90", -300),
+                (10, "40.0", "40.0", "90", -275),
+                (15, "40.0", "45.0", "90", -275),
+                (1, "40.0", "45.0", "90", -634),
+            ],
+            id="the last reading is stale",
+        ),
+    ],
+)
+async def test_a_jump_down_is_no_debt_while_the_supply_is_over_its_target(hass, freezer, rows):
+    """The compressor starts with the heater's count nearly full: the output is 100 % at once."""
+    adapter = adapter_of(hass, add_ivt(hass))
+    for minutes, target, supply, output, degree_minutes in rows:
+        freezer.tick(timedelta(minutes=minutes))
+        add_ivt(hass, supply_setpoint=target, supply_temp=supply, controller_output=output)
+        assert (await adapter.get_current_state()).degree_minutes == degree_minutes
+
+
 @pytest.mark.parametrize("since", [None, 31], ids=["a start", "a gap"])
 async def test_a_change_over_goes_on_from_a_fresh_reading_only(hass, freezer, since):
     adapter = adapter_of(hass, add_ivt(hass))

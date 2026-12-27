@@ -1886,8 +1886,14 @@ IVT_CHANGING_OVER: Final = (IVT_HOT_WATER, "ch")
 # 65 in normal running, hot water included; up to 125 after a change-over from the supply alone,
 # which rose 16 C in a minute; 187-255 where the debt had really dropped; and 289-478 where the
 # values did not belong together.
+# With the count of its electric heater nearly full (281-299 of 300) the pump adds to its own debt
+# when the compressor starts to heat, and works it off again with the supply up to 17 C over its
+# target. So a jump down is not believed while the supply is over its target, as long as the last
+# reading is fresh. MEASURED three times on the same pump, 25-26 December 2026: 375-398 deeper in a
+# minute.
 IVT_JUMP_DM: Final = 150
 IVT_JUMP_LASTS_MINUTES: Final = 2
+IVT_TARGET_ROUNDING_C: Final = 0.5  # the pump gives its target supply in whole degrees
 
 # One offset step is DEFAULT_CURVE_SENSITIVITY of supply. MEASURED on the same pump at 5 C outdoors:
 # room settings of 20, 21 and 23 C gave a target supply of 37, 39 and 42 C, 1.7 C per degree of

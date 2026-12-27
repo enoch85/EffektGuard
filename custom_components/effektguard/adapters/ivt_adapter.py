@@ -37,6 +37,7 @@ from ..const import (
     IVT_SENSORS,
     IVT_SPEED_MAX_PCT,
     IVT_STATUS_ACTIVITY,
+    IVT_TARGET_ROUNDING_C,
     PUMP_READING_MAX_AGE_MINUTES,
     PUMP_WATER_PLAUSIBLE_MAX,
     PUMP_WATER_PLAUSIBLE_MIN,
@@ -148,10 +149,11 @@ class IvtAdapter(PumpAdapter):
         self._base_setting = config[CONF_BASE_ROOM_SETPOINT]
         self._entities: dict[str, er.RegistryEntry] = {}
         self._left_manual = False
-        # The last degree minutes: when they were read, target minus supply then, and the value; and
-        # the jump away from them that is not believed yet: since when, and to what (inf: none).
-        # Both times are minutes of monotonic(), which does not move when the clock is set
-        self._last_debt = (-math.inf, 0.0, 0.0)
+        # The last degree minutes: when they were read, when they were last carried on, target minus
+        # supply then, and the value; and the jump away from them that is not believed yet: since
+        # when, and to what (inf: none).
+        # All times are minutes of monotonic(), which does not move when the clock is set
+        self._last_debt = (-math.inf, -math.inf, 0.0, 0.0)
         self._jump = (0.0, math.inf)
 
     async def get_current_state(self) -> PumpState:
@@ -223,6 +225,8 @@ class IvtAdapter(PumpAdapter):
         While the pump changes over (IVT_CHANGING_OVER) its output does not say it, and a jump is
         not believed at once (IVT_JUMP_DM). The last reading goes on then, unless it is stale, as
         degree minutes are defined: every minute by target minus supply, the mean of both readings.
+        A jump down is not believed while the supply is over its target, where no heat is missing:
+        the last value stays. Only what the output says counts as read.
         """
         degree_minutes = await super()._read_degree_minutes()
         if degree_minutes is not None:
@@ -237,14 +241,17 @@ class IvtAdapter(PumpAdapter):
         ):
             return None
         now, short = monotonic() / 60, target - supply
-        then, short_then, last = self._last_debt
-        fresh = now - then <= PUMP_READING_MAX_AGE_MINUTES
+        read_at, then, short_then, last = self._last_debt
+        fresh = now - read_at <= PUMP_READING_MAX_AGE_MINUTES
         changing_over = (status, heat_demand) == IVT_CHANGING_OVER
         if changing_over and not fresh:
             return None
         goes_on = last - (short_then + short) / 2 * (now - then)
         degree_minutes = (IVT_OUTPUT_PER_DEGREE * short - output) / IVT_OUTPUT_PER_DEGREE_MINUTE
-        jumps = fresh and not changing_over and abs(degree_minutes - goes_on) > IVT_JUMP_DM
+        falls = fresh and short < -IVT_TARGET_ROUNDING_C and degree_minutes < goes_on - IVT_JUMP_DM
+        jumps = (
+            fresh and not (falls or changing_over) and abs(degree_minutes - goes_on) > IVT_JUMP_DM
+        )
         since, jumped_to = self._jump
         if abs(degree_minutes - jumped_to) > IVT_JUMP_DM:  # Not the jump that waits already
             since, jumped_to = now, degree_minutes
@@ -252,7 +259,11 @@ class IvtAdapter(PumpAdapter):
         self._jump = (since, jumped_to if waits else math.inf)
         if changing_over or waits:
             degree_minutes = goes_on
-        self._last_debt = (now, short, degree_minutes)
+        elif falls and degree_minutes < last:
+            degree_minutes = last
+        else:
+            read_at = now
+        self._last_debt = (read_at, now, short, degree_minutes)
         return round(degree_minutes)  # No decimals: one percent of the output is about 7 of them
 
     async def _read_compressor_activity(
