@@ -508,8 +508,8 @@ class EmergencyLayer:
             minutes=ANTI_WINDUP_COOLDOWN_MINUTES
         )
         _LOGGER.info(
-            "Anti-windup cooldown started: no offset raises until %s",
-            self._anti_windup_cooldown_until.strftime("%H:%M"),
+            "Anti-windup cooldown started: it votes against raises for %d minutes",
+            ANTI_WINDUP_COOLDOWN_MINUTES,
         )
 
     def _track_offset_change(self, timestamp: datetime, new_offset: float) -> None:
@@ -724,7 +724,7 @@ class EmergencyLayer:
                 name="Anti-windup Cooldown",
                 offset=current_offset,
                 weight=0.7,
-                reason=f"{remaining_min} min left, register held",
+                reason=f"{remaining_min} min left, votes to hold",
                 tier="COOLDOWN",
                 degree_minutes=degree_minutes,
                 anti_windup_active=True,
@@ -776,7 +776,7 @@ class EmergencyLayer:
                 else:
                     # Mild spiral - just keep current offset, don't raise
                     new_offset = current_offset
-                    reason = f"DM falling {abs(dm_rate):.0f}/h after a raise, register held"
+                    reason = f"DM falling {abs(dm_rate):.0f}/h after a raise, votes to hold"
 
                 return EmergencyLayerDecision(
                     name="Anti-windup",

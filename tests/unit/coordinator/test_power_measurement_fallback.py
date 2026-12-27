@@ -121,14 +121,14 @@ class TestPowerMeasurementPriority:
             is_heating=True,
             is_hot_water=False,
             timestamp=datetime.now(),
-            phase1_current=10.0,  # This would calculate to ~6.9 kW
+            phase1_current=10.0,  # This would calculate to 6.555 kW
             phase2_current=8.0,
             phase3_current=12.0,
         )
 
         await coordinator._update_peak_tracking(nibe_data)
 
-        # Should use external meter (5.5 kW) not NIBE currents (6.9 kW)
+        # Should use external meter (5.5 kW) not NIBE currents (6.555 kW)
         assert coordinator.peak_today == 5.5
 
     @pytest.mark.asyncio
@@ -157,10 +157,8 @@ class TestPowerMeasurementPriority:
 
         await coordinator._update_peak_tracking(nibe_data)
 
-        # Should calculate from currents: ~6.156 kW
-        # (240V × 27A × 0.95) / 1000 = 6.156 kW
-        assert coordinator.peak_today >= 6.0
-        assert coordinator.peak_today <= 6.5
+        # From the currents: 230 V × 27 A × 0.95 / 1000
+        assert coordinator.peak_today == pytest.approx(5.8995)
 
         # Another brand's pump may measure its power without phase currents
         coordinator.nibe.pump_power_kw = MagicMock(return_value=7.0)
@@ -472,10 +470,6 @@ def coordinator_without_external_meter():
     nibe_adapter = create_mock_pump()
     nibe_adapter._power_sensor_entity = None  # No external meter
     nibe_adapter.power_sensor_entity = None
-    # Mock calculate_power_from_currents method
-    nibe_adapter.calculate_power_from_currents.side_effect = lambda p1, p2, p3: (
-        (240 * (p1 + (p2 or 0) + (p3 or 0)) * 0.95 / 1000) if p1 is not None else None
-    )
     gespot_adapter = MagicMock()
     weather_adapter = MagicMock()
     decision_engine = MagicMock()
