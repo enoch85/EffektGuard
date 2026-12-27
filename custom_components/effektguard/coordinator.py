@@ -1594,6 +1594,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         elif is_grace_period:
             _LOGGER.debug("Skipping offset application during startup grace period")
         else:
+            applied_offset = None
             try:
                 # Through the one guarded door: a coordinator whose entry has unloaded mid-refresh
                 # must not get the last word on the pump. See _write_curve_offset.
@@ -1627,9 +1628,13 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 # Automatic control retries on the next aligned cycle.
             finally:
                 # A write that failed or was skipped is no baseline either: the gate's record is
-                # taken back, so the next cycle is compared with what the pump holds.
+                # taken back, so the next cycle is compared with what the pump holds. Where the
+                # entity's own limit cut the write short, the record is what the pump took.
                 if not self.nibe.holds(decision.offset):
-                    self._offset_volatility_tracker.last_change = previous_change
+                    if applied_offset is None:
+                        self._offset_volatility_tracker.last_change = previous_change
+                    else:
+                        self._offset_volatility_tracker.last_change.offset = float(applied_offset)
 
         # The books are the scheduled cycle's: one cycle, one interval. A read - anything may refresh
         # one - and a command or a switch-on between cycles each added another five minutes of
@@ -2774,6 +2779,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             self.last_applied_offset = float(applied_offset)
             self.last_offset_timestamp = dt_util.utcnow()
             self._learned_data_changed = True  # Trigger save on shutdown
+            # The volatility gate did not see this write: it would hold what the pump held before it
+            self._offset_volatility_tracker.record_change(float(applied_offset), "set directly")
             _LOGGER.info("Applied offset: %d°C", applied_offset)
             return applied_offset
         except (HomeAssistantError, AttributeError, OSError, ValueError) as err:
