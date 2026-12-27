@@ -110,7 +110,8 @@ observation window, and `learned_parameters` from older versions, kept but not u
 A restart restores the hourly history and its observation timestamp, the predictor's snapshots
 and the weather patterns. The room forecast is fitted again from the same history; the owner's
 current thermal mass setting still takes precedence. Keys an older version stored
-and this one no longer reads are ignored.
+and this one no longer reads are ignored. If one key cannot be read, the others are
+still restored. A start that ends before it has read the file does not save over it.
 
 Every setup has this file and one for the month's peaks, `effektguard_state.<entry id>`. Removing
 EffektGuard deletes both. A cycle that ends after that saves once more and leaves a file. A new setup

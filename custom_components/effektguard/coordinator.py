@@ -7,6 +7,7 @@ import logging
 from datetime import date, datetime, timedelta
 from functools import partial, wraps
 from collections.abc import Mapping
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.persistent_notification import async_create
@@ -130,6 +131,19 @@ def _one_at_a_time(save):
             return await save(self, *args, **kwargs)
 
     return one_at_a_time
+
+
+@contextmanager
+def _stored_section(name: str):
+    """Restore one section of the learning data on its own.
+
+    One that cannot be read ended the whole restore, or the start, and everything stored after it was
+    lost with it.
+    """
+    try:
+        yield
+    except (ValueError, KeyError, AttributeError, TypeError, OverflowError) as err:
+        _LOGGER.warning("The stored %s cannot be read: %s", name, err)
 
 
 class EffektGuardCoordinator(DataUpdateCoordinator):
@@ -337,6 +351,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             hass, LEARNING_STORAGE_VERSION, stored_as(STORAGE_KEY_LEARNING, entry)
         )
         self._learning_store_lock = asyncio.Lock()
+        # Until what is stored has been read, a shutdown must not save over it
+        self._learning_loaded = False
 
         # State tracking
         self.current_offset: float | None = None  # None until the pump answers or takes one
@@ -617,21 +633,20 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
 
                 # Fall back to stored value if NIBE entity wasn't available
                 elif "last_offset" in learned_data:
-                    stored = learned_data["last_offset"].get("value")
-                    if stored is not None:
-                        self.last_applied_offset = float(int(stored))
-                        _LOGGER.info(
-                            "Restored offset from storage: %d°C (%s entity not yet available)",
-                            int(self.last_applied_offset),
-                            self.nibe.manufacturer,
-                        )
+                    with _stored_section("offset"):
+                        stored = learned_data["last_offset"].get("value")
+                        if stored is not None:
+                            self.last_applied_offset = float(int(stored))
+                            _LOGGER.info(
+                                "Restored offset from storage: %d°C (%s entity not yet available)",
+                                int(self.last_applied_offset),
+                                self.nibe.manufacturer,
+                            )
 
                 # Restore adaptive thermal model. Not its thermal mass: setup gives the model the
                 # owner's setting (_create_coordinator), which a stored value must not outrank.
-                # This section and the two after it are each read on their own: one that cannot be
-                # read ended the whole restore, and everything stored after it was lost with it.
                 if "thermal_model" in learned_data:
-                    try:
+                    with _stored_section("thermal model"):
                         thermal_data = learned_data["thermal_model"]
                         self.adaptive_learning = AdaptiveThermalModel.from_dict(thermal_data)
                         if self.adaptive_learning.observations:
@@ -642,12 +657,10 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                             "Restored thermal model: %d hourly observations",
                             len(self.adaptive_learning.observations),
                         )
-                    except (ValueError, KeyError, AttributeError, TypeError) as err:
-                        _LOGGER.warning("The stored thermal model cannot be read: %s", err)
 
                 # Restore thermal predictor (temperature trends)
                 if "thermal_predictor" in learned_data:
-                    try:
+                    with _stored_section("thermal predictor"):
                         self.thermal_predictor = ThermalStatePredictor.from_dict(
                             learned_data["thermal_predictor"]
                         )
@@ -655,8 +668,6 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                             "Restored thermal predictor with %d historical snapshots",
                             len(self.thermal_predictor.state_history),
                         )
-                    except (ValueError, KeyError, AttributeError, TypeError) as err:
-                        _LOGGER.warning("The stored thermal predictor cannot be read: %s", err)
 
                 # Restore weather patterns. Log the count load_from_dict REPORTS, not a key
                 # looked up hopefully: the previous line read summary["total_weeks"], which
@@ -664,7 +675,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 # default on every restart - including the restarts where nothing restored
                 # at all, which is what was actually happening.
                 if "weather_patterns" in learned_data:
-                    try:
+                    with _stored_section("weather patterns"):
                         restored = self.weather_learner.load_from_dict(
                             learned_data["weather_patterns"]
                         )
@@ -674,20 +685,18 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                             restored,
                             summary.get("periods_covered", 0),
                         )
-                    except (ValueError, KeyError, AttributeError, TypeError) as err:
-                        _LOGGER.warning("The stored weather patterns cannot be read: %s", err)
 
                 # Restore DHW optimizer state (critical for Legionella safety tracking)
                 if "dhw_state" in learned_data and self.dhw_optimizer:
-                    dhw_state = learned_data["dhw_state"]
-                    # Use the new restore method for all DHW state
-                    self.dhw_optimizer.restore_from_persistence(dhw_state)
+                    with _stored_section("hot-water state"):
+                        self.dhw_optimizer.restore_from_persistence(learned_data["dhw_state"])
 
                 # Restore where the pump starts its immersion heater. Saved as "heater_start"
                 # before the immersion heater had one name (v0.9.0).
                 saved_start = learned_data.get("immersion_start", learned_data.get("heater_start"))
                 if saved_start is not None:
-                    self.engine.immersion_start.restore(saved_start)
+                    with _stored_section("immersion start"):
+                        self.engine.immersion_start.restore(saved_start)
 
                 # Restore the price-timing comparison: a restart does not start it again
                 if "price_comparison" in learned_data:
@@ -700,6 +709,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
         except (OSError, ValueError, KeyError, AttributeError) as err:
             _LOGGER.warning("Failed to initialize learning modules: %s", err)
             # Continue with fresh learning
+
+        self._learning_loaded = True
 
     def setup_power_sensor_listener(self) -> None:
         """Set up event listener to detect when external power sensor becomes available.
@@ -1005,8 +1016,8 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                 unsub_fan()
                 self._fan_listener = None
 
-            # Save learning state
-            if self.adaptive_learning or self.thermal_predictor or self.weather_learner:
+            # Save learning state. A start that failed before it was read would save it empty
+            if self._learning_loaded:
                 await self._save_learned_data(
                     self.adaptive_learning, self.thermal_predictor, self.weather_learner
                 )
