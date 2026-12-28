@@ -20,6 +20,8 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.effektguard.adapters.nibe_adapter import NibeAdapter
 from custom_components.effektguard.const import PUMP_READING_MAX_AGE_MINUTES
+from custom_components.effektguard.optimization.climate_zones import ClimateZoneDetector
+from custom_components.effektguard.optimization.thermal_layer import EmergencyLayer
 
 FRESH = timedelta(minutes=1)
 STEADY = timedelta(minutes=PUMP_READING_MAX_AGE_MINUTES + 60)
@@ -75,6 +77,23 @@ async def test_an_unavailable_offset_still_reads_as_zero():
     state = await adapter.get_current_state()
 
     assert state.current_offset == 0.0
+
+
+@pytest.mark.parametrize(("in_between", "raised"), [("0", True), ("unavailable", False)])
+async def test_an_unchanged_offset_that_comes_back_is_no_raise(freezer, in_between, raised):
+    """The 0 made it look like one, and the anti-windup held the heat back for it: +1 instead of +2
+    for 35 minutes in a room 1.5 °C under its target.
+    """
+    states = dict(PUMP)
+    adapter = _adapter(states)
+    layer = EmergencyLayer(climate_detector=ClimateZoneDetector(59.33))
+    for cycle in range(8):
+        freezer.tick(timedelta(minutes=5))
+        states["number.offset"] = (in_between if cycle == 4 else "1.0", FRESH)
+        states["sensor.dm"] = (str(-520 - 25 * cycle), FRESH)
+        decision = layer.evaluate_layer(await adapter.get_current_state(), None, 21.0, 0.2, 21.0)
+
+    assert (decision.tier in ("ANTI_WINDUP", "COOLDOWN")) is raised
 
 
 @pytest.mark.asyncio

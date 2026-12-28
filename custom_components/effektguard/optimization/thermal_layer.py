@@ -672,7 +672,9 @@ class EmergencyLayer:
         # Track offset changes for causation detection (Jan 2026)
         # This records when offset was raised to distinguish self-induced spirals
         # from environmental DM drops (e.g., cold snap arriving hours later)
-        self._track_offset_change(timestamp, current_offset)
+        # The 0 of an offset that could not be read made the real one, once back, look like a raise
+        if getattr(nibe_state, "current_offset_valid", True):
+            self._track_offset_change(timestamp, current_offset)
 
         # Update DM history for anti-windup tracking
         self._update_dm_history(degree_minutes, timestamp)

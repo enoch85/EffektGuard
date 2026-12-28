@@ -102,6 +102,8 @@ class PumpState:
     # heating curve - but comfort-reasoning layers must abstain rather than trust the
     # placeholder, which equals the usual target and yields a deviation of exactly 0.0.
     indoor_temp_valid: bool = True
+    # False when current_offset is the 0 of a control entity that cannot be read
+    current_offset_valid: bool = True
     # The supply that the pump aims at, offset included, from an adapter whose pump starts and stops
     # and so swings the measured supply far around it - optional
     supply_target: float | None = None
@@ -357,7 +359,7 @@ class PumpAdapter(ABC):
         # held its value: the anti-windup could not see a held raise, and the offset sensor showed
         # 0. The readings that prove the pump is alive - the required ones above - keep it.
         current_offset = await self._read_entity_float(
-            self._entity_cache.get("offset"), default=0.0, check_age=False
+            self._entity_cache.get("offset"), check_age=False
         )
 
         # Read DHW temperatures (optional - top, charging/bottom)
@@ -435,7 +437,8 @@ class PumpAdapter(ABC):
             return_temp=return_temp,
             degree_minutes=degree_minutes,
             degree_minutes_entity=self._degree_minutes_source,
-            current_offset=current_offset,
+            current_offset=current_offset or 0.0,
+            current_offset_valid=current_offset is not None,
             is_heating=is_heating,
             is_hot_water=is_hot_water,
             timestamp=dt_util.utcnow(),
