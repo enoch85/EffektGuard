@@ -27,7 +27,7 @@ def make_hass(
     if offset_name:
         entry = MagicMock()
         entry.entity_id, entry.platform, entry.original_name = offset, "nibe_heatpump", offset_name
-        entry.domain, entry.disabled_by = "number", None
+        entry.domain, entry.disabled_by, entry.device_id = "number", None, "the pump"
         entries[offset] = entry
     for entity_id in entity_ids:
         state = MagicMock()
@@ -35,7 +35,7 @@ def make_hass(
         by_id[entity_id] = state
         entry = MagicMock()
         entry.entity_id, entry.platform, entry.original_name = entity_id, "nibe_heatpump", None
-        entry.domain, entry.disabled_by = "sensor", None
+        entry.domain, entry.disabled_by, entry.device_id = "sensor", None, "the pump"
         entries[entity_id] = entry
     hass = MagicMock(spec=HomeAssistant)
     hass.states = MagicMock()

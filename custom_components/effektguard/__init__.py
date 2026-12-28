@@ -22,13 +22,17 @@ from homeassistant.exceptions import (
     HomeAssistantError,
     ServiceValidationError,
 )
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .adapters import PUMP_ADAPTERS
+from .adapters.base import is_of_another_pump
 from .adapters.gespot_adapter import GESpotAdapter
 from .adapters.weather_adapter import WeatherAdapter
 from .const import (
+    CONF_DEGREE_MINUTES_ENTITY,
+    CONF_NIBE_ENTITY,
     CONF_TARGET_INDOOR_TEMP,
     ATTR_DURATION,
     ATTR_OFFSET,
@@ -153,6 +157,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Initialize domain data storage
     hass.data.setdefault(DOMAIN, {})
+
+    # Up to v1.0.3 the setup could suggest those of the other NIBE in this Home Assistant
+    registry, offset = er.async_get(hass), entry.data.get(CONF_NIBE_ENTITY)
+    for key in (CONF_DEGREE_MINUTES_ENTITY, CONF_NIBE_TEMP_LUX_ENTITY):
+        if is_of_another_pump(registry, offset, entry.data.get(key) or ""):
+            _LOGGER.warning("%s is another heat pump's and is not used", entry.data[key])
+            hass.config_entries.async_update_entry(entry, data={**entry.data, key: None})
 
     # Create coordinator with dependency injection
     coordinator = await _create_coordinator(hass, entry)

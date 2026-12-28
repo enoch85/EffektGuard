@@ -32,6 +32,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     DHW_CONTROL_ISSUE_ID,
     PRICE_SOURCE_ISSUE_ID,
+    PUMP_ISSUE_ID,
     AIRFLOW_DEFAULT_ENHANCED,
     AIRFLOW_DEFAULT_STANDARD,
     CONF_AIRFLOW_ENHANCED_RATE,
@@ -1200,6 +1201,7 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
             if not self._first_successful_update:
                 self._first_successful_update = True
                 self._startup_grace_attempts = 0
+                async_delete_issue(self.hass, DOMAIN, PUMP_ISSUE_ID)
                 _LOGGER.info(
                     "EffektGuard fully initialized - %s entities available", self.nibe.manufacturer
                 )
@@ -1265,6 +1267,15 @@ class EffektGuardCoordinator(DataUpdateCoordinator):
                         self._startup_grace_attempts - 1,
                         (self._startup_grace_attempts - 1) * UPDATE_INTERVAL_MINUTES,
                         err,
+                    )
+                    async_create_issue(
+                        self.hass,
+                        DOMAIN,
+                        PUMP_ISSUE_ID,
+                        is_fixable=False,
+                        severity=IssueSeverity.ERROR,
+                        translation_key=PUMP_ISSUE_ID,
+                        config_entry_id=self.entry.entry_id,
                     )
                     raise UpdateFailed(
                         f"{self.nibe.manufacturer} entities unavailable after "
