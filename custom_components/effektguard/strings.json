@@ -137,7 +137,7 @@
           },
           "domestic_hot_water": {
             "name": "Domestic Hot Water (DHW)",
-            "description": "Schedule when hot water should be ready and how much you need",
+            "description": "Schedule when hot water should be ready and how warm it should be",
             "data": {
               "dhw_target_temp": "DHW Target Temperature",
               "dhw_min_amount": "Minimum Hot Water at Scheduled Time",

@@ -109,6 +109,7 @@ is no WARNING or CAUTION tier; see the open-findings register for why.
 | `optimization/dhw_optimizer.py` | Hot water scheduling (rule-ordered early returns) |
 | `utils/offset.py` | The integer the register receives - shared with the simulator |
 | `utils/volatile_helpers.py` | The offset volatility gate - shared with the simulator |
+| `features.py` | The settings, switches and sensors shown only for some pumps, and for which |
 | `const.py` | **Every** numeric value, with its source |
 
 ---

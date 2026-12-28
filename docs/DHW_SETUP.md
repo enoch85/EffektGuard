@@ -9,7 +9,7 @@ EffektGuard heats hot water by switching NIBE's **temporary lux** on and off fro
    "Temporary lux or extra hot water switch (DHW)". Without it EffektGuard raises the repair issue
    "No hot-water control entity" and the hot-water sensors show plans that never run.
 2. Turn on `switch.effektguard_hot_water_optimization` (off by default).
-3. Set the target temperature, the morning and evening hours and the minimum amount under
+3. Set the target temperature, the morning and evening hours and the minimum amount (NIBE only) under
    Configure, "Domestic Hot Water (DHW)".
 
 | Integration | Temporary-lux entity |
@@ -23,7 +23,7 @@ EffektGuard heats hot water by switching NIBE's **temporary lux** on and off fro
 
 | Entity | State | Attributes |
 |---|---|---|
-| `sensor.effektguard_dhw_status` | `heating` (the pump reports hot-water priority, or the lux switch is on), `low` below 30 °C, `pending` below 45 °C, `ready` below 52 °C, `hot` from 52 °C, `not_configured` | `dhw_current_temp`, `dhw_target_temp`, `last_legionella_boost`, `heating_start`, `heating_end`, `last_cycle_duration`, `within_scheduled_window`, `water_amount_current`, `water_amount_target` |
+| `sensor.effektguard_dhw_status` | `heating` (the pump reports hot-water priority, or the lux switch is on), `low` below 30 °C, `pending` below 45 °C, `ready` below 52 °C, `hot` from 52 °C, `not_configured` | `dhw_current_temp`, `dhw_target_temp`, `last_legionella_boost`, `heating_start`, `heating_end`, `last_cycle_duration`, `within_scheduled_window`, `water_amount_current` and `water_amount_target` (NIBE only) |
 | `sensor.effektguard_dhw_recommendation` | One line, e.g. "Block DHW - Thermal debt warning (DM: -620, zone: Standard)", "Heat now - Safety minimum (25.0°C < 30.0°C)", "DHW OK - Temperature adequate (48.0°C)" | `should_heat`, `priority_reason` (the code in the rule table), `thermal_debt_threshold_block`, `thermal_debt_threshold_abort`, `current_price_classification`, `planning_summary` |
 | `sensor.effektguard_dhw_scheduled_start` | While hot water is heating: when EffektGuard saw it start. Otherwise the next planned start, if there is one | What EffektGuard wants, not what the pump does: `dhw_status` `heating` or `blocked`, `heating_reason` or `blocking_reason`, `summary` |
 

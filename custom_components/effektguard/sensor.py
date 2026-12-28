@@ -45,6 +45,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import EffektGuardCoordinator
+from .features import has_feature
 from .optimization.decision_engine import describe_vote, voting_layers
 from .optimization.effect_layer import effective_tariff_power_kw
 from .utils.time_utils import seconds_between
@@ -99,6 +100,7 @@ class EffektGuardSensorEntityDescription(SensorEntityDescription):
     suggested_unit_of_measurement: str | None = None
     # EffektGuard specific
     value_fn: Callable[[EffektGuardCoordinator], Any] | None = None
+    feature: str | None = None  # Only for a pump that has it (features.py)
 
 
 SENSORS: tuple[EffektGuardSensorEntityDescription, ...] = (
@@ -238,6 +240,7 @@ SENSORS: tuple[EffektGuardSensorEntityDescription, ...] = (
         key="compressor_health",
         translation_key="compressor_health",
         icon="mdi:engine-outline",
+        feature="compressor_health",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda coordinator: (
             coordinator.compressor_monitor.assess_risk(coordinator.data["compressor_stats"])[0]
@@ -390,6 +393,7 @@ SENSORS: tuple[EffektGuardSensorEntityDescription, ...] = (
         key="airflow_enhancement",
         translation_key="airflow_enhancement",
         icon="mdi:fan",
+        feature="airflow",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda coordinator: (
             coordinator.data["airflow_decision"].mode.value
@@ -401,6 +405,7 @@ SENSORS: tuple[EffektGuardSensorEntityDescription, ...] = (
         key="airflow_thermal_gain",
         translation_key="airflow_thermal_gain",
         icon="mdi:heat-wave",
+        feature="airflow",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.KILO_WATT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -422,25 +427,11 @@ async def async_setup_entry(
     """Set up EffektGuard sensor entities from a config entry."""
     coordinator: EffektGuardCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # Check if heat pump supports exhaust airflow optimization
-    supports_airflow = coordinator.heat_pump_model and getattr(
-        coordinator.heat_pump_model, "supports_exhaust_airflow", False
+    async_add_entities(
+        EffektGuardSensor(coordinator, entry, description)
+        for description in SENSORS
+        if has_feature(coordinator.heat_pump_model, description.feature)
     )
-
-    # Filter sensors based on heat pump capabilities
-    airflow_sensor_keys = {"airflow_enhancement", "airflow_thermal_gain"}
-    entities = []
-    for description in SENSORS:
-        # Only show airflow sensors for exhaust air heat pumps
-        if description.key in airflow_sensor_keys and not supports_airflow:
-            _LOGGER.debug(
-                "Hiding %s sensor - model does not support exhaust airflow",
-                description.key,
-            )
-            continue
-        entities.append(EffektGuardSensor(coordinator, entry, description))
-
-    async_add_entities(entities)
 
 
 class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity, RestoreEntity):
@@ -1346,8 +1337,9 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
                 planning = self.coordinator.data.get("dhw_planning", {})
 
                 # Amount tracking
+                has_minutes = has_feature(self.coordinator.heat_pump_model, "hot_water_minutes")
                 current = planning.get("dhw_amount_current")
-                target = planning.get("dhw_amount_target")
+                target = planning.get("dhw_amount_target") if has_minutes else None
                 has_upcoming_demand = planning.get("dhw_has_upcoming_demand", False)
                 within_scheduled = planning.get("dhw_within_scheduled_window", False)
                 hours_until = planning.get("dhw_hours_until_target")
@@ -1408,7 +1400,7 @@ class EffektGuardSensor(CoordinatorEntity[EffektGuardCoordinator], SensorEntity,
                                 f"Normal price optimization active. "
                                 f"Target: {target} min, current: {current:.0f} min."
                             )
-                elif has_upcoming_demand and current is None:
+                elif has_minutes and has_upcoming_demand and current is None:
                     attrs["water_amount_status"] = "sensor_unavailable"
                     attrs["water_amount_reasoning"] = (
                         "DHW amount sensor not available - using temperature-based scheduling."
