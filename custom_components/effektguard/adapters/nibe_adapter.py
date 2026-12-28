@@ -42,6 +42,8 @@ from ..const import (
     NIBE_DISCOVERY_LATE_KEYS,
     NIBE_DISCOVERY_PATTERNS,
     NIBE_HEATPUMP_EXCLUDE,
+    NIBE_DEGREE_MINUTES_TITLES,
+    NIBE_DEVICE_PLATFORMS,
     NIBE_HEATPUMP_PLATFORM,
     NIBE_MORE_HOT_WATER_OFF,
     NIBE_MORE_HOT_WATER_ON,
@@ -52,7 +54,7 @@ from ..const import (
     NIBE_STATUS_ACTIVE_STATES,
     NIBE_SWITCH_DISCOVERY_PATTERNS,
 )
-from .base import PumpAdapter
+from .base import PumpAdapter, is_of_another_pump
 
 if TYPE_CHECKING:
     from ..models.types import AdapterConfigDict
@@ -216,6 +218,10 @@ class NibeAdapter(PumpAdapter):
         entity_id_lower = entity_id.lower()
         if any(_names(entity_id_lower, excluded) for excluded in NIBE_DISCOVERY_EXCLUDE):
             return
+        offset = self._manual_overrides.get("offset")
+        registry = er.async_get(self.hass)
+        if is_of_another_pump(registry, offset, entity_id):
+            return
         if entry and entry.platform == NIBE_HEATPUMP_PLATFORM:
             name = entry.original_name
             own = (
@@ -229,6 +235,16 @@ class NibeAdapter(PumpAdapter):
                 if any(_names(own, word) for word in words):
                     self._other_unit_seen |= family == "other_unit"
                     return
+        picked = registry.async_get(offset or "")
+        if (
+            entry
+            and picked
+            and picked.platform == entry.platform
+            and entry.platform in NIBE_DEVICE_PLATFORMS
+            and str(entry.original_name).lower().startswith(NIBE_DEGREE_MINUTES_TITLES)
+        ):
+            yield "degree_minutes"  # Of the picked pump, whatever its entity id is
+            return
 
         for key, patterns_list in NIBE_DISCOVERY_PATTERNS.items():
             if not any(_names(entity_id_lower, pattern) for pattern in patterns_list):

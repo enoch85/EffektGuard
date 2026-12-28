@@ -324,6 +324,10 @@
     "no_dhw_control_entity": {
       "title": "No hot-water control entity",
       "description": "EffektGuard drives hot water by switching the pump's temporary lux or extra hot water on and off, and no entity for it is configured - hot-water optimisation is NOT running, and any scheduled boost shown by its sensors will not happen. MyUplink provides a temporary-lux switch on F-series pumps (parameter 50004). On F-series, SMO and VVM pumps the local nibe_heatpump integration exposes Temporary Lux (register 48132) as a select instead, which EffektGuard cannot drive directly: create an input_boolean helper and an automation that sets the select to \"ONE TIME INCREASE\" when the helper turns on and \"OFF\" when it turns off. On S-series pumps, enable nibe_heatpump's More hot water (40698), a number entity. Bosch/Buderus Home Comfort has the switch Extra hot water. Choose the switch, the helper or the number under Reconfigure. Space-heating optimisation is unaffected."
+    },
+    "pump_not_read": {
+      "title": "EffektGuard cannot read your heat pump",
+      "description": "EffektGuard has waited about an hour for readings of your heat pump, and controls nothing until it has them. The heat pump keeps its last setting. EffektGuard needs the outdoor temperature, the supply temperature, and on a NIBE the degree minutes, of the pump whose heating offset you picked. Check that the heat pump's integration works and that these entities are turned on in Home Assistant. The log says which one is missing."
     }
   },
   "selector": {

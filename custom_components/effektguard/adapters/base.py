@@ -33,6 +33,7 @@ from ..const import (
     DOMAIN,
     INDOOR_SENSOR_PLAUSIBLE_MAX,
     INDOOR_SENSOR_PLAUSIBLE_MIN,
+    NIBE_DEVICE_PLATFORMS,
     PUMP_DISCOVERY_MAX_ATTEMPTS,
     PUMP_DISCOVERY_RANK_LIVE,
     PUMP_DISCOVERY_RANK_LIVE_UNREGISTERED,
@@ -130,6 +131,24 @@ class PumpState:
         but the charging sensor is better for triggering DHW heating cycles.
         """
         return self.dhw_charging_temp if self.dhw_charging_temp is not None else self.dhw_top_temp
+
+
+def is_of_another_pump(
+    registry: er.EntityRegistry, offset_entity: str | None, entity_id: str
+) -> bool:
+    """Whether an entity is of another NIBE in this Home Assistant than the picked offset is.
+
+    Told only within one integration, by its devices: the same pump can be in both, and what
+    neither of them made, such as a room thermometer, is no pump's.
+    """
+    offset, entry = registry.async_get(offset_entity or ""), registry.async_get(entity_id)
+    return bool(
+        offset
+        and entry
+        and entry.platform == offset.platform
+        and entry.platform in NIBE_DEVICE_PLATFORMS
+        and entry.device_id != offset.device_id
+    )
 
 
 def _control_interval(moment: datetime) -> int:
@@ -850,6 +869,9 @@ class PumpAdapter(ABC):
                     key not in self._settled_keys
                     and key not in self._entity_cache
                     and any(pattern in entity_id_lower for pattern in patterns_list)
+                    and not is_of_another_pump(
+                        registry, self._manual_overrides.get("offset"), entity_id
+                    )
                 ):
                     self._entity_cache[key] = entity_id
                     _LOGGER.debug("Found %s switch %s: %s", self.manufacturer, key, entity_id)

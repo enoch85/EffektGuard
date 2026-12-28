@@ -324,6 +324,10 @@
     "no_dhw_control_entity": {
       "title": "Lämpimän veden ohjausentiteettiä ei löytynyt",
       "description": "EffektGuard ohjaa lämmintä vettä kytkemällä pumpun väliaikaisen luksuksen tai lisälämpimän käyttöveden päälle ja pois, eikä sille ole määritetty entiteettiä - lämpimän veden optimointi EI ole käynnissä, eikä sensorien näyttämä ajastettu ajo toteudu. MyUplink tarjoaa väliaikaisen luksuksen kytkimen F-sarjan lämpöpumpuille (parametri 50004). F-sarjan, SMO- ja VVM-pumpuilla paikallinen nibe_heatpump-integraatio tuo sen sijaan Temporary Lux -rekisterin (48132) esiin select-entiteettinä, jota EffektGuard ei voi ohjata suoraan: luo input_boolean-apuri ja automaatio, joka asettaa select-entiteetin arvoon \"ONE TIME INCREASE\", kun apuri kytkeytyy päälle, ja arvoon \"OFF\", kun se kytkeytyy pois. S-sarjan pumpuilla ota käyttöön nibe_heatpump-integraation More hot water (40698), number-entiteetti. Bosch/Buderus Home Comfort -integraatiossa on kytkin Lisälämmin käyttövesi. Valitse kytkin, apuri tai number-entiteetti kohdassa Uudelleenmääritä. Lämmityksen optimointiin tämä ei vaikuta."
+    },
+    "pump_not_read": {
+      "title": "EffektGuard ei voi lukea lämpöpumppuasi",
+      "description": "EffektGuard on odottanut noin tunnin lämpöpumppusi lukemia eikä ohjaa mitään ennen kuin saa ne. Lämpöpumppu säilyttää viimeisimmän asetuksensa. EffektGuard tarvitsee ulkolämpötilan, menoveden lämpötilan ja NIBE-pumpussa asteminuutit siltä pumpulta, jonka lämmityksen siirtymän valitsit. Tarkista, että lämpöpumpun integraatio toimii ja että entiteetit ovat käytössä Home Assistantissa. Lokista näet, mikä niistä puuttuu."
     }
   },
   "selector": {

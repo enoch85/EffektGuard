@@ -804,6 +804,7 @@ PRICE_SOURCE_ISSUE_ID: Final = "no_price_source"
 # scheduled start time that could never fire. Same rule as the price source: a debug line is not
 # telling anyone.
 DHW_CONTROL_ISSUE_ID: Final = "no_dhw_control_entity"
+PUMP_ISSUE_ID: Final = "pump_not_read"
 
 # An S-series' hot-water boost is "More hot water" (menu 2.1), a number on nibe_heatpump: register
 # 40698, holding 697 in a VVM S320's own register export. NIBE's Modbus document for the S-series
@@ -1689,6 +1690,10 @@ NIBE_DISCOVERY_EXCLUDE: Final[list[str]] = [
 # ones EffektGuard reads, and the first match wins in the order Home Assistant created the states -
 # which a restart changes (#158). Names as in nibe 2.25.0's model lists, which nibe_heatpump uses.
 NIBE_HEATPUMP_PLATFORM: Final = "nibe_heatpump"
+# The integrations that make a device of each NIBE pump
+NIBE_DEVICE_PLATFORMS: Final = ("myuplink", NIBE_HEATPUMP_PLATFORM)
+# How the titles of the degree minutes begin in NIBE's lists, and no setting's ("Limit DM": 40019, older)
+NIBE_DEGREE_MINUTES_TITLES: Final = ("degree minutes", "limit dm")
 NIBE_HEATPUMP_EXCLUDE: Final[dict[str, list[str]]] = {
     # Climate systems 2-8: EP21-EP23 and EP44-EP47 ("EP21-BT2 Supply temp S2", "Supply line
     # (EP21-BT2)"), and "Room average temp clim. system 2 (BT50)". Not applied when the offset

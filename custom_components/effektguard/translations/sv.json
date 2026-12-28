@@ -324,6 +324,10 @@
     "no_dhw_control_entity": {
       "title": "Ingen entitet för varmvattenstyrning",
       "description": "EffektGuard styr varmvatten genom att slå på och av pumpens tillfälliga lyx eller extra varmvatten, och ingen entitet för det är konfigurerad - varmvattenoptimeringen är INTE igång, och en schemalagd körning som sensorerna visar kommer inte att ske. MyUplink har en brytare för tillfällig lyx på F-seriens pumpar (parameter 50004). På pumpar i F-serien, SMO och VVM exponerar den lokala integrationen nibe_heatpump i stället Temporary Lux (register 48132) som en select-entitet, som EffektGuard inte kan styra direkt: skapa en input_boolean-hjälpare och en automatisering som sätter select-entiteten till \"ONE TIME INCREASE\" när hjälparen slås på och till \"OFF\" när den slås av. På S-seriens pumpar aktiverar du entiteten More hot water (40698) i nibe_heatpump, en number-entitet. Bosch/Buderus Home Comfort har brytaren Extra varmvatten. Välj brytaren, hjälparen eller number-entiteten under **Konfigurera om**. Värmeoptimeringen påverkas inte."
+    },
+    "pump_not_read": {
+      "title": "EffektGuard kan inte läsa din värmepump",
+      "description": "EffektGuard har väntat i ungefär en timme på värden från din värmepump och styr ingenting förrän det har dem. Värmepumpen behåller sin senaste inställning. EffektGuard behöver utomhustemperaturen, framledningstemperaturen och på en NIBE gradminuterna från den pump vars värmeförskjutning du valde. Kontrollera att värmepumpens integration fungerar och att entiteterna är aktiverade i Home Assistant. I loggen står vilken som saknas."
     }
   },
   "selector": {

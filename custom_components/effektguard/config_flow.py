@@ -13,6 +13,7 @@ from homeassistant.helpers import entity_registry as er, selector
 
 from .options import EffektGuardOptionsFlow
 from .adapters import PUMP_ADAPTERS
+from .adapters.base import is_of_another_pump
 from .adapters.ivt_adapter import IvtAdapter, ivt_entities, missing_entities, room_settings
 from .const import (
     CONF_ADDITIONAL_INDOOR_SENSORS,
@@ -37,6 +38,8 @@ from .const import (
     IVT_ROOM_SETTING_MAX,
     IVT_ROOM_SETTING_MIN,
     IVT_ROOM_SETTING_STEP,
+    NIBE_DEGREE_MINUTES_TITLES,
+    NIBE_DEVICE_PLATFORMS,
     NIBE_DISCOVERY_PATTERNS,
     PUMP_MANUAL_OVERRIDE_KEYS,
 )
@@ -527,6 +530,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         for state in self.hass.states.async_all(("sensor", "number")):
             entity_id = state.entity_id
             entity_lower = entity_id.lower()
+            if is_of_another_pump(ent_reg, self._data.get(CONF_NIBE_ENTITY), entity_id):
+                continue
 
             # Check for any search term in entity ID
             for term in search_terms:
@@ -540,9 +545,9 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     # "myuplink", so check the registry platform, with the
                     # name substring as fallback for renamed entities.
                     entity_entry = ent_reg.async_get(entity_id)
-                    if (
-                        entity_entry and entity_entry.platform in ("myuplink", "nibe_heatpump")
-                    ) or ("nibe" in entity_lower):
+                    if (entity_entry and entity_entry.platform in NIBE_DEVICE_PLATFORMS) or (
+                        "nibe" in entity_lower
+                    ):
                         entities.append(entity_id)
                         break
 
@@ -555,7 +560,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         readings = [
             entry
             for entry in local
-            if str(entry.original_name).lower().startswith(("degree minutes", "limit dm"))
+            if str(entry.original_name).lower().startswith(NIBE_DEGREE_MINUTES_TITLES)
         ]
         if entries and entries[0] in local and entries[0] not in readings:
             offset = ent_reg.async_get(self._data.get(CONF_NIBE_ENTITY, ""))
@@ -587,6 +592,8 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         for state in self.hass.states.async_all():
             entity_id = state.entity_id
+            if is_of_another_pump(ent_reg, self._data.get(CONF_NIBE_ENTITY), entity_id):
+                continue
 
             # More hot water, by the register in nibe_heatpump's unique id: its name and its
             # entity id are the owner's to change. Only with the offset entity chosen a step back
@@ -622,7 +629,7 @@ class EffektGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             # Verify it's from a NIBE source integration or NIBE-related by name
             entity_entry = ent_reg.async_get(entity_id)
-            if entity_entry and entity_entry.platform in ("myuplink", "nibe_heatpump"):
+            if entity_entry and entity_entry.platform in NIBE_DEVICE_PLATFORMS:
                 entities.append(entity_id)
             elif any(
                 term in entity_lower
